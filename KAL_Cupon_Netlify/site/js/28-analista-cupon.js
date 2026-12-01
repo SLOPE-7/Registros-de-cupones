@@ -90,6 +90,11 @@ function attachAnalysis(c, text) {
         ...(prob > 0 && prob <= 1 ? { p: Math.round(prob * 100) / 100 } : {}),
       };
   });
+  aiCutTargets(c.fixtures, v).forEach((k) => {
+    const [fi, mi] = k.split("|").map(Number),
+      m = c.fixtures[fi]?.markets?.[mi];
+    if (m) m.ai = { ...(m.ai || {}), quitar: true };
+  });
   (Array.isArray(v?.eslabonDebil) ? v.eslabonDebil : v?.eslabonDebil ? [v.eslabonDebil] : []).forEach(
     (it) => {
       const hit = findLeg(c, it);
@@ -98,6 +103,101 @@ function attachAnalysis(c, text) {
   );
   touchCoupon(c);
 }
+
+// Selecciones que el Analista recomienda quitar ("quitar" del bloque de datos). Un elemento sin "mercado" es el
+// partido entero. Devuelve un Set de "índicePartido|índiceMercado".
+function aiCutTargets(fixtures, v) {
+  const out = new Set(),
+    c = { fixtures };
+  (Array.isArray(v?.quitar) ? v.quitar : []).forEach((it) => {
+    if (!it?.partido) return;
+    if (!it.mercado) {
+      fixtures.forEach((f, fi) => {
+        if (overlap(String(it.partido), f.home + " " + f.away) >= 0.5)
+          f.markets.forEach((m, mi) => out.add(fi + "|" + mi));
+      });
+      return;
+    }
+    const hit = findLeg(c, it);
+    if (hit) out.add(fixtures.indexOf(hit.f) + "|" + hit.f.markets.indexOf(hit.m));
+  });
+  return out;
+}
+// Nuevo cupón: aplica los cortes del Analista. En un BetBuilder que pierde selecciones la casa recalcula la
+// cuota del paquete: se borra y se avisa (no se inventa).
+let draftAiVerdict = null;
+function draftCutBoxHtml() {
+  const t = draftAiVerdict ? aiCutTargets(draftSelections, draftAiVerdict) : new Set();
+  if (!t.size) return "";
+  const partidos = new Set([...t].map((k) => k.split("|")[0])),
+    enteros = [...partidos].filter((fi) =>
+      draftSelections[fi].markets.every((_, mi) => t.has(fi + "|" + mi)),
+    ).length,
+    p = Number(draftAiVerdict.probabilidadSinQuitar);
+  return (
+    '<div class="notice ai-cut" id="aiCutBox">✂️ <b>El Analista recomienda quitar ' +
+    t.size +
+    " selección(es)</b> de " +
+    partidos.size +
+    " partido(s)" +
+    (enteros ? " (" + enteros + " partido(s) enteros)" : "") +
+    (p > 0 && p <= 1 ? ". Sin ellas, el cupón quedaría en ≈ " + Math.round(p * 1000) / 10 + " %" : "") +
+    '.<div class="row"><button type="button" class="btn sm gold" data-ai-cut>✂️ Quitarlas del cupón</button></div></div>'
+  );
+}
+function applyDraftCut() {
+  const t = draftAiVerdict ? aiCutTargets(draftSelections, draftAiVerdict) : new Set();
+  if (!t.size) return toast("No hay selecciones para quitar.");
+  let bbChanged = 0,
+    n = 0;
+  draftSelections = draftSelections
+    .map((f, fi) => {
+      const keep = f.markets.filter((_, mi) => !t.has(fi + "|" + mi));
+      n += f.markets.length - keep.length;
+      if (keep.length && keep.length < f.markets.length && f.markets.some((m) => m.builder)) {
+        bbChanged++;
+        f.builderOdd = "";
+        f.totalOdds = "";
+        keep.forEach((m) => (m.builderOdd = ""));
+      }
+      f.markets = keep;
+      return f;
+    })
+    .filter((f) => f.markets.length);
+  // Cuota total: solo si se conocen todas (cada BetBuilder una vez).
+  let prod = 1,
+    ok = draftSelections.length > 0;
+  draftSelections.forEach((f) => {
+    if (f.markets.some((m) => m.builder)) {
+      const b = Number(f.builderOdd);
+      if (b > 1) prod *= b;
+      else ok = false;
+    } else
+      f.markets.forEach((m) => {
+        const o = Number(String(m.odd || "").replace(",", "."));
+        if (o > 1) prod *= o;
+        else ok = false;
+      });
+  });
+  $("totalOdds").value = ok ? String(Math.round(prod * 100) / 100) : "";
+  $("payout").value = "";
+  $("totalOdds").classList.toggle("need-input", !ok);
+  draftAiVerdict = null;
+  if (typeof updatePayoutHint === "function") updatePayoutHint();
+  renderPreview();
+  document.getElementById("aiCutBox")?.remove();
+  toast(
+    "✂️ Quitadas " +
+      n +
+      " selección(es)." +
+      (bbChanged
+        ? " " + bbChanged + " BetBuilder cambió: tu casa recalcula su cuota, escríbela en «Cuota total»."
+        : ""),
+  );
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-ai-cut]")) applyDraftCut();
+});
 
 // Se llama al terminar una revisión. source: { couponId } | { draft: true } | { text }
 function onAnalystCouponDone(text, source = {}) {
@@ -114,6 +214,12 @@ function onAnalystCouponDone(text, source = {}) {
     save();
     toast("🤖 Análisis guardado en el cupón «" + c.name + "».");
     return;
+  }
+  // Nuevo cupón: ofrece quitar lo que el Analista descarta.
+  if (source.draft) {
+    draftAiVerdict = parseAiVerdict(text);
+    const box = draftCutBoxHtml();
+    if (box) $("previewAnalystOut")?.insertAdjacentHTML("beforeend", box);
   }
   // Aún no está guardado: se pega cuando se guarde un cupón con los mismos partidos.
   const sig = source.draft

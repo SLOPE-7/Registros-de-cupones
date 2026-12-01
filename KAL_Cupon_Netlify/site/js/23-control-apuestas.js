@@ -135,12 +135,15 @@ function couponRisk(fixtures, { totalOdds = 0, excludeId = null } = {}) {
   // Cómo te ha ido con cupones de este tamaño.
   const band = sizeBand(legs);
   let bandN = 0,
-    bandWon = 0;
+    bandWon = 0,
+    bandNet = 0;
   db.coupons.forEach((c) => {
-    const s = calcCoupon(c).status;
+    const k = calcCoupon(c),
+      s = k.status;
     if ((s === "won" || s === "lost") && sizeBand(couponLegs(c)) === band) {
       bandN++;
       if (s === "won") bandWon++;
+      bandNet += Number(k.net) || 0;
     }
   });
   return {
@@ -150,7 +153,7 @@ function couponRisk(fixtures, { totalOdds = 0, excludeId = null } = {}) {
     pOdds,
     filler,
     exposure: [...exposure.values()],
-    band: { name: band, n: bandN, won: bandWon },
+    band: { name: band, n: bandN, won: bandWon, net: Math.round(bandNet * 100) / 100 },
   };
 }
 
@@ -192,7 +195,21 @@ function renderRiskBox() {
         cfg.maxSel +
         "." +
         (r.band.n
-          ? " Con cupones de " + esc(r.band.name) + " has ganado " + r.band.won + " de " + r.band.n + "."
+          ? " Con cupones de " +
+            esc(r.band.name) +
+            " selecciones has ganado " +
+            r.band.won +
+            " de " +
+            r.band.n +
+            (r.band.net < 0 ? " (has perdido " + money(-r.band.net) + ")" : "") +
+            "."
+          : "") +
+        (r.pHist !== null && r.legs > 12
+          ? " Aunque aciertes casi todas, " +
+            r.legs +
+            " selecciones juntas casi nunca salen: tu historial le da ≈ " +
+            (r.pHist < 0.001 ? "menos de 0.1" : Math.round(r.pHist * 1000) / 10) +
+            " %."
           : ""),
     ]);
   else if (r.band.n >= 3)

@@ -233,6 +233,7 @@ function aiChipHtml(ai) {
     (ai.p ? "≈ " + Math.round(ai.p * 100) + " % · " : "") +
     esc(ai.nivel) +
     (ai.debil ? " · eslabón débil" : "") +
+    (ai.quitar ? " · ✂️ quitar" : "") +
     "</span>"
   );
 }

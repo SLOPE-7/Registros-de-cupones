@@ -40,7 +40,22 @@ function perfRowOut(r, nameKey) {
   };
 }
 function sizeBand(n) {
-  return n <= 1 ? "1 (simple)" : n === 2 ? "2" : n === 3 ? "3" : n <= 5 ? "4-5" : n <= 8 ? "6-8" : "9 o más";
+  // Los cupones muy largos se separan: en ellos se pierde casi siempre y juntos con los de 9 se esconde.
+  return n <= 1
+    ? "1 (simple)"
+    : n === 2
+      ? "2"
+      : n === 3
+        ? "3"
+        : n <= 5
+          ? "4-5"
+          : n <= 8
+            ? "6-8"
+            : n <= 12
+              ? "9-12"
+              : n <= 20
+                ? "13-20"
+                : "21 o más";
 }
 function couponLegs(c) {
   return c.fixtures.reduce((s, f) => s + f.markets.length, 0);
@@ -475,7 +490,7 @@ async function runAnalyst(modo, opts = {}) {
     const pick = db.coupons.find((c) => c.id === $("analystCouponPick")?.value);
     titulo = pick?.name || cupon.split("\n")[0].slice(0, 40);
     source = { couponId: pick?.id || null, text: cupon };
-    datos = { cupon: cupon.slice(0, 12000) };
+    datos = { cupon: cupon.slice(0, 30000) };
     if ($("analystWithHistory")?.checked) {
       const h = analystShortHistory();
       if (h) datos.historial = h;
@@ -567,7 +582,7 @@ function analyzeDraftHere() {
     return;
   }
   const cupon = draftAsText();
-  const datos = { cupon: cupon.slice(0, 12000) };
+  const datos = { cupon: cupon.slice(0, 30000) };
   datos.partidos = analystFixtureList(draftSelections);
   datos.registros = recordsPayload(draftSelections);
   datos.precisionAnalista = aiPrecisionPayload();

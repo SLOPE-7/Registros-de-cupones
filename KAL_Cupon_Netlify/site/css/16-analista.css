@@ -213,3 +213,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+.notice.ai-cut {
+  margin-top: 10px;
+}
+.notice.ai-cut .row {
+  margin-top: 8px;
+}

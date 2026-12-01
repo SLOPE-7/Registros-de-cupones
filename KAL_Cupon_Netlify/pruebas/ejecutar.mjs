@@ -290,7 +290,12 @@ const server = http.createServer((req, res) => {
             (globalThis.__pickDay || "2030-01-01") +
             '","hora":"14:00","mercado":"Ambos equipos marcan","seleccion":"Sí","cuota":null,"cuotaMinima":1.75,"p":0.6,"confianza":"Media","unidades":0.5,"motivo":"Dortmund marca fuera en 8 de 10."},{"partido":"Como vs AEK","mercado":"1x2","seleccion":"1","cuota":1.4,"p":0.5,"confianza":"Baja","unidades":1}],"sinApuesta":false}</kal-json>',
         );
-      if (body.modo === "cupon")
+      if (body.modo === "cupon" && /Leeds/.test(body.datos?.cupon || ""))
+        chunks.push(
+          'Orientativo.\n<kal-json>{"veredicto":"muy arriesgado","probabilidad":0.0004,"selecciones":[{"partido":"Manchester City vs Leeds","mercado":"Total de goles","seleccion":"Más de 2.5","p":0.7,"confianza":"Media"}],"eslabonDebil":[],',
+          '"quitar":[{"partido":"Manchester City vs Leeds","mercado":"Remates (Noah Okafor (LEE)) y suplente","seleccion":"Más de 0.5"},{"partido":"Hull vs Nottingham Forest"}],"cambios":[],"probabilidadSinQuitar":0.0011}</kal-json>',
+        );
+      else if (body.modo === "cupon")
         chunks.push(
           'Orientativo.\n<kal-json>{"veredicto":"arriesgado","probabilidad":0.4,"selecciones":[{"partido":"Fenerbahce vs Liverpool","mercado":"Total de goles","seleccion":"Más de 1.5","p":0.9,"confianza":"Alta"},',
           '{"partido":"Fenerbahce vs Liverpool","mercado":"Ambos equipos marcan","seleccion":"Sí","p":0.55,"confianza":"Baja"}],"eslabonDebil":[{"partido":"Fenerbahce vs Liverpool","mercado":"Ambos equipos marcan","seleccion":"Sí"}]}</kal-json>',
@@ -334,7 +339,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "30");
+        localStorage.setItem("kal_version_vista", "31");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -6607,6 +6612,172 @@ section("43. La ficha del partido muestra solo lo que falta");
   await ctx.close();
 }
 
+section("44. Cupón «Crear Apuesta» de 20 partidos: lector y Analista que recorta");
+{
+  const raw = fs.readFileSync(path.join(ROOT, "pruebas/previa-crear-apuesta.txt"), "utf8");
+  // --- servidor: cupón grande
+  const A = await import(path.join(ROOT, "servidor/analista.mjs"));
+  const texto = Array.from(
+    { length: 20 },
+    (_, i) => `- Liga · Local${i} vs Visita${i} · 02/12/2026 13:30 · Total de goles: Más de 1.5`,
+  ).join("\n");
+  const pet = A.construirPeticion("cupon", {
+    cupon: texto + "\n" + texto,
+    hoy: "2026-12-01",
+    partidos: Array.from({ length: 12 }, (_, i) => ({
+      local: "Local" + i,
+      visitante: "Visita" + i,
+      fecha: "",
+    })),
+  });
+  check(
+    "servidor: un cupón de 20 partidos usa 16 búsquedas y más espacio (cuenta partidos, no selecciones)",
+    pet.tools[0].max_uses === 16 && pet.max_tokens === 32000,
+    pet.tools[0].max_uses + " / " + pet.max_tokens,
+  );
+  check(
+    "servidor: pide qué quitar, mejores picks y entiende «Se clasifica», hándicap y «y suplente»",
+    /## ✂️ Qué quitar/.test(pet.system) &&
+      /## 🔁 Mejores picks/.test(pet.system) &&
+      /"quitar":\[/.test(pet.system) &&
+      /Se clasifica" = el equipo pasa de ronda/.test(pet.system) &&
+      /Hándicap 2 \(\+3\.5\)/.test(pet.system) &&
+      /UNA línea por partido/.test(pet.system),
+  );
+  const chico = A.construirPeticion("cupon", {
+    cupon: "- Liga · A vs B · Total: Más de 1.5\n- Liga · A vs B · Ambos: Sí",
+    hoy: "2026-12-01",
+    partidos: [],
+  });
+  check(
+    "servidor: un cupón de 1 partido sigue con 4 búsquedas",
+    chico.tools[0].max_uses === 4 && chico.max_tokens === 24000,
+  );
+
+  // --- la app
+  const { ctx, page } = await open(baseDb());
+  await page.evaluate(() => localStorage.setItem("kal_analista_v1", JSON.stringify({ clave: "secreto" })));
+  await page.reload();
+  await page.waitForTimeout(500);
+  const r = await page.evaluate((t) => {
+    const p = parseCoupon(t);
+    return {
+      n: p.fixtures.length,
+      legs: p.fixtures.reduce((a, f) => a + f.markets.length, 0),
+      bb: p.fixtures.filter((f) => f.markets.every((m) => m.builder)).length,
+      first: [
+        p.fixtures[0].home,
+        p.fixtures[0].away,
+        p.fixtures[0].dateISO,
+        p.fixtures[0].time,
+        p.fixtures[0].builderOdd,
+        p.fixtures[0].markets.length,
+      ].join("|"),
+      hand: p.fixtures[1].markets[1].market + "·" + p.fixtures[1].markets[1].pick,
+      clasif:
+        p.fixtures[14].markets[0].market +
+        "·" +
+        p.fixtures[14].markets[0].pick +
+        "·" +
+        p.fixtures[14].markets[0].odd,
+      prod: p.meta.oddsProduct,
+      sinMercadoRaro: p.fixtures.every((f) => f.markets.every((m) => !/crear apuesta/i.test(m.market))),
+    };
+  }, raw);
+  check(
+    "lee el cupón «Crear Apuesta»: 20 partidos, 73 selecciones, 15 BetBuilder con su cuota de paquete",
+    r.n === 20 &&
+      r.legs === 73 &&
+      r.bb === 15 &&
+      r.first === "Manchester City|Leeds|2026-12-02|13:30|3.66|6" &&
+      r.sinMercadoRaro,
+    JSON.stringify(r),
+  );
+  check(
+    "hándicap, «Se clasifica» y la cuota total (cada BetBuilder una vez)",
+    r.hand === "Hándicap·1 (+0.5)" && r.clasif === "Se clasifica·2·1.50" && Math.abs(r.prod - 200308.8) < 1,
+    JSON.stringify(r),
+  );
+  // dos cupones largos perdidos antes: el freno los cuenta aparte
+  await page.evaluate((t) => {
+    const fx = parseCoupon(t).fixtures.slice(0, 5);
+    ["L1", "L2"].forEach((id) =>
+      db.coupons.push({
+        id,
+        name: id,
+        created: new Date(Date.now() - 86400e3).toISOString(),
+        stake: 20,
+        odds: 900,
+        payout: 18000,
+        fixtures: JSON.parse(JSON.stringify(fx)).map((f) => ({
+          ...f,
+          markets: f.markets.map((m, i) => ({ ...m, settlement: i ? "won" : "lost" })),
+        })),
+      }),
+    );
+    save();
+  }, raw);
+  await view(page, "new");
+  await page.fill("#raw", raw);
+  await tap(page, "#readBtn");
+  await page.waitForTimeout(200);
+  const freno = await page.$eval("#riskBox", (e) => e.innerText.replace(/\s+/g, " "));
+  check(
+    "freno: 73 selecciones frente a tu límite, cuántos cupones de «21 o más» ganaste y cuánto perdiste",
+    /73 selecciones/.test(freno) &&
+      /21 o más selecciones has ganado 0 de 2 \(has perdido L ?40/.test(freno) &&
+      /casi nunca salen/.test(freno),
+    freno.slice(0, 400),
+  );
+  const antes = analystPosts.length;
+  await tap(page, "[data-analyst-preview]");
+  await page.waitForSelector("#aiCutBox", { timeout: 8000 });
+  const post = analystPosts[antes];
+  check(
+    "el Analista recibe el cupón entero (hasta el último partido) y 12 partidos para consultar datos",
+    post?.modo === "cupon" &&
+      /Dundee FC vs Celtic/.test(post.datos.cupon) &&
+      post.datos.partidos.length === 12,
+    (post?.datos?.cupon || "").length + " letras",
+  );
+  const box = await page.$eval("#aiCutBox", (e) => e.innerText.replace(/\s+/g, " "));
+  check(
+    "propone quitar 6 selecciones de 2 partidos (1 entero) y dice cómo quedaría",
+    /quitar 6 selección\(es\) de 2 partido\(s\) \(1 partido\(s\) enteros\)/.test(box) && /≈ 0.1 %/.test(box),
+    box,
+  );
+  await tap(page, "[data-ai-cut]");
+  await page.waitForTimeout(200);
+  const tras = await page.evaluate(() => ({
+    n: draftSelections.length,
+    hull: draftSelections.some((f) => f.home === "Hull"),
+    city: draftSelections[0].markets.length,
+    okafor: draftSelections[0].markets.some((m) => /Okafor/.test(m.market)),
+    bbOdd: draftSelections[0].builderOdd,
+    liv: draftSelections[1].builderOdd,
+    total: $("totalOdds").value,
+    need: $("totalOdds").classList.contains("need-input"),
+    toast: $("toast").textContent,
+    caja: !!document.getElementById("aiCutBox"),
+  }));
+  check(
+    "«Quitarlas del cupón» saca a Okafor y el Hull–Forest entero; el paquete del City pierde su cuota (la casa la recalcula)",
+    tras.n === 19 &&
+      !tras.hull &&
+      tras.city === 5 &&
+      !tras.okafor &&
+      tras.bbOdd === "" &&
+      tras.liv === "2.54" &&
+      tras.total === "" &&
+      tras.need &&
+      /BetBuilder cambió/.test(tras.toast) &&
+      !tras.caja,
+    JSON.stringify(tras),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
 // ---------- 8. Funciones del servidor (con API simulada) ----------
 section("8. Funciones del servidor (API-Football y TheSportsDB)");
 {
@@ -6761,10 +6932,11 @@ section("15. Función del Analista (Claude simulado)");
   const lista = (n) =>
     Array.from({ length: n }, (_, i) => ({ local: "A" + i, visitante: "B" + i, fecha: "2026-11-22" }));
   check(
-    "búsquedas según el número de partidos (mínimo 4, uno por partido + 2, máximo 12)",
+    "búsquedas según el número de partidos (mínimo 4, uno por partido + 2, máximo 16)",
     uses({ cupon: "A vs B 1x2", partidos: lista(1) }) === 4 &&
       uses({ cupon: "x", partidos: lista(5) }) === 7 &&
-      uses({ cupon: "x", partidos: lista(12) }) === 12 &&
+      uses({ cupon: "x", partidos: lista(12) }) === 14 &&
+      uses({ cupon: "x", partidos: lista(20) }) === 16 &&
       uses({ cupon: "A vs. B\nC vs D\nE vs F\nG vs H" }) === 6,
   );
   const dp = {

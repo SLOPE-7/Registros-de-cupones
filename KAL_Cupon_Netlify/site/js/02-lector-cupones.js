@@ -125,12 +125,14 @@ const STAKE_LINE_RE = /^(?:VALOR APOSTADO|IMPORTE APOSTADO|STAKE)\b|^APUESTA\s*(
 const BETSLIP_VS_RE = /^(.+?)\s+vs\.?\s+(.+)$/i,
   BETSLIP_ODD_RE = /^\d{1,3}[.,]\d{1,3}$/,
   BETSLIP_DATE_RE = /^(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{2,4}))?\s*[•·,\-]?\s*(\d{1,2}):(\d{2})$/;
+// Inicio de un BetBuilder en el boleto: "BB" (Doradobet) o "Crear Apuesta" (otra vista de la misma casa).
+const BB_START_RE = /^(?:BB|crear apuesta|bet ?builder)$/i;
 function looksLikeBetslip(lines) {
   if (lines.some((l) => /^Cuotas\s*:?$/i.test(l) || /^(?:BetBuilder|Constructor de apuestas)\s*:/i.test(l)))
     return false;
   const vs = lines.filter((l) => BETSLIP_VS_RE.test(l)).length;
   if (!vs) return false;
-  if (lines.some((l) => /^BB$/i.test(l))) return true;
+  if (lines.some((l) => BB_START_RE.test(l))) return true;
   // Simples: "A vs. B", fecha sola y una cuota suelta por partido; sin "mercado: selección" en una línea.
   return (
     lines.filter((l) => BETSLIP_DATE_RE.test(l)).length >= vs &&
@@ -189,7 +191,7 @@ function parseBetslip(lines) {
       if (lastMarket) lastMarket.earlyPayout = true;
       continue;
     }
-    if (/^BB$/i.test(line)) {
+    if (BB_START_RE.test(line)) {
       pendingBuilder = true;
       continue;
     }

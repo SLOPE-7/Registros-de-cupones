@@ -205,8 +205,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "30";
+const APP_VERSION = "31";
 const NOVEDADES = [
+  {
+    v: "31",
+    titulo: "Analista que recorta tu cupón",
+    items: [
+      "KAL lee los cupones «Crear Apuesta» (BetBuilder) con la cuota de cada paquete, hándicap y «Se clasifica».",
+      "🤖 El Analista ahora dice qué quitar y qué cambiar (por ejemplo, bajar una línea) y arma su versión. En Nuevo cupón aparece «✂️ Quitarlas del cupón» para aplicarlo con un toque.",
+      "Los cupones grandes se analizan completos: más búsquedas y un veredicto por partido.",
+      "El freno de Nuevo cupón separa los cupones de 13–20 y de 21 o más selecciones y te dice cuánto has perdido con ese tamaño.",
+    ],
+  },
   {
     v: "30",
     titulo: "Picks de la IA (con modo prueba)",

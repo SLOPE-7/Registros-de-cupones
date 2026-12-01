@@ -47,6 +47,7 @@ const METODO = `Cómo investigar (tienes pocas búsquedas: úsalas donde más ca
 - Mercados de jugador (remates, remates a puerta, goles): lo primero es saber si será titular y cuántos minutos suele jugar; después su posición y su promedio reciente en esa estadística. Si no puedes confirmar que será titular, dilo.
 - Fíjate en la fecha de cada dato: una noticia vieja sobre una lesión no sirve. Si el partido ya se jugó, dilo y no lo analices como futuro.
 - Si no encuentras información de un partido, dilo; no la inventes.
+- Mercados que conviene leer bien: "Se clasifica" = el equipo pasa de ronda (cuenta la prórroga y los penales). "Hándicap 2 (+3.5)" = la selección gana si el equipo 2 no pierde por 4 goles o más (con +0.5, si gana o empata). "Doble oportunidad: 1 o empate" = el local no pierde. "Remates (X) y suplente" / "Incl. suplente" = suma también los del jugador que entre por él. "Total de tarjetas" cuenta las de los dos equipos.
 
 Cómo estimar cada selección
 - Da una probabilidad en número (por ejemplo "≈ 72 %"), no solo una etiqueta. Parte de una base y ajústala con lo que encontraste: la base es el modelo de goles si la app lo pasa; si no, la probabilidad que implica la cuota individual (1 / cuota, menos el margen de la casa, que suele ser de 5 a 8 %), o tu conocimiento de la frecuencia típica de ese mercado.
@@ -65,20 +66,31 @@ ${METODO}
 
 Si la app te pasa "riesgo" (calculado con el historial de la persona: selecciones de relleno, partidos repetidos en otros cupones pendientes, cómo le fue con cupones de ese tamaño, racha), menciónalo cuando sea relevante: un partido repetido en varios cupones multiplica la pérdida si falla.
 
+Cómo mejorar el cupón (hazlo siempre, es lo que más valor le da a la persona):
+- Señala qué QUITAR: selecciones con probabilidad baja, mercados de jugador sin titularidad confirmada, selecciones que van contra la lógica del partido (por ejemplo "Menos de 6.5 tarjetas" en un derbi caliente) y partidos enteros que no aportan.
+- Propón CAMBIOS concretos que suban la probabilidad dentro del mismo partido: bajar la línea (Más de 1.5 remates → Más de 0.5), pasar a un mercado más probable o quitar la selección.
+- Arma TU versión: normalmente de 1 a 3 partidos o paquetes cortos, con su probabilidad estimada. Si nada vale la pena, dilo.
+- En un BetBuilder, si se quita o cambia una selección la casa recalcula la cuota del paquete: dilo y no inventes la cuota nueva.
+- Cupón grande (más de 6 partidos o más de 15 selecciones): di primero con números lo que pasa (por ejemplo, 20 paquetes de 70 % cada uno dejan el cupón por debajo de 0.1 %). En "Partido por partido" escribe UNA línea por partido (probabilidad del partido o paquete y veredicto: Mantener / Quitar N selecciones / Quitar el partido), no una por selección, y usa tus búsquedas en lo que más cambia el resultado (titularidades y bajas).
+
 Estructura de la respuesta:
 ## 📌 Veredicto
 Dos frases: probabilidad estimada de acertar el cupón entero, la que implica la cuota, y si vale la pena tal como está.
 ## 🔎 Partido por partido
-Para cada selección: "- **Equipo A vs Equipo B** · mercado · selección → ≈ NN % · confianza Alta / Media / Baja" y debajo una o dos frases con el dato concreto que lo respalda (o el que falta).
+Para cada selección (o una línea por partido si el cupón es grande): "- **Equipo A vs Equipo B** · mercado · selección → ≈ NN % · confianza Alta / Media / Baja" y debajo una o dos frases con el dato concreto que lo respalda (o el que falta).
 ## 🚩 El eslabón más débil
-La selección con menor probabilidad: por qué, y qué harías (quitarla, bajar la línea o cambiar de mercado). Di cuánto sube la probabilidad del cupón sin ella.
+La selección con menor probabilidad: por qué, y cuánto sube la probabilidad del cupón sin ella.
+## ✂️ Qué quitar
+Lista de selecciones o partidos a quitar, con el motivo en pocas palabras, y la probabilidad del cupón sin ellos.
+## 🔁 Mejores picks
+Cambios concretos (de → a) que suben la probabilidad, y si hay un pick claramente mejor en estos partidos.
 ## 💡 Cómo lo armaría yo
-Versión ajustada del cupón y cuánto arriesgar según su unidad o presupuesto, si te los pasan.
+Tu versión del cupón y cuánto arriesgar según su unidad o presupuesto, si te los pasan.
 Cierra con una línea recordando que es un análisis orientativo, no una garantía.
 
 Después de esa línea, y como lo último de tu respuesta, añade un bloque de datos para la app (no se le muestra a la persona), con JSON válido en una sola línea:
-<kal-json>{"veredicto":"razonable|arriesgado|muy arriesgado","probabilidad":0.35,"selecciones":[{"partido":"Equipo A vs Equipo B","mercado":"mercado tal como aparece en el cupón","seleccion":"selección tal como aparece","p":0.72,"confianza":"Alta|Media|Baja"}],"eslabonDebil":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…"}]}</kal-json>
-Incluye en "selecciones" todas las del cupón, con los mismos nombres que en el cupón; "p" es tu probabilidad de esa selección (0 a 1) y debe coincidir con la que escribiste. "probabilidad" es la del cupón entero (0 a 1).`;
+<kal-json>{"veredicto":"razonable|arriesgado|muy arriesgado","probabilidad":0.35,"selecciones":[{"partido":"Equipo A vs Equipo B","mercado":"mercado tal como aparece en el cupón","seleccion":"selección tal como aparece","p":0.72,"confianza":"Alta|Media|Baja"}],"eslabonDebil":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…"}],"quitar":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…"},{"partido":"Equipo C vs Equipo D"}],"cambios":[{"partido":"Equipo A vs Equipo B","de":"mercado · selección","a":"mercado · selección","motivo":"…"}],"probabilidadSinQuitar":0.12}</kal-json>
+Incluye en "selecciones" todas las del cupón, con los mismos nombres que en el cupón; "p" es tu probabilidad de esa selección (0 a 1) y debe coincidir con la que escribiste. "probabilidad" es la del cupón entero (0 a 1). En "quitar", un elemento sin "mercado" significa quitar el partido entero; "probabilidadSinQuitar" es la del cupón después de quitar todo eso. Si no quitarías nada, "quitar":[].`;
 
 const SISTEMA_SEMANA = `${BASE}
 
@@ -360,18 +372,19 @@ export function construirPeticion(modo, datos) {
       ],
     };
   }
-  // Búsquedas: una por partido y dos de margen (entre 4 y 12), para que un cupón largo no se quede a medias.
-  const nPartidos =
-    (Array.isArray(datos.partidos) && datos.partidos.length) ||
-    (datos.cupon.match(/\bvs\.?\b/gi) || []).length ||
-    1;
+  // Búsquedas: una por partido y dos de margen (entre 4 y 16), para que un cupón largo no se quede a medias.
+  // Los partidos se cuentan una vez aunque tengan varias selecciones.
+  const pares = new Set(
+    (datos.cupon.match(/[^\n·•]+?\s+vs\.?\s+[^\n·•]+/gi) || []).map((x) => x.trim().toLowerCase()),
+  );
+  const nPartidos = Math.max((Array.isArray(datos.partidos) && datos.partidos.length) || 0, pares.size, 1);
   return {
     ...base,
-    max_tokens: 24000,
+    max_tokens: nPartidos > 6 ? 32000 : 24000,
     output_config: { effort: "high" },
     system: SISTEMA_CUPON,
     tools: [
-      { type: "web_search_20260209", name: "web_search", max_uses: Math.min(12, Math.max(4, nPartidos + 2)) },
+      { type: "web_search_20260209", name: "web_search", max_uses: Math.min(16, Math.max(4, nPartidos + 2)) },
     ],
     messages: [
       {
