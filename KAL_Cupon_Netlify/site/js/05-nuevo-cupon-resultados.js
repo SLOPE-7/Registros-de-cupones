@@ -185,8 +185,45 @@ function saveCoupon() {
     toast("Pega un cupón que incluya al menos un partido antes de guardar.");
     return;
   }
-  const allMarkets = draftSelections.reduce((s, f) => s + f.markets.length, 0),
-    stake = Number($("stake").value) || 0,
+  const allMarkets = draftSelections.reduce((s, f) => s + f.markets.length, 0);
+  // Límite real: por encima de tu máximo de selecciones hay que confirmar dos veces (solo al crear o al añadir).
+  const before0 = editingCouponId ? db.coupons.find((x) => x.id === editingCouponId) : null,
+    maxSel = Number(bankrollCfg().maxSel) || 5,
+    overLimit = allMarkets > maxSel && (!before0 || allMarkets > couponLegs(before0));
+  if (overLimit) {
+    const r = couponRisk(draftSelections, { excludeId: editingCouponId });
+    const hist = r.band.n
+      ? "\nCon cupones de " +
+        r.band.name +
+        " selecciones has ganado " +
+        r.band.won +
+        " de " +
+        r.band.n +
+        (r.band.net < 0 ? " y has perdido " + money(-r.band.net) : "") +
+        "."
+      : "";
+    if (
+      !confirm(
+        "🛑 Este cupón tiene " +
+          allMarkets +
+          " selecciones y tu límite es " +
+          maxSel +
+          "." +
+          hist +
+          "\n\n¿Quieres guardarlo igual?",
+      )
+    )
+      return;
+    if (
+      !confirm(
+        "Segunda confirmación: vas a pasar tu propio límite por " +
+          (allMarkets - maxSel) +
+          " selecciones. Quedará marcado como «fuera de tus reglas». ¿Seguro?",
+      )
+    )
+      return;
+  }
+  const stake = Number($("stake").value) || 0,
     odds = Number($("totalOdds").value) || 0,
     payout = Number($("payout").value) || (stake && odds ? stake * odds : 0);
   let type = $("couponType").value;
@@ -212,6 +249,7 @@ function saveCoupon() {
     bonus: Number($("bonus").value) || 0,
     payout,
     notes: $("notes").value.trim(),
+    ...(overLimit ? { overLimit: true } : {}),
     confidence: Number($("couponConfidence").value) || null,
     reason: $("couponReason").value.trim().slice(0, 140),
     tags: typeof currentDraftTags === "function" ? currentDraftTags() : existing?.tags || [],

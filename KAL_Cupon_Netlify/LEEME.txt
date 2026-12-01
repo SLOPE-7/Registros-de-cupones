@@ -588,3 +588,11 @@ VERSIÓN 31 — ANALISTA QUE RECORTA EL CUPÓN
 - Servidor (modo cupon): lee bien "Se clasifica", hándicap (+N), doble oportunidad e "y suplente"; secciones nuevas «✂️ Qué quitar» y «🔁 Mejores picks»; en cupones grandes una línea por partido. <kal-json> añade "quitar" (sin "mercado" = partido entero), "cambios" y "probabilidadSinQuitar". Búsquedas: partidos distintos + 2, entre 4 y 16; max_tokens 32000 con más de 6 partidos.
 - App: el cupón se manda entero (hasta 30 000 letras; antes 12 000 cortaba los últimos partidos). attachAnalysis marca m.ai.quitar (chip «✂️ quitar»). En Nuevo cupón, tras analizar, «✂️ Quitarlas del cupón» (applyDraftCut) quita esas selecciones; un BetBuilder que pierde selecciones queda sin cuota de paquete (la casa la recalcula) y se pide la cuota total.
 - Freno: sizeBand separa 9-12, 13-20 y 21 o más; muestra lo perdido con ese tamaño y, con más de 12 selecciones, la probabilidad según tu historial.
+
+VERSIÓN 32 — DISEÑO PRO, GRÁFICAS Y LÍMITE REAL (site/js/41-graficas.js, site/css/19-graficas.css)
+- Gráficas propias en SVG: lineChartHtml (balance con área, línea de cero, ejes, guía y globo al tocar), divergingBarsHtml (por mes, arriba/abajo de cero, extremo redondeado, globo por barra), sizeBandsHtml (neto por tamaño de cupón). bindCharts() engancha la guía; kcRegistry guarda los datos de cada figura.
+- Colores de las gráficas: ganancia azul y pérdida naranja (validados para daltonismo en claro y oscuro) y siempre con signo + / −.
+- Inicio: renderHomeHero (resultado neto con cuenta animada, ROI, ganados, racha, minilínea de los últimos 30, acierto por selección y cupones fuera de tus reglas). Estadísticas: «Balance del periodo» y «Según el tamaño del cupón»; perfMonths ahora dibuja barras SVG.
+- Movimiento: las tarjetas entran escalonadas al cambiar de pantalla (go envuelto), botones con efecto al tocar; todo se desactiva con «reducir movimiento».
+- Límite real: saveCoupon pide dos confirmaciones si las selecciones superan bankrollCfg().maxSel (solo al crear o al añadir) y guarda overLimit: true. applySaneRules() pone unidad 1 %, máximo 3 y pausa tras 2 sin borrar nada.
+- Limpieza: fuera loadMatchTab, ownFormEstimate, matchCacheKey, matchApiData, el panel de análisis/estadísticas/eventos de API-Football (≈420 líneas), el botón «Cargar ejemplo» y 122 reglas de CSS sin uso.

@@ -99,56 +99,6 @@
 .match-market-heading h2 {
   font-size: clamp(17px, 2vw, 22px);
 }
-.match-market-card {
-  padding: 11px;
-  margin: 8px 0;
-  border-radius: 14px;
-  box-shadow: 0 3px 12px #173f2b0c;
-}
-.match-market-top {
-  gap: 10px;
-}
-.match-market-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  font-size: 21px;
-}
-.match-market-copy {
-  gap: 1px;
-}
-.match-market-copy strong {
-  font-size: 15px;
-  line-height: 1.22;
-}
-.match-market-copy b {
-  font-size: 13px;
-}
-.match-market-copy small {
-  font-size: 11px;
-  line-height: 1.3;
-}
-.match-odd {
-  padding: 7px 10px;
-  border-radius: 10px;
-  font-size: 17px;
-  white-space: nowrap;
-}
-.match-market-insight {
-  margin-top: 6px;
-  padding: 5px 9px;
-  font-size: 10px;
-}
-.match-result-actions {
-  gap: 6px;
-  margin-top: 8px;
-}
-.match-result-actions button {
-  padding: 7px 4px;
-  border-radius: 9px;
-  font-size: 12px;
-  line-height: 1.1;
-}
 .player-photo-button {
   padding: 6px 9px;
   font-size: 11px;
@@ -211,39 +161,6 @@
   }
   .match-modal-markets {
     padding: 10px 11px 18px;
-  }
-  .match-market-card {
-    padding: 9px;
-    margin: 7px 0;
-  }
-  .match-market-icon {
-    width: 34px;
-    height: 34px;
-    font-size: 18px;
-  }
-  .match-market-copy strong {
-    font-size: 13px;
-  }
-  .match-market-copy b {
-    font-size: 12px;
-  }
-  .match-market-copy small {
-    font-size: 10px;
-  }
-  .match-odd {
-    font-size: 15px;
-    padding: 6px 8px;
-  }
-  .match-result-actions {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
-  }
-  .match-result-actions button {
-    padding: 7px 2px;
-    font-size: 10px;
-  }
-  .match-market-insight {
-    font-size: 9px;
   }
 }
 .catalog-lookup-grid {

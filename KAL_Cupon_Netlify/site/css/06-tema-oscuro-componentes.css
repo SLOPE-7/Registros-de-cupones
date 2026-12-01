@@ -254,10 +254,6 @@
   border-color: var(--line);
   color: var(--text);
 }
-:root[data-theme="dark"] .crest-preview {
-  background: #0f1828;
-  border-color: var(--line);
-}
 :root[data-theme="dark"] .balance-chart {
   background: #0b1322;
   border-color: var(--line);
@@ -400,17 +396,6 @@
   background: var(--panel2);
   border-color: var(--line);
   color: var(--text);
-}
-:root[data-theme="dark"] .match-data-card h3 {
-  color: #fff;
-}
-:root[data-theme="dark"] .match-prob-grid > div {
-  background: #0f1828;
-  border-color: var(--line);
-}
-:root[data-theme="dark"] .match-stat-row,
-:root[data-theme="dark"] .match-event {
-  border-color: var(--line);
 }
 /* --- componentes comunes (ambos temas) --- */
 .team-fallback[hidden],

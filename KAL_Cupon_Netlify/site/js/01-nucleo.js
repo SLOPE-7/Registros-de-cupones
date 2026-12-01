@@ -38,7 +38,6 @@ let db = { coupons: [], houses: [], transactions: [], resultHistory: [], actionH
   marketMatchRefs = [],
   currentMatchRef = null,
   matchActiveTab = "markets",
-  matchApiData = {},
   matchPlayerPhotos = {},
   playerBetRefs = {},
   pageScrollBeforeModal = 0,

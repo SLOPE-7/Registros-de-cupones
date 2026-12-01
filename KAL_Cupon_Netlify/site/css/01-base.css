@@ -291,19 +291,6 @@ textarea {
   font-size: 11px;
   color: #cbd8e6;
 }
-.market-toggle {
-  width: 100%;
-  border: 0;
-  text-align: left;
-  color: var(--text);
-  cursor: pointer;
-}
-.market-toggle .badge {
-  white-space: nowrap;
-}
-.market-toggle:focus-visible {
-  outline: 2px solid var(--gold);
-}
 .draft-fields {
   display: grid;
   grid-template-columns: minmax(100px, 1fr) minmax(100px, 1fr) minmax(70px, 0.5fr) auto;
@@ -362,13 +349,6 @@ textarea {
   background: #202b39;
   color: #d4e0ee;
 }
-.pill {
-  font-size: 11px;
-  border-radius: 6px;
-  padding: 4px 7px;
-  background: #172433;
-  border: 1px solid #3b4d61;
-}
 .agenda-day {
   margin: 8px 0 16px;
 }
@@ -392,13 +372,6 @@ textarea {
 }
 .agenda-match.is-done {
   opacity: 0.78;
-}
-.agenda-top {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
 }
 .agenda-teams {
   display: flex;
@@ -433,67 +406,11 @@ textarea {
   color: var(--muted);
   font-size: 11px;
 }
-.agenda-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border-radius: 99px;
-  background: #172433;
-  padding: 4px 8px;
-  font-size: 11px;
-}
-.agenda-chip.live {
-  background: #521b24;
-  color: #ffd2d5;
-}
-.agenda-chip.done {
-  background: #12382b;
-  color: #a9f4d7;
-}
-.agenda-meta {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-  margin: 8px 0;
-}
-.agenda-actions {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-top: 8px;
-}
-.agenda-actions button {
-  padding: 5px 7px;
-  border-radius: 7px;
-  border: 1px solid var(--line);
-  background: #101925;
-  color: #c7d3df;
-  font-size: 11px;
-}
 .meta-edit {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   margin: 8px 0;
-}
-.crest-preview {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 8px 0;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #080e16;
-}
-.crest-preview .team-crest,
-.crest-preview .team-fallback {
-  width: 40px;
-  height: 40px;
-}
-.crest-preview .muted {
-  font-size: 12px;
 }
 .meta-edit .input {
   padding: 7px;

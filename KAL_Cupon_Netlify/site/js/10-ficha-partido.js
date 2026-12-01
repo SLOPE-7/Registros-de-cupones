@@ -1,4 +1,4 @@
-// Ficha del partido: mercados, análisis, estadísticas, eventos y fotos de jugadores.
+// Ficha del partido: Mercados (por subpestañas), Resumen (football-data y tus registros), Cupones y fotos de jugadores.
 "use strict";
 function openMatchDetails(ref) {
   pageScrollBeforeModal = window.scrollY || document.documentElement.scrollTop || 0;
@@ -21,7 +21,6 @@ function openMatchDetails(ref) {
   matchActiveTab = "markets";
   matchMarkedOpen = false;
   matchSubTab = null;
-  matchApiData = {};
   matchPlayerPhotos = {};
   renderMatchDetail(ref);
   $("matchModal").classList.add("open");
@@ -33,7 +32,6 @@ function closeMatchDetails() {
   $("matchModal").setAttribute("aria-hidden", "true");
   document.body.classList.remove("modal-open");
   currentMatchRef = null;
-  matchApiData = {};
   matchPlayerPhotos = {};
   if (modalBodyStyles) {
     const body = document.body;
@@ -56,71 +54,6 @@ function matchApiIds(f) {
   };
   return { home: id(f.homeCrest), away: id(f.awayCrest), league: id(f.leagueCrest) };
 }
-function matchCacheKey(f) {
-  return [fixtureKey(f), f.homeCrest || "", f.awayCrest || "", f.leagueCrest || ""].join("~");
-}
-async function loadMatchTab(tab, force = false) {
-  const ref = currentMatchRef;
-  if (!ref) return;
-  const c = ref.draft
-      ? { id: "draft", fixtures: draftSelections }
-      : db.coupons.find((x) => x.id === ref.couponId),
-    f = ref.draft ? draftSelections[Number(ref.fixtureIndex)] : c?.fixtures?.[Number(ref.fixtureIndex)];
-  if (!f) return;
-  const ids = matchApiIds(f),
-    date = scheduleISO(f),
-    key = matchCacheKey(f),
-    cached = matchApiData[key] || {};
-  if (ref.draft) {
-    toast("Guarda el cupón antes de consultar los datos del partido.");
-    return;
-  }
-  if (!ids.home || !ids.away) {
-    toast("Para conectar API-Football, primero guarda los dos escudos por ID.");
-    return;
-  }
-  if (!date) {
-    toast("Completa la fecha del partido antes de buscar sus datos.");
-    return;
-  }
-  if (!force && cached[tab] && !cached[tab].error) {
-    matchActiveTab = tab;
-    renderMatchDetail(ref);
-    return;
-  }
-  matchActiveTab = tab;
-  renderMatchDetail(ref);
-  const panel = $("matchTabPanel");
-  if (panel)
-    panel.innerHTML =
-      '<div class="match-loading"><span class="spinner"></span> Consultando información disponible…</div>';
-  const url = new URLSearchParams({
-    homeId: ids.home,
-    awayId: ids.away,
-    date,
-    mode: tab === "analysis" ? "analysis" : tab === "events" ? "events" : "match",
-  });
-  url.set("season", date.slice(0, 4));
-  if (ids.league) url.set("leagueId", ids.league);
-  if (force) url.set("refresh", "1");
-  try {
-    const r = await fetch("/api/partido?" + url.toString(), {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(18000),
-      }),
-      data = await r.json();
-    if (currentMatchRef !== ref) return;
-    if (!r.ok) throw Error(data.error || "No se pudieron cargar los datos.");
-    matchApiData[key] = matchApiData[key] || {};
-    matchApiData[key][tab] = data;
-    renderMatchDetail(ref);
-  } catch (e) {
-    if (currentMatchRef !== ref) return;
-    matchApiData[key] = matchApiData[key] || {};
-    matchApiData[key][tab] = { error: e.message || "No se pudieron cargar los datos." };
-    renderMatchDetail(ref);
-  }
-}
 function matchTabButton(id, label) {
   return (
     '<button type="button" class="match-tab ' +
@@ -131,62 +64,6 @@ function matchTabButton(id, label) {
     label +
     "</button>"
   );
-}
-function ownFormEstimate(pred, homeName, awayName, fallbackStats = []) {
-  const form = (x) =>
-    String(x || "")
-      .toUpperCase()
-      .replace(/[^WDL]/g, "");
-  const home = form(
-      pred?.teams?.home?.last_5?.form || pred?.teams?.home?.league?.form || fallbackStats[0]?.form,
-    ),
-    away = form(pred?.teams?.away?.last_5?.form || pred?.teams?.away?.league?.form || fallbackStats[1]?.form);
-  let h = 0,
-    d = 0,
-    a = 0,
-    n = 0;
-  for (const x of home) {
-    if (x === "W") h++;
-    else if (x === "D") d++;
-    else a++;
-    n++;
-  }
-  for (const x of away) {
-    if (x === "W") a++;
-    else if (x === "D") d++;
-    else h++;
-    n++;
-  }
-  const h2h = Array.isArray(pred?.h2h) ? pred.h2h : [];
-  for (const x of h2h) {
-    const hn = crestNorm(x.teams?.home?.name),
-      an = crestNorm(x.teams?.away?.name),
-      scoreH = Number(x.goals?.home),
-      scoreA = Number(x.goals?.away);
-    if (!Number.isFinite(scoreH) || !Number.isFinite(scoreA)) continue;
-    if (hn !== crestNorm(homeName || "") && an !== crestNorm(homeName || "")) continue;
-    const homeIsCurrent = hn === crestNorm(homeName || "");
-    if (scoreH === scoreA) d++;
-    else if (scoreH > scoreA) {
-      if (homeIsCurrent) h++;
-      else a++;
-    } else {
-      if (homeIsCurrent) a++;
-      else h++;
-    }
-    n++;
-  }
-  if (!n) return null;
-  const den = h + d + a + 3;
-  const homePct = Math.round(((h + 1) * 100) / den),
-    drawPct = Math.round(((d + 1) * 100) / den);
-  return {
-    home: homePct,
-    draw: drawPct,
-    away: 100 - homePct - drawPct,
-    sample: n,
-    level: n >= 10 ? "Media" : n >= 5 ? "Baja" : "Muy baja",
-  };
 }
 // ---- Mercados dentro de la ficha del partido ----
 // Pendientes arriba; los ya marcados (ganado, perdido, nulo) se agrupan en una sección plegable.
@@ -474,8 +351,6 @@ function renderMatchMarkets(merged) {
 }
 function renderMatchDataPanel(tab, f, merged) {
   if (tab === "datos") return matchRecordsHtml(f, merged) + renderFormPanel(f, merged);
-  const key = matchCacheKey(f),
-    data = matchApiData[key]?.[tab];
   if (tab === "coupons") {
     const ids = currentMatchRef?.draft
       ? new Set()
@@ -506,298 +381,9 @@ function renderMatchDataPanel(tab, f, merged) {
     );
   }
   if (tab === "markets") return renderMatchMarkets(merged);
-  if (data?.error) return '<div class="notice warning">' + esc(data.error) + "</div>";
-  if (data?.available === false)
-    return (
-      '<div class="empty"><strong>Datos no disponibles</strong>' +
-      esc(data.reason || "La API no devolvió información para este partido.") +
-      "</div>"
-    );
-  if (!data)
-    return (
-      '<div class="match-data-intro"><strong>' +
-      ({
-        analysis: "Análisis del partido",
-        statistics: "Estadísticas del encuentro",
-        events: "Eventos, lesiones y alineaciones",
-        coupons: "Cupones relacionados",
-      }[tab] || "Información") +
-      "</strong><p>" +
-      ({
-        analysis:
-          "Carga las predicciones, forma reciente, enfrentamientos y tabla que la API tenga disponibles.",
-        statistics:
-          "Las estadísticas oficiales aparecen durante o después del partido si la competición las proporciona.",
-        events:
-          "Los eventos y alineaciones dependen de la cobertura de la liga; las lesiones pueden no estar disponibles.",
-        coupons: "Revisa los cupones guardados que contienen este partido.",
-      }[tab] || "") +
-      '</p><button type="button" class="btn gold" data-load-match-tab="' +
-      tab +
-      '">Cargar datos disponibles</button></div>'
-    );
-  if (tab === "statistics") {
-    const fixture = data.fixture,
-      stats = fixture?.statistics || [];
-    if (!stats.length)
-      return '<div class="empty"><strong>Estadísticas no disponibles todavía</strong>API-Football no entregó datos para este partido. Es posible que aún no comience o que la competición no cubra estadísticas.</div>';
-    return (
-      '<div class="match-data-grid">' +
-      stats
-        .map(
-          (team) =>
-            '<article class="match-data-card"><h3>' +
-            esc(team.team?.name || "Equipo") +
-            "</h3>" +
-            team.statistics
-              .map(
-                (x) =>
-                  '<div class="match-stat-row"><span>' +
-                  esc(x.type) +
-                  "</span><b>" +
-                  esc(x.value ?? "—") +
-                  "</b></div>",
-              )
-              .join("") +
-            "</article>",
-        )
-        .join("") +
-      "</div>"
-    );
-  }
-  if (tab === "events") {
-    const fixture = data.fixture || {},
-      events = fixture.events || [],
-      lineups = fixture.lineups || [],
-      injuries = data.injuries || [];
-    return (
-      '<div class="match-data-grid"><article class="match-data-card"><h3>Eventos</h3>' +
-      (events.length
-        ? events
-            .map(
-              (x) =>
-                '<div class="match-event"><b>' +
-                esc((x.time?.elapsed ?? "") + (x.time?.extra ? "+" + x.time.extra : "") + "′") +
-                "</b><span>" +
-                esc(x.team?.name || "") +
-                " · " +
-                esc(x.player?.name || "") +
-                " · " +
-                esc(x.detail || x.type || "Evento") +
-                "</span></div>",
-            )
-            .join("")
-        : '<p class="muted">Los eventos suelen aparecer cuando el partido comienza o termina. Si ya se jugó y sigue vacío, esta competición puede no ofrecer ese dato en API-Football.</p>') +
-      '</article><article class="match-data-card"><h3>Lesiones y suspensiones</h3>' +
-      (injuries.length
-        ? injuries
-            .map(
-              (x) =>
-                '<div class="match-event"><b>' +
-                esc(x.player?.name || "Jugador") +
-                "</b><span>" +
-                esc(x.team?.name || "") +
-                " · " +
-                esc(x.type || "") +
-                " · " +
-                esc(x.reason || "") +
-                "</span></div>",
-            )
-            .join("")
-        : '<p class="muted">La API no reportó lesiones o suspensiones para este encuentro.</p>') +
-      "</article>" +
-      (!lineups.length
-        ? '<article class="match-data-card"><h3>Alineaciones</h3><p class="muted">La API publica las alineaciones cerca del inicio del partido, si la competición ofrece ese dato.</p></article>'
-        : "") +
-      lineups
-        .map(
-          (team) =>
-            '<article class="match-data-card"><h3>' +
-            esc(team.team?.name || "Alineación") +
-            " · " +
-            esc(team.formation || "") +
-            "</h3><p>Entrenador: " +
-            esc(team.coach?.name || "—") +
-            "</p>" +
-            (team.startXI || [])
-              .map(
-                (x) =>
-                  '<div class="match-event"><b>' +
-                  esc(x.player?.number ?? "") +
-                  "</b><span>" +
-                  esc(x.player?.name || "") +
-                  " · " +
-                  esc(x.player?.pos || "") +
-                  "</span></div>",
-              )
-              .join("") +
-            "</article>",
-        )
-        .join("") +
-      "</div>"
-    );
-  }
-  if (tab === "analysis") {
-    const pred = data.predictions,
-      fixture = pred?.predictions || {},
-      percent = fixture.percent || {},
-      form = pred?.teams || {},
-      cmp = pred?.comparison || {},
-      analysisData = pred || { h2h: data.h2h || [] },
-      model = ownFormEstimate(analysisData, f.home, f.away, data.teamStats || []),
-      rows = Object.entries(cmp).filter(([, v]) => v && typeof v === "object");
-    const predHtml = pred
-      ? '<div class="match-data-card"><h3>Predicción publicada por API-Football</h3><div class="match-prob-grid">' +
-        [
-          ["Local", percent.home],
-          ["Empate", percent.draw],
-          ["Visitante", percent.away],
-        ]
-          .map(([n, v]) => "<div><small>" + n + "</small><strong>" + esc(v || "—") + "</strong></div>")
-          .join("") +
-        '</div><p class="small muted">Estimación de API-Football; no es una garantía. ' +
-        esc(fixture.advice || "") +
-        "</p></div>"
-      : '<div class="empty">' +
-        esc(data.predictionsError || "La API no ofrece una predicción para esta competición o encuentro.") +
-        "</div>";
-    const modelHtml = model
-      ? '<article class="match-data-card"><h3>Estimación propia KAL · forma reciente</h3><div class="match-prob-grid">' +
-        [
-          ["Local", model.home + "%"],
-          ["Empate", model.draw + "%"],
-          ["Visitante", model.away + "%"],
-        ]
-          .map(([n, v]) => "<div><small>" + n + "</small><strong>" + v + "</strong></div>")
-          .join("") +
-        '</div><p class="small muted">Calculada solo con forma reciente y H2H que la API entregó (' +
-        model.sample +
-        " resultados). Confianza de cobertura: " +
-        model.level +
-        ". Modelo orientativo, sin ventaja local ni datos faltantes añadidos.</p></article>"
-      : "";
-    const h2hItems = Array.isArray(pred?.h2h) ? pred.h2h : data.h2h || [],
-      h2hHtml =
-        '<article class="match-data-card"><h3>Enfrentamientos directos · H2H</h3>' +
-        (h2hItems.length
-          ? h2hItems
-              .slice(0, 5)
-              .map(
-                (x) =>
-                  '<div class="match-event"><b>' +
-                  esc(x.goals?.home ?? "—") +
-                  "–" +
-                  esc(x.goals?.away ?? "—") +
-                  "</b><span>" +
-                  esc(x.teams?.home?.name || "") +
-                  " vs " +
-                  esc(x.teams?.away?.name || "") +
-                  " · " +
-                  esc(x.fixture?.date ? new Date(x.fixture.date).toLocaleDateString("es-HN") : "") +
-                  "</span></div>",
-              )
-              .join("")
-          : '<p class="muted">La API no proporcionó enfrentamientos directos.</p>') +
-        "</article>";
-    const seasonStats = (data.teamStats || []).filter(Boolean);
-    const formHtml =
-      [form.home, form.away]
-        .filter(Boolean)
-        .map(
-          (t) =>
-            '<article class="match-data-card"><h3>' +
-            esc(t.name || "Equipo") +
-            " · forma reciente</h3><p>" +
-            esc(t.last_5?.form || t.league?.form || "Sin forma disponible") +
-            "</p><small>Victorias " +
-            esc(t.last_5?.fixtures?.wins?.total ?? t.league?.fixtures?.wins?.total ?? "—") +
-            " · Empates " +
-            esc(t.last_5?.fixtures?.draws?.total ?? t.league?.fixtures?.draws?.total ?? "—") +
-            " · Derrotas " +
-            esc(t.last_5?.fixtures?.loses?.total ?? t.league?.fixtures?.loses?.total ?? "—") +
-            "</small></article>",
-        )
-        .join("") ||
-      (seasonStats.length
-        ? seasonStats
-            .map((t) => {
-              const s = t.fixtures || {},
-                g = t.goals || {};
-              return (
-                '<article class="match-data-card"><h3>' +
-                esc(t.team?.name || "Equipo") +
-                " · forma de temporada " +
-                esc(data.season || "") +
-                "</h3><p>Últimos resultados disponibles: " +
-                esc(t.form || "Sin dato") +
-                "</p><small>Partidos " +
-                esc(s.played?.total ?? "—") +
-                " · G/E/P " +
-                esc(s.wins?.total ?? "—") +
-                "/" +
-                esc(s.draws?.total ?? "—") +
-                "/" +
-                esc(s.loses?.total ?? "—") +
-                " · Goles a favor (prom.) " +
-                esc(g.for?.average?.total ?? "—") +
-                " · en contra (prom.) " +
-                esc(g.against?.average?.total ?? "—") +
-                "</small></article>"
-              );
-            })
-            .join("")
-        : '<article class="match-data-card"><h3>Forma reciente</h3><p class="muted">La API no devolvió forma o estadísticas de temporada para estos equipos.</p></article>');
-    const cmpHtml = rows.length
-      ? '<article class="match-data-card"><h3>Comparativa de equipos</h3>' +
-        rows
-          .map(
-            ([k, v]) =>
-              '<div class="match-stat-row"><span>' +
-              esc(k.replace(/([A-Z])/g, " $1")) +
-              "</span><b>" +
-              esc(v.home || "—") +
-              " · " +
-              esc(v.away || "—") +
-              "</b></div>",
-          )
-          .join("") +
-        "</article>"
-      : "";
-    const standings = (data.standings || []).flatMap((x) => x.league?.standings || []).flat();
-    const standingsHtml = standings.length
-      ? '<article class="match-data-card"><h3>Posiciones</h3>' +
-        standings
-          .filter((x) => [f.home, f.away].some((n) => teamEventKey(x.team?.name) === teamEventKey(n)))
-          .map(
-            (x) =>
-              '<div class="match-stat-row"><span>' +
-              esc(x.team?.name || "") +
-              "</span><b>#" +
-              esc(x.rank) +
-              " · " +
-              esc(x.points) +
-              " pts</b></div>",
-          )
-          .join("") +
-        "</article>"
-      : data.standingsError
-        ? '<article class="match-data-card"><h3>Posiciones</h3><p class="muted">' +
-          esc(data.standingsError) +
-          "</p></article>"
-        : '<article class="match-data-card"><h3>Posiciones</h3><p class="muted">La API no tiene una tabla disponible para esta competición y temporada.</p></article>';
-    return (
-      '<div class="match-analysis-grid">' +
-      predHtml +
-      modelHtml +
-      formHtml +
-      cmpHtml +
-      h2hHtml +
-      standingsHtml +
-      '</div><div class="small muted match-data-footnote">Los porcentajes de cuotas, si existen, son implícitos; la ficha distingue esos valores de las predicciones de la API. Sin datos suficientes no se muestra un nivel de confianza inventado.</div>'
-    );
-  }
   return '<div class="empty">No hay información disponible para esta pestaña.</div>';
 }
+
 function playerImageUrl(url) {
   return resolveImage(url);
 }
@@ -961,11 +547,6 @@ function renderMatchDetail(ref = currentMatchRef) {
     '</h2><div class="row"><span class="badge">' +
     merged.size +
     " mercado(s)</span>" +
-    (["analysis", "statistics", "events"].includes(matchActiveTab)
-      ? '<button type="button" class="btn sm" data-load-match-tab="' +
-        matchActiveTab +
-        '">↻ Actualizar datos</button>'
-      : "") +
     '</div></div><div id="matchTabPanel">' +
     content +
     "</div></section>";

@@ -271,12 +271,6 @@ $("clearBtn").addEventListener("click", () => {
   save();
   toast("Formulario limpio. Los cupones guardados se conservaron.");
 });
-$("sampleBtn").addEventListener("click", () => {
-  $("raw").value =
-    `Italia, Serie A\nInter Milan\nvs.\nFiorentina\n25/10/2026 • 05:30\n1x2: 1 • pago anticipado\nCuotas: 1.36\n\nEspaña, La Liga\nBarcelona\nvs.\nReal Madrid\n25/10/2026 • 08:00\nMás de 2.5 goles\nCuotas: 1.85\nVALOR APOSTADO L 120.00\nCUOTAS: 2.20\nGANANCIA TOTAL: L 264.00`;
-  $("raw").dispatchEvent(new Event("input"));
-  toast("Ejemplo cargado. Pulsa Leer y revisar.");
-});
 $("raw").addEventListener("input", () => {
   try {
     localStorage.setItem(DRAFT, $("raw").value);
@@ -434,21 +428,6 @@ document.body.addEventListener("click", (e) => {
   if (tab) {
     matchActiveTab = tab.dataset.matchTab;
     renderMatchDetail();
-    if (["analysis", "statistics", "events"].includes(matchActiveTab)) {
-      const f = currentMatchRef?.draft
-          ? null
-          : db.coupons.find((c) => c.id === currentMatchRef?.couponId)?.fixtures?.[
-              Number(currentMatchRef?.fixtureIndex)
-            ],
-        key = f && matchCacheKey(f),
-        loaded = key && matchApiData[key]?.[matchActiveTab];
-      if (!loaded || loaded.error) loadMatchTab(matchActiveTab);
-    }
-    return;
-  }
-  const loadTab = e.target.closest("[data-load-match-tab]");
-  if (loadTab) {
-    loadMatchTab(loadTab.dataset.loadMatchTab, true);
     return;
   }
   const closeMatch = e.target.closest("[data-close-match]");

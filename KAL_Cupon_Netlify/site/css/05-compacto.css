@@ -409,9 +409,6 @@ textarea {
   font-size: 12px;
   grid-column: 1/-1;
 }
-.logo-hero {
-  display: none;
-}
 /* Casas, estadísticas y ajustes */
 .bookmaker-grid {
   gap: 6px;
@@ -643,12 +640,6 @@ table td {
 }
 .agenda-match-info b {
   color: var(--text);
-}
-.agenda-match-info .pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
 }
 .agenda-match-info .team-crest {
   width: 16px;

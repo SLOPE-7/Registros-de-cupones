@@ -411,7 +411,32 @@ function renderBankrollBox() {
     '"></div></div><p class="small">1 unidad = <b>' +
     money(unitStake()) +
     "</b> · confianza 1–2: ½ unidad · 3: 1 · 4: 1½ · 5: 2 unidades.</p>" +
-    '<button type="button" class="btn gold" data-bankroll-save>Guardar</button>';
+    '<div class="row"><button type="button" class="btn gold" data-bankroll-save>Guardar</button>' +
+    (isSaneRules(cfg)
+      ? '<span class="small muted">✅ Usas las reglas recomendadas.</span>'
+      : '<button type="button" class="btn" data-bankroll-sane>🛡️ Aplicar reglas recomendadas (1 %, máx. 3, pausa tras 2)</button>') +
+    "</div>";
+}
+const SANE_RULES = { unidadPct: 1, maxSel: 3, pausaTras: 2 };
+const isSaneRules = (cfg) =>
+  Number(cfg.unidadPct) <= SANE_RULES.unidadPct &&
+  Number(cfg.maxSel) <= SANE_RULES.maxSel &&
+  Number(cfg.pausaTras) <= SANE_RULES.pausaTras;
+// Pone las reglas del «Nuevo comienzo» sin borrar cupones, casas ni banca.
+function applySaneRules() {
+  const cfg = bankrollCfg();
+  db.settings = {
+    ...(db.settings || {}),
+    banca: { ...cfg, ...SANE_RULES },
+    updatedAt: new Date().toISOString(),
+  };
+  save();
+  renderAll();
+  toast(
+    "🛡️ Reglas aplicadas: unidad del 1 % (" +
+      money(unitStake()) +
+      "), máximo 3 selecciones y pausa tras 2 perdidos.",
+  );
 }
 function saveBankroll() {
   const num = (id, min, max, def) => {
@@ -597,3 +622,7 @@ function updatePayoutHint() {
   } else el.placeholder = "0.00";
 }
 ["stake", "totalOdds", "payout"].forEach((id) => $(id)?.addEventListener("input", updatePayoutHint));
+
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-bankroll-sane]")) applySaneRules();
+});

@@ -339,7 +339,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "31");
+        localStorage.setItem("kal_version_vista", "32");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -6773,6 +6773,190 @@ section("44. Cupón «Crear Apuesta» de 20 partidos: lector y Analista que reco
       /BetBuilder cambió/.test(tras.toast) &&
       !tras.caja,
     JSON.stringify(tras),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("45. Límite real, reglas recomendadas y gráficas");
+{
+  const raw = fs.readFileSync(path.join(ROOT, "pruebas/previa-crear-apuesta.txt"), "utf8");
+  const { ctx, page } = await open(baseDb());
+  const dlg = [];
+  page.on("dialog", (d) => dlg.push(d.type() + ":" + d.message()));
+  // --- límite real: dos confirmaciones y queda marcado
+  await page.evaluate(() => {
+    db.settings = { ...(db.settings || {}), banca: { monto: 700, unidadPct: 5, maxSel: 5, pausaTras: 4 } };
+    save();
+  });
+  const n0 = await page.evaluate(() => db.coupons.length);
+  await view(page, "new");
+  await page.fill("#raw", raw);
+  await tap(page, "#readBtn");
+  await page.waitForTimeout(150);
+  await page.fill("#stake", "10");
+  await tap(page, "#saveBtn");
+  await page.waitForTimeout(250);
+  const conf = dlg.filter((d) => d.startsWith("confirm:"));
+  const guardado = await page.evaluate(() => db.coupons[0]);
+  check(
+    "pasar el límite pide dos confirmaciones (73 selecciones frente a 5) y el cupón queda «fuera de tus reglas»",
+    conf.length >= 2 &&
+      /73 selecciones y tu límite es 5/.test(conf[0]) &&
+      /Segunda confirmación/.test(conf[1]) &&
+      (await page.evaluate(() => db.coupons.length)) === n0 + 1 &&
+      guardado.overLimit === true,
+    conf.join(" || ").slice(0, 300),
+  );
+  // si dices que no a la primera, no se guarda
+  await page.evaluate(() => (window.confirm = () => false));
+  await view(page, "new");
+  await page.fill("#raw", raw);
+  await tap(page, "#readBtn");
+  await page.waitForTimeout(150);
+  await tap(page, "#saveBtn");
+  await page.waitForTimeout(200);
+  check("si no confirmas, el cupón no se guarda", (await page.evaluate(() => db.coupons.length)) === n0 + 1);
+  await page.evaluate(() => {
+    window.confirm = () => true;
+    draftSelections = [];
+    $("raw").value = "";
+  });
+  // --- reglas recomendadas sin borrar nada
+  await view(page, "settings");
+  const btnRegla = await page.$("[data-bankroll-sane]");
+  await tap(page, "[data-bankroll-sane]");
+  await page.waitForTimeout(150);
+  const reglas = await page.evaluate(() => ({
+    b: db.settings.banca,
+    n: db.coupons.length,
+    box: $("bankrollBox").innerText,
+  }));
+  check(
+    "«Aplicar reglas recomendadas» pone 1 %, máximo 3 y pausa tras 2, sin borrar cupones ni la banca",
+    !!btnRegla &&
+      reglas.b.unidadPct === 1 &&
+      reglas.b.maxSel === 3 &&
+      reglas.b.pausaTras === 2 &&
+      reglas.b.monto === 700 &&
+      reglas.n === n0 + 1 &&
+      /Usas las reglas recomendadas/.test(reglas.box),
+    JSON.stringify(reglas.b),
+  );
+  // --- gráficas: Inicio
+  await page.evaluate(() => {
+    const mk = (id, s, d, stake, payout, legs) => ({
+      id,
+      name: id,
+      created: d,
+      updated: d,
+      stake,
+      odds: payout / stake,
+      payout,
+      fixtures: [
+        {
+          id: "f" + id,
+          home: "A" + id,
+          away: "B" + id,
+          dateISO: d.slice(0, 10),
+          time: "12:00",
+          markets: Array.from({ length: legs }, (_, i) => ({
+            market: "Total de goles",
+            pick: "Más de 1.5",
+            odd: "1.3",
+            settlement: s === "lost" && i === 0 ? "lost" : "won",
+          })),
+        },
+      ],
+    });
+    db.coupons = [
+      mk("g1", "won", "2026-09-02T10:00:00Z", 20, 60, 2),
+      mk("g2", "lost", "2026-10-02T10:00:00Z", 20, 400, 25),
+      mk("g3", "lost", "2026-10-05T10:00:00Z", 30, 900, 30),
+      mk("g4", "won", "2026-11-02T10:00:00Z", 10, 25, 3),
+    ];
+    save();
+    renderAll();
+  });
+  await view(page, "home");
+  await page.waitForTimeout(900);
+  const home = await page.evaluate(() => ({
+    hero: $("homeHero")?.innerText.replace(/\s+/g, " "),
+    net: $("hhNet")?.textContent,
+    path: !!document.querySelector("#balanceChart .kc-path"),
+    title: document.querySelector("#balanceChart .kc-title")?.textContent,
+  }));
+  check(
+    "Inicio: tarjeta con el resultado neto (+L 5), ROI, ganados 2 de 4 y racha, y la línea del balance",
+    home.net === "L 5.00" &&
+      /ROI \+6.3 %/.test(home.hero) &&
+      /Ganados 2 de 4/.test(home.hero) &&
+      /Racha 1 ✓/.test(home.hero) &&
+      home.path &&
+      home.title === "Balance neto acumulado",
+    JSON.stringify(home),
+  );
+  const box = await page.$eval("#balanceChart svg", (e) => {
+    e.scrollIntoView({ block: "center" });
+    const r = e.getBoundingClientRect();
+    return { x: r.x + r.width * 0.99, y: r.y + r.height / 2 };
+  });
+  await page.mouse.move(box.x, box.y);
+  await page.waitForTimeout(100);
+  const tip = await page.$eval("#balanceChart .kc-tip", (e) => ({
+    hidden: e.hidden,
+    t: e.innerText.replace(/\s+/g, " "),
+  }));
+  check(
+    "al pasar el dedo por el balance muestra el valor, el cambio y el cupón",
+    !tip.hidden && /L 5.00/.test(tip.t) && /\+L 15.00/.test(tip.t) && /g4/.test(tip.t),
+    JSON.stringify(tip),
+  );
+  // --- gráficas: Estadísticas
+  await view(page, "stats");
+  await page.evaluate(() => {
+    perfPeriod = "all";
+    renderPerformance();
+  });
+  await page.waitForTimeout(200);
+  const st = await page.evaluate(() => ({
+    sizes: [...document.querySelectorAll("#perfSection .kc-size")].map((e) =>
+      e.innerText.replace(/\s+/g, " "),
+    ),
+    bars: document.querySelectorAll("#perfSection .kc-bars .kc-bar").length,
+    loss: document.querySelectorAll("#perfSection .kc-bars .kc-bar.is-loss").length,
+    line: !!document.querySelector("#perfSection .kc-line .kc-path"),
+  }));
+  check(
+    "Estadísticas: según el tamaño del cupón (2, 3 y 21 o más), con ganados y el neto de cada tamaño",
+    st.sizes.length === 3 &&
+      /^2 1 de 1 ganados · 100 % \+L 40.00/.test(st.sizes[0]) &&
+      /^21 o más 0 de 2 ganados · 0 % −L 50.00/.test(st.sizes[2]),
+    st.sizes.join(" | "),
+  );
+  check(
+    "Estadísticas: balance del periodo y barras por mes (octubre en pérdida)",
+    st.line && st.bars === 3 && st.loss === 1,
+    JSON.stringify(st),
+  );
+  await page.evaluate(() =>
+    document.querySelector("#perfSection .kc-bars .kc-bar.is-loss").dispatchEvent(new Event("focus")),
+  );
+  const mtip = await page.$eval("#perfSection .kc-bars .kc-tip", (e) => ({
+    hidden: e.hidden,
+    t: e.innerText.replace(/\s+/g, " "),
+  }));
+  check(
+    "cada barra del mes muestra su dato al tocarla (con signo)",
+    !mtip.hidden && /oct 2026/.test(mtip.t) && /−L 50.00/.test(mtip.t),
+    JSON.stringify(mtip),
+  );
+  // --- ya no quedan las pestañas de API-Football ni «Cargar ejemplo»
+  check(
+    "sin restos: no hay «Cargar ejemplo» ni funciones de API-Football",
+    await page.evaluate(
+      () => !$("sampleBtn") && typeof loadMatchTab === "undefined" && typeof ownFormEstimate === "undefined",
+    ),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

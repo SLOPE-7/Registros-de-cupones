@@ -205,8 +205,19 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "31";
+const APP_VERSION = "32";
 const NOVEDADES = [
+  {
+    v: "32",
+    titulo: "Diseño pro, gráficas nuevas y límite real",
+    items: [
+      "Inicio: tarjeta principal con tu resultado neto (cuenta animada), ROI, ganados y racha, y el balance con área y guía: pasa el dedo para ver cada cupón.",
+      "Estadísticas: balance del periodo, resultado por mes con barras arriba/abajo de cero y «Según el tamaño del cupón»: cuánto ganas o pierdes con 2, 3… o 21 o más selecciones.",
+      "🛑 Límite real: guardar un cupón con más selecciones que tu máximo pide dos confirmaciones y queda marcado «fuera de tus reglas».",
+      "🛡️ Ajustes → Gestión de banca: «Aplicar reglas recomendadas» (1 %, máximo 3, pausa tras 2) sin borrar nada.",
+      "Limpieza: se quitaron las pestañas de API-Football que nunca daban datos, el botón «Cargar ejemplo» y estilos sin uso.",
+    ],
+  },
   {
     v: "31",
     titulo: "Analista que recorta tu cupón",
