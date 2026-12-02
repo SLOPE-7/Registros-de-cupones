@@ -221,3 +221,19 @@ body[data-view="new"] main {
 .row > .field {
   align-self: flex-start;
 }
+
+/* V34.1 · «🤖 Analizar» en la barra fija, al lado de Guardar */
+.save-bar .save-bar-ai {
+  padding: 9px 11px;
+  border-color: var(--gold);
+}
+@media (max-width: 400px) {
+  .save-bar {
+    gap: 6px;
+    padding-left: 10px;
+  }
+  .save-bar .btn {
+    padding: 9px 10px;
+    font-size: 14px;
+  }
+}

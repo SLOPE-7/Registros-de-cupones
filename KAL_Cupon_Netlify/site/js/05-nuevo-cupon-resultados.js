@@ -48,10 +48,13 @@ function renderPreview() {
         comp =
           [f.country, f.competition || f.league].filter(Boolean).join(" · ") || "Competencia sin identificar",
         when = [f.date, f.time].filter(Boolean).join(" · ") || "Fecha pendiente";
-      return `<article class="pv-card${open ? " is-editing" : ""}"><div class="pv-head"><button type="button" class="pv-teams" data-open-draft-match="${fi}">${crestHTML(f.homeCrest, f.home)}<span>${esc(f.home)}</span><small>vs</small><span>${esc(f.away)}</span>${crestHTML(f.awayCrest, f.away)}</button><div class="pv-meta"><span>◷ ${esc(when)}</span>${f.leagueCrest ? crestHTML(f.leagueCrest, comp) : ""}<span>${esc(comp)}</span></div></div><div class="pv-markets">${
+      return `<article class="pv-card${open ? " is-editing" : ""}"><div class="pv-head"><button type="button" class="pv-teams" data-open-draft-match="${fi}">${crestHTML(f.homeCrest, f.home)}<span>${esc(f.home)}</span><small>vs</small><span>${esc(f.away)}</span>${crestHTML(f.awayCrest, f.away)}</button><div class="pv-meta"><span>◷ ${esc(when)}</span>${f.leagueCrest ? crestHTML(f.leagueCrest, comp) : ""}<span>${esc(comp)}</span>${f.markets.some((m) => m.builder) ? `<span class="pv-bb">BetBuilder · cuota ${esc(f.builderOdd || "sin cuota")}</span>` : ""}</div></div><div class="pv-markets">${
         f.markets
           .map((m) => {
-            const odd = m.odd || m.builderOdd || (f.markets.length === 1 ? f.totalOdds : "");
+            // En un BetBuilder la cuota es del paquete (se muestra una vez arriba), no de cada selección.
+            if (m.builder)
+              return `<div class="pv-market"><span><b>${esc(m.market || "Mercado sin nombre")}</b>${m.pick ? " · " + esc(m.pick) : ""}</span><span class="pv-odd is-bb">BB</span></div>`;
+            const odd = m.odd || (f.markets.length === 1 ? f.totalOdds : "");
             return `<div class="pv-market"><span><b>${esc(m.market || "Mercado sin nombre")}</b>${m.pick ? " · " + esc(m.pick) : ""}</span><span class="pv-odd${odd ? "" : " missing"}">${odd ? esc(odd) : "sin cuota"}</span></div>`;
           })
           .join("") || '<div class="small muted">Sin mercados detectados.</div>'

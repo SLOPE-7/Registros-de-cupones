@@ -6721,6 +6721,21 @@ section("44. Cupón «Crear Apuesta» de 20 partidos: lector y Analista que reco
   await page.fill("#raw", raw);
   await tap(page, "#readBtn");
   await page.waitForTimeout(200);
+  const barra = await page.evaluate(() => ({
+    analizar: !!document.querySelector("#saveBar [data-analyst-preview]"),
+    bb: [...document.querySelectorAll("#preview .pv-bb")].map((e) => e.textContent),
+    cuotasRepetidas: [...document.querySelectorAll("#preview .pv-odd")].filter(
+      (e) => e.textContent === "3.66",
+    ).length,
+  }));
+  check(
+    "«🤖 Analizar» está en la barra fija junto a Guardar, y cada BetBuilder muestra su cuota una sola vez",
+    barra.analizar &&
+      barra.bb.length === 15 &&
+      barra.bb[0] === "BetBuilder · cuota 3.66" &&
+      barra.cuotasRepetidas === 0,
+    JSON.stringify(barra).slice(0, 200),
+  );
   const freno = await page.$eval("#riskBox", (e) => e.innerText.replace(/\s+/g, " "));
   check(
     "freno: 73 selecciones frente a tu límite, cuántos cupones de «21 o más» ganaste y cuánto perdiste",
