@@ -339,7 +339,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "32");
+        localStorage.setItem("kal_version_vista", "33");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -6956,6 +6956,127 @@ section("45. Límite real, reglas recomendadas y gráficas");
     "sin restos: no hay «Cargar ejemplo» ni funciones de API-Football",
     await page.evaluate(
       () => !$("sampleBtn") && typeof loadMatchTab === "undefined" && typeof ownFormEstimate === "undefined",
+    ),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("46. Inicio estilo casa: saldo arriba, carrusel de tus partidos y próximos");
+{
+  const pad = (n) => String(n).padStart(2, "0");
+  const at = (min) => {
+    const d = new Date(Date.now() + min * 60000);
+    return {
+      dateISO: d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()),
+      time: pad(d.getHours()) + ":" + pad(d.getMinutes()),
+    };
+  };
+  const mk = (market, pick, settlement = "pending") => ({ market, pick, odd: "1.4", settlement });
+  const fx = (id, home, away, t, markets) => ({
+    id,
+    home,
+    away,
+    competition: "Liga",
+    league: "Liga",
+    ...at(t),
+    markets,
+  });
+  const db0 = {
+    coupons: [
+      {
+        id: "H1",
+        name: "H1",
+        created: new Date().toISOString(),
+        houseId: "h",
+        stake: 20,
+        odds: 6,
+        payout: 120,
+        fixtures: [
+          fx("a", "Equipo Tarde", "Rival Tarde", 600, [mk("1x2", "1")]),
+          fx("b", "Bucaramanga", "AD Cali", -28, [mk("1x2", "1"), mk("Total de goles", "Más de 1.5", "won")]),
+          ...Array.from({ length: 8 }, (_, i) =>
+            fx("n" + i, "Local " + i, "Visita " + i, 1500 + i * 60, [mk("Total de goles", "Más de 1.5")]),
+          ),
+        ],
+      },
+    ],
+    houses: [{ id: "h", name: "Doradobet", initial: 1496 }],
+    transactions: [],
+    resultHistory: [],
+    actionHistory: [],
+    statsMigrated: true,
+  };
+  const { ctx, page } = await open(db0);
+  await page.evaluate(() => {
+    statStep(fixtureKey(db.coupons[0].fixtures[1]), "goals:home", 1);
+    go("home");
+  });
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => ({
+    saldo: $("topBalance")?.innerText.replace(/\s+/g, " "),
+    cards: [...document.querySelectorAll("#hpCarousel .hp-card")].map((e) =>
+      e.innerText.replace(/\s+/g, " "),
+    ),
+    dots: document.querySelectorAll(".hp-dot").length,
+    mini: document.querySelectorAll(".hp-next .hp-mini").length,
+    tiles: [...document.querySelectorAll(".hp-tile")].map((e) => e.dataset.view).join(),
+    orden: [...document.querySelectorAll("#homePro > *")].map((e) => e.className.split(" ")[0]).join(),
+  }));
+  check("arriba sale tu saldo (suma de tus casas)", /L 1,496.00/.test(r.saldo), r.saldo);
+  check(
+    "el carrusel pone primero el partido EN VIVO con su minuto, el marcador que llevas y lo pendiente",
+    r.cards.length === 6 &&
+      /EN VIVO/.test(r.cards[0]) &&
+      /≈ 2\d'/.test(r.cards[0]) &&
+      /1 – 0/.test(r.cards[0]) &&
+      /Bucaramanga/.test(r.cards[0]) &&
+      /1 pendiente/.test(r.cards[0]) &&
+      /✓ 1/.test(r.cards[0]),
+    r.cards[0],
+  );
+  check(
+    "los demás van por hora (el más próximo después del en vivo) y hay un punto por tarjeta",
+    /Equipo Tarde/.test(r.cards[1]) && r.dots === 6,
+    r.cards.slice(1, 3).join(" | "),
+  );
+  check(
+    "próximos partidos en cuadritos y accesos rápidos",
+    r.mini === 4 &&
+      r.tiles === "new,calendar,markets,analyst,stats,saved" &&
+      r.orden === "hp-carousel-wrap,hp-tiles,hp-next",
+    JSON.stringify(r),
+  );
+  await tap(page, "#hpCarousel .hp-card");
+  await page.waitForTimeout(200);
+  check(
+    "tocar la tarjeta abre la ficha de ese partido",
+    await page.evaluate(
+      () =>
+        $("matchModal").classList.contains("open") && /Bucaramanga/.test($("matchModalTitle").textContent),
+    ),
+  );
+  await page.evaluate(() => closeMatchDetails());
+  await tap(page, '.hp-tile[data-view="analyst"]');
+  await page.waitForTimeout(150);
+  check(
+    "un acceso rápido lleva a su pantalla (Picks IA → Analista)",
+    await page.evaluate(() => activeView === "analyst"),
+  );
+  await tap(page, "#topBalance");
+  await page.waitForTimeout(150);
+  check("tocar el saldo abre Balances", await page.evaluate(() => activeView === "houses"));
+  // sin partidos pendientes
+  await page.evaluate(() => {
+    db.coupons = [];
+    save();
+    go("home");
+    renderAll();
+  });
+  check(
+    "sin partidos pendientes invita a registrar un cupón",
+    await page.evaluate(
+      () => !!document.querySelector(".hp-empty [data-view='new']") && !document.querySelector("#hpCarousel"),
     ),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));

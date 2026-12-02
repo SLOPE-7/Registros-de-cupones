@@ -205,8 +205,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "32";
+const APP_VERSION = "33";
 const NOVEDADES = [
+  {
+    v: "33",
+    titulo: "Inicio nuevo: tus partidos como en la casa",
+    items: [
+      "Arriba ves tu saldo (la suma de tus casas). Tócalo para ir a Balances.",
+      "⚽ Tus partidos: tarjetas grandes de los partidos donde tienes apuestas pendientes. Primero los EN VIVO, con el minuto aproximado y el marcador que llevas; luego los más próximos. Pasan solas y se abren al tocarlas.",
+      "Accesos rápidos (Nuevo cupón, Agenda, Mercados, Picks IA, Estadísticas, Mis cupones) y 🗓️ Próximos partidos en cuadritos.",
+    ],
+  },
   {
     v: "32",
     titulo: "Diseño pro, gráficas nuevas y límite real",
