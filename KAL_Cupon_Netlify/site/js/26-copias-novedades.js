@@ -205,8 +205,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "34";
+const APP_VERSION = "35";
 const NOVEDADES = [
+  {
+    v: "35",
+    titulo: "Analista más barato, que no se pierde y con informe claro",
+    items: [
+      "💰 Modo económico por defecto (Claude Sonnet y menos búsquedas): un cupón de 3–5 partidos cuesta aprox. US$0.15–0.30. El modo profundo sigue en ⚙ Configurar. Antes de un análisis caro, la app te dice cuánto costará y te pide confirmar.",
+      "📲 El análisis sigue en el servidor aunque salgas de la app; al volver aparece solo. El cupón que estabas armando también se guarda.",
+      "📋 Informe en una ventana con pestañas (Resumen · Partidos · Mejoras · Texto), con escudos, probabilidad por partido y qué quitar. Se guarda: «📋 Informe» lo vuelve a abrir sin pagar otro análisis.",
+      "Nuevo cupón más limpio: un solo botón de Analizar y uno de Guardar, en la barra de abajo. Gasto del mes del Analista en ⚙ Configurar.",
+    ],
+  },
   {
     v: "34",
     titulo: "Objetivo del mes y tú frente a la IA",

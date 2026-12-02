@@ -20,7 +20,8 @@ if (migrateCompetitionNames()) save();
 indexSavedCrests();
 autoCompact();
 renderAll();
-importarDeFavorito();
+if (!importarDeFavorito()) restoreDraftState();
+resumeAnalystJob();
 hideSplash();
 recoverFromMirror()
   .then(() => autoSnapshot())

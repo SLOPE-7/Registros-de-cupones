@@ -12,7 +12,7 @@ import partido from "../servidor/partido.mjs";
 import jugadores from "../servidor/jugadores.mjs";
 import catalogo from "../servidor/catalogo.mjs";
 import imagenes from "../servidor/imagenes.mjs";
-import { manejar as analista } from "../servidor/analista.mjs";
+import { manejar as analista, ejecutar as ejecutarAnalisis } from "../servidor/analista.mjs";
 import { avisosHandler, enviarAvisos } from "./avisos.mjs";
 import { datosPartido } from "./datos-partido.mjs";
 import { buscarLogos } from "../servidor/buscar-logos.mjs";
@@ -32,7 +32,108 @@ export class Almacen extends DurableObject {
   async listar(prefijo) {
     return [...(await this.ctx.storage.list({ prefix: prefijo })).keys()];
   }
+
+  // ---- Análisis en segundo plano (un objeto por análisis) ----
+  // El análisis corre en la alarma del objeto (hasta 15 min), no en la petición: si cierras la app o se corta la
+  // conexión, sigue y el resultado queda guardado. La app consulta el estado cada pocos segundos.
+  async iniciarAnalisis(id, peticion) {
+    await this.ctx.storage.put("trabajo", {
+      id,
+      estado: "en_curso",
+      paso: "En cola…",
+      texto: "",
+      inicio: Date.now(),
+      peticion,
+    });
+    await this.ctx.storage.setAlarm(Date.now() + 50);
+  }
+  async estadoAnalisis(cancelar = false) {
+    const t = await this.ctx.storage.get("trabajo");
+    if (!t) return null;
+    if (cancelar && t.estado === "en_curso") await this.ctx.storage.put("cancelar", true);
+    const { peticion, ...visible } = t;
+    return visible;
+  }
+  async alarm() {
+    const t = await this.ctx.storage.get("trabajo");
+    if (!t) return;
+    // Terminado hace más de 3 días: se borra.
+    if (t.estado !== "en_curso") {
+      if (Date.now() - (t.fin || t.inicio) > 3 * 86400000) await this.ctx.storage.deleteAll();
+      else await this.ctx.storage.setAlarm(Date.now() + 3 * 86400000);
+      return;
+    }
+    if (t.corriendo) {
+      // Una alarma repetida (reintento) no vuelve a cobrar el análisis.
+      t.estado = "error";
+      t.error = "El análisis se interrumpió en el servidor. Prueba otra vez.";
+      t.fin = Date.now();
+      delete t.peticion;
+      await this.ctx.storage.put("trabajo", t);
+      return;
+    }
+    t.corriendo = true;
+    await this.ctx.storage.put("trabajo", t);
+    let ultimo = 0;
+    const guardar = async (forzar = false) => {
+      if (!forzar && Date.now() - ultimo < 1500) return;
+      ultimo = Date.now();
+      await this.ctx.storage.put("trabajo", t);
+      if (!forzar && (await this.ctx.storage.get("cancelar"))) throw new Error("cancelado");
+    };
+    try {
+      await ejecutarAnalisis(
+        t.peticion,
+        { apiKey: this.env.ANTHROPIC_API_KEY, ...dependenciasAnalista(this.env) },
+        (ev) => {
+          if (ev.t === "estado") t.paso = ev.v;
+          else if (ev.t === "texto") t.texto += ev.v;
+          else if (ev.t === "reinicio") t.texto = "";
+          else if (ev.t === "error") {
+            t.estado = "error";
+            t.error = ev.v;
+          } else if (ev.t === "fin") {
+            if (t.estado !== "error") t.estado = "listo";
+            t.uso = ev.uso;
+            t.modelo = ev.modelo;
+            t.costo = ev.costo;
+          }
+          return guardar();
+        },
+      );
+      if (t.estado === "en_curso") t.estado = "listo";
+    } catch (e) {
+      t.estado = e?.message === "cancelado" ? "cancelado" : "error";
+      if (t.estado === "error") t.error = e?.message || "No se pudo terminar el análisis.";
+    }
+    t.fin = Date.now();
+    delete t.peticion;
+    delete t.corriendo;
+    await guardar(true);
+    await this.ctx.storage.setAlarm(Date.now() + 3 * 86400000);
+  }
 }
+// Lo que necesita el Analista además de la clave (cliente de Claude y datos de football-data.org).
+function dependenciasAnalista(env) {
+  return {
+    crearCliente: (apiKey) => new Anthropic({ apiKey, maxRetries: 2 }),
+    // Datos del partido (football-data.org) para que el análisis parta de números y gaste menos búsquedas.
+    datosDePartido: env.FOOTBALL_DATA_KEY
+      ? async ({ local, visitante, fecha }) => {
+          const r = await datosPartido(
+            new Request(
+              "https://kal.local/api/datos-partido?" +
+                new URLSearchParams({ home: local, away: visitante, date: fecha }),
+            ),
+            { token: env.FOOTBALL_DATA_KEY, store: almacen(env) },
+          );
+          if (r.status === 429) return { limite: true };
+          return r.ok ? r.json() : null;
+        }
+      : null,
+  };
+}
+const trabajo = (env, id) => env.ALMACEN.get(env.ALMACEN.idFromName("analisis:" + id));
 function almacen(env) {
   const stub = env.ALMACEN.get(env.ALMACEN.idFromName("kal-avisos"));
   return {
@@ -67,21 +168,11 @@ async function api(nombre, request, env) {
   if (nombre === "analista")
     return analista(request, {
       env: { ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY, ANALISTA_CLAVE: env.ANALISTA_CLAVE },
-      crearCliente: (apiKey) => new Anthropic({ apiKey, maxRetries: 2 }),
-      // Datos del partido (football-data.org) para que el análisis parta de números y gaste menos búsquedas.
-      datosDePartido: env.FOOTBALL_DATA_KEY
-        ? async ({ local, visitante, fecha }) => {
-            const r = await datosPartido(
-              new Request(
-                "https://kal.local/api/datos-partido?" +
-                  new URLSearchParams({ home: local, away: visitante, date: fecha }),
-              ),
-              { token: env.FOOTBALL_DATA_KEY, store: almacen(env) },
-            );
-            if (r.status === 429) return { limite: true };
-            return r.ok ? r.json() : null;
-          }
-        : null,
+      ...dependenciasAnalista(env),
+      segundoPlano: {
+        iniciar: (id, peticion) => trabajo(env, id).iniciarAnalisis(id, peticion),
+        estado: (id, cancelar) => trabajo(env, id).estadoAnalisis(cancelar),
+      },
     });
   return null;
 }

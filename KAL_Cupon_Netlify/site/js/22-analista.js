@@ -244,7 +244,119 @@ function renderMd(text) {
 }
 
 // ---------- Llamada al servidor (respuesta en streaming, una línea JSON por evento) ----------
-async function analystRequest(modo, datos, { onStatus, onText, onReset }) {
+// Calidad del análisis: "economico" (Sonnet, pocas búsquedas; por defecto) o "profundo" (Opus, más búsquedas).
+const analystQuality = () => (analystState().calidad === "profundo" ? "profundo" : "economico");
+// ---------- Análisis en segundo plano ----------
+// Con `job` el servidor corre el análisis aparte (sigue aunque cierres la app) y la app consulta su estado.
+// El trabajo se recuerda en este teléfono: si la app se cerró, al volver se recupera (resumeAnalystJob).
+const JOB_KEY = "kal_analista_trabajo";
+const readJob = () => {
+  try {
+    return JSON.parse(localStorage.getItem(JOB_KEY) || "null");
+  } catch {
+    return null;
+  }
+};
+const writeJob = (j) => {
+  try {
+    j ? localStorage.setItem(JOB_KEY, JSON.stringify(j)) : localStorage.removeItem(JOB_KEY);
+  } catch {}
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const abortErr = () => {
+  const e = new Error("Análisis cancelado.");
+  e.name = "AbortError";
+  return e;
+};
+async function pollAnalystJob(id, { onStatus, onText }, signal) {
+  const clave = analystState().clave || "";
+  let last = "",
+    fails = 0;
+  const t0 = Date.now();
+  for (;;) {
+    if (signal?.aborted) {
+      fetch("/api/analista?cancelar=1&id=" + id, { headers: { "x-kal-clave": clave } }).catch(() => {});
+      throw abortErr();
+    }
+    let j = null;
+    try {
+      const r = await fetch("/api/analista?id=" + id, { headers: { "x-kal-clave": clave }, signal });
+      if (r.status === 404)
+        throw Object.assign(new Error("Ese análisis ya no está en el servidor."), { fatal: true });
+      if (r.ok) j = await r.json();
+    } catch (e) {
+      if (e.name === "AbortError") continue;
+      if (e.fatal) throw e;
+    }
+    if (!j) {
+      if (++fails > 40 || Date.now() - t0 > 20 * 60000)
+        throw Object.assign(
+          new Error(
+            "Sin conexión. El análisis sigue en el servidor: abre la app más tarde y aparecerá solo.",
+          ),
+          { keepJob: true },
+        );
+      await sleep(3000);
+      continue;
+    }
+    fails = 0;
+    if (j.paso) onStatus?.(j.paso);
+    if (j.texto && j.texto !== last) onText?.((last = j.texto));
+    if (j.estado === "listo") return { text: j.texto || "", uso: j.uso, costo: j.costo, modelo: j.modelo };
+    if (j.estado === "error") throw new Error(j.error || "El análisis falló.");
+    if (j.estado === "cancelado") throw abortErr();
+    await sleep(1500);
+  }
+}
+// Gasto del mes en el Analista (estimado con los tokens que informa el servidor).
+const SPEND_KEY = "kal_analista_gasto";
+function analystSpend() {
+  try {
+    const g = JSON.parse(localStorage.getItem(SPEND_KEY) || "{}");
+    const mes = new Date().toISOString().slice(0, 7);
+    return g.mes === mes ? g : { mes, usd: 0, n: 0 };
+  } catch {
+    return { mes: new Date().toISOString().slice(0, 7), usd: 0, n: 0 };
+  }
+}
+function recordAnalystSpend(usd) {
+  if (!(usd > 0)) return;
+  const g = analystSpend();
+  g.usd = Math.round((g.usd + usd) * 1000) / 1000;
+  g.n++;
+  try {
+    localStorage.setItem(SPEND_KEY, JSON.stringify(g));
+  } catch {}
+}
+// Costo aproximado ANTES de analizar (por número de partidos), para avisar si es caro.
+const HNL_POR_USD = 26;
+function estimateAnalysisCost(modo, nPartidos) {
+  const n = Math.max(1, nPartidos || 1),
+    prof = analystQuality() === "profundo";
+  if (!["cupon", "picks", "armar"].includes(modo)) return prof ? 0.08 : 0.03;
+  return prof ? 0.15 + 0.12 * Math.min(n, 16) + 0.02 * n : 0.05 + 0.05 * Math.min(n, 6) + 0.01 * n;
+}
+const usdTxt = (u) =>
+  "US$" + (u < 0.1 ? u.toFixed(3) : u.toFixed(2)) + " (≈ L " + Math.round(u * HNL_POR_USD) + ")";
+// Pide confirmar si el análisis costará más de 40 centavos.
+function confirmAnalysisCost(modo, nPartidos) {
+  const est = estimateAnalysisCost(modo, nPartidos);
+  if (est <= 0.4) return true;
+  return confirm(
+    "🤖 Este análisis costará aprox. " +
+      usdTxt(est) +
+      " en tu cuenta de Anthropic (" +
+      nPartidos +
+      " partidos, modo " +
+      (analystQuality() === "profundo" ? "profundo" : "económico") +
+      ")." +
+      (nPartidos > 6
+        ? "\n\nCon tantos partidos conviene recortar el cupón primero: sale más barato y más claro."
+        : "") +
+      "\n\n¿Analizar?",
+  );
+}
+async function analystRequest(modo, datos, { onStatus, onText, onReset, job } = {}) {
   const clave = analystState().clave || "";
   if (!clave) throw new Error("Primero escribe el código de acceso del Analista (abajo, en ⚙ Configurar).");
   analystAbort = new AbortController();
@@ -253,7 +365,11 @@ async function analystRequest(modo, datos, { onStatus, onText, onReset }) {
     r = await fetch("/api/analista", {
       method: "POST",
       headers: { "content-type": "application/json", "x-kal-clave": clave },
-      body: JSON.stringify({ modo, datos: { ...datos, hoy: localISODate() } }),
+      body: JSON.stringify({
+        modo,
+        datos: { ...datos, hoy: localISODate(), calidad: analystQuality() },
+        ...(job ? { segundoPlano: true } : {}),
+      }),
       signal: analystAbort.signal,
     });
   } catch (e) {
@@ -268,6 +384,20 @@ async function analystRequest(modo, datos, { onStatus, onText, onReset }) {
     } catch {}
     if (r.status === 404) msg = "El Analista aún no está publicado en el servidor. Vuelve a publicar la app.";
     throw new Error(msg);
+  }
+  // Servidor con análisis en segundo plano: responde { id } y se consulta el avance.
+  if (r.status === 202) {
+    const { id } = await r.json();
+    writeJob({ ...job, id, modo, fecha: Date.now() });
+    try {
+      const res = await pollAnalystJob(id, { onStatus, onText }, analystAbort.signal);
+      writeJob(null);
+      recordAnalystSpend(res.costo);
+      return res;
+    } catch (e) {
+      if (!e.keepJob) writeJob(null);
+      throw e;
+    }
   }
   const reader = r.body.getReader(),
     dec = new TextDecoder();
@@ -290,7 +420,7 @@ async function analystRequest(modo, datos, { onStatus, onText, onReset }) {
       text = "";
       onReset?.();
     } else if (ev.t === "error") done = { error: ev.v };
-    else if (ev.t === "fin") done = { uso: ev.uso };
+    else if (ev.t === "fin") done = { uso: ev.uso, costo: ev.costo, modelo: ev.modelo };
   };
   for (;;) {
     const { value, done: end } = await reader.read();
@@ -305,7 +435,8 @@ async function analystRequest(modo, datos, { onStatus, onText, onReset }) {
   handle(buf);
   if (done?.error) throw new Error(done.error);
   if (!done) throw new Error(text ? "La conexión se cortó antes de terminar." : "El Analista no respondió.");
-  return { text, uso: done.uso };
+  recordAnalystSpend(done.costo);
+  return { text, uso: done.uso, costo: done.costo, modelo: done.modelo };
 }
 function localISODate() {
   const d = new Date();
@@ -429,7 +560,29 @@ function renderAnalyst() {
     '<div class="row"><div class="field"><label for="analystKey">Código de acceso</label><input class="input" id="analystKey" type="password" autocomplete="off" placeholder="El mismo de ANALISTA_CLAVE" value="' +
     esc(st.clave || "") +
     '"></div><div class="field" style="align-self:end"><button type="button" class="btn" data-analyst-key>Guardar código</button></div></div>' +
-    '<p class="small muted">Cada análisis se cobra en tu cuenta de Anthropic (aprox. US$0.05 el historial y US$0.15–0.40 la revisión de un cupón con búsquedas). Pon un límite de gasto mensual en la consola de Anthropic.</p>' +
+    '<div class="field"><label>Calidad del análisis</label><div class="chips" role="group">' +
+    [
+      ["economico", "💰 Económico (recomendado)"],
+      ["profundo", "🔬 Profundo (≈ 4× más caro)"],
+    ]
+      .map(
+        ([k, t]) =>
+          '<button type="button" class="chip' +
+          (analystQuality() === k ? " active" : "") +
+          '" data-analyst-quality="' +
+          k +
+          '">' +
+          t +
+          "</button>",
+      )
+      .join("") +
+    "</div></div>" +
+    '<p class="small muted">Económico usa Claude Sonnet y pocas búsquedas: un cupón de 3–5 partidos cuesta aprox. US$0.15–0.30. Profundo usa Claude Opus y busca cada partido. Antes de un análisis caro (más de US$0.40) la app te pide confirmar.</p>' +
+    '<p class="small">Gastado este mes en el Analista: <b>' +
+    usdTxt(analystSpend().usd) +
+    "</b> en " +
+    analystSpend().n +
+    " análisis (estimado).</p>" +
     "</div></section>";
 }
 
@@ -507,15 +660,29 @@ async function runAnalyst(modo, opts = {}) {
     datos.precisionAnalista = aiPrecisionPayload();
     if (bankrollAmount()) datos.banca = { unidad: unitStake(), maxSelecciones: bankrollCfg().maxSel };
   }
+  const nPartidos =
+    datos.partidos?.length ||
+    0 ||
+    (String(datos.cupon || datos.partidos || "").match(/\bvs\.?\b/gi) || []).length;
+  if (["cupon", "armar"].includes(modo) && !opts.skipCostCheck && !confirmAnalysisCost(modo, nPartidos))
+    return;
   analystBusy = true;
   setAnalystButtons(true);
+  const compact = modo === "cupon";
   out.innerHTML =
-    '<div class="analyst-live"><div class="analyst-status"><span class="analyst-dot"></span><span data-status>Conectando…</span><button type="button" class="btn sm" data-analyst-cancel>Cancelar</button></div><div class="analyst-md" data-md></div></div>';
+    '<div class="analyst-live' +
+    (compact ? " is-compact" : "") +
+    '"><div class="analyst-status"><span class="analyst-dot"></span><span data-status>Conectando…</span><button type="button" class="btn sm" data-analyst-cancel>Cancelar</button></div>' +
+    (compact
+      ? '<p class="small muted">Puedes salir de la app: el análisis sigue y aparecerá al volver. Al terminar se abre el informe.</p><details class="ai-peek"><summary class="small">Ver mientras escribe</summary><div class="analyst-md" data-md></div></details>'
+      : '<div class="analyst-md" data-md></div>') +
+    "</div>";
   const status = out.querySelector("[data-status]"),
     md = out.querySelector("[data-md]");
   let frame = 0;
   try {
-    const { text } = await analystRequest(modo, datos, {
+    const { text, costo, modelo } = await analystRequest(modo, datos, {
+      job: { destino: modo, titulo, source },
       onStatus: (s) => (status.textContent = s),
       onText: (t) => {
         status.textContent = "Escribiendo…";
@@ -525,10 +692,7 @@ async function runAnalyst(modo, opts = {}) {
       onReset: () => (md.innerHTML = ""),
     });
     cancelAnimationFrame(frame);
-    analystSave({ [modo]: { texto: text, fecha: new Date().toISOString(), titulo } });
-    out.innerHTML = analystResultHtml(modo);
-    // La revisión de un cupón se guarda dentro del cupón (o queda esperando a que se guarde).
-    if (modo === "cupon") onAnalystCouponDone(text, source || {});
+    finishAnalystText(modo, text, { titulo, source, costo, modelo, out });
     if (opts.onDone) opts.onDone();
   } catch (e) {
     cancelAnimationFrame(frame);
@@ -542,6 +706,53 @@ async function runAnalyst(modo, opts = {}) {
     analystBusy = false;
     analystAbort = null;
     setAnalystButtons(false);
+  }
+}
+
+// Lo que se hace con un análisis terminado (también al recuperarlo si la app se había cerrado).
+function finishAnalystText(modo, text, { titulo, source, costo, modelo, out } = {}) {
+  analystSave({ [modo]: { texto: text, fecha: new Date().toISOString(), titulo, costo, modelo } });
+  if (modo === "cupon") {
+    // La revisión de un cupón se guarda dentro del cupón (o queda esperando a que se guarde) y como informe.
+    onAnalystCouponDone(text, source || {});
+    const rep = typeof saveReport === "function" ? saveReport(text, { titulo, source, costo, modelo }) : null;
+    if (out)
+      out.innerHTML =
+        typeof reportSummaryHtml === "function" && rep ? reportSummaryHtml(rep) : analystResultHtml(modo);
+    if (rep && typeof openReport === "function") openReport(rep.id);
+    if (typeof updateSaveBar === "function") updateSaveBar();
+  } else if (out) out.innerHTML = analystResultHtml(modo);
+}
+// Al abrir la app: si quedó un análisis a medias (la app se cerró), se recupera del servidor.
+async function resumeAnalystJob() {
+  const job = readJob();
+  if (!job?.id || analystBusy) return;
+  if (Date.now() - (job.fecha || 0) > 60 * 60000) return writeJob(null);
+  analystBusy = true;
+  analystAbort = new AbortController();
+  toast("🤖 Recuperando tu análisis…");
+  try {
+    const res = await pollAnalystJob(job.id, {}, analystAbort.signal);
+    writeJob(null);
+    recordAnalystSpend(res.costo);
+    analystBusy = false;
+    if (job.destino === "picks" && typeof addPicksFromText === "function") {
+      analystSave({ picks: { texto: res.text, fecha: new Date().toISOString() } });
+      addPicksFromText(res.text);
+      save();
+    } else if (job.destino === "partido" && typeof applyMatchAiText === "function")
+      applyMatchAiText(job.fk, res.text);
+    else
+      finishAnalystText(job.destino || job.modo, res.text, { ...job, costo: res.costo, modelo: res.modelo });
+    renderAll();
+    if (!analystBusy) renderAnalyst();
+    toast("🤖 Tu análisis está listo.");
+  } catch (e) {
+    if (!e.keepJob) writeJob(null);
+    if (e.name !== "AbortError") toast(e.message);
+  } finally {
+    analystBusy = false;
+    analystAbort = null;
   }
 }
 
@@ -582,6 +793,7 @@ function analyzeDraftHere() {
     return;
   }
   const cupon = draftAsText();
+  if (!confirmAnalysisCost("cupon", draftSelections.length)) return;
   const datos = { cupon: cupon.slice(0, 30000) };
   datos.partidos = analystFixtureList(draftSelections);
   datos.registros = recordsPayload(draftSelections);
@@ -603,6 +815,7 @@ function analyzeDraftHere() {
   runAnalyst("cupon", {
     out,
     datos,
+    skipCostCheck: true,
     titulo: $("couponName")?.value || "Nuevo cupón",
     source: editingCouponId ? { couponId: editingCouponId } : { draft: true },
   });
@@ -629,7 +842,23 @@ document.addEventListener("click", (e) => {
     if (!analystBusy) renderAnalyst();
     return;
   }
-  if (e.target.closest("[data-analyst-preview]")) analyzeDraftHere();
+  const q = e.target.closest("[data-analyst-quality]");
+  if (q) {
+    analystSave({ calidad: q.dataset.analystQuality });
+    toast(
+      q.dataset.analystQuality === "profundo"
+        ? "Modo profundo: más búsquedas, ≈ 4× más caro."
+        : "Modo económico.",
+    );
+    if (!analystBusy) renderAnalyst();
+    return;
+  }
+  if (e.target.closest("[data-analyst-preview]")) {
+    // Si ya hay un informe de este mismo cupón, se abre en vez de volver a pagar otro análisis.
+    const rep = typeof draftReport === "function" ? draftReport() : null;
+    if (rep && !e.target.closest("[data-reanalyze]")) return openReport(rep.id);
+    analyzeDraftHere();
+  }
   if (e.target.closest("[data-analyst-open-config]")) {
     go("analyst");
     requestAnimationFrame(() =>

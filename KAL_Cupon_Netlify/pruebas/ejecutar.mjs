@@ -244,6 +244,20 @@ const server = http.createServer((req, res) => {
     });
   }
   // Analista (función de borde simulada): responde en streaming, una línea JSON por evento.
+  if (url.pathname === "/api/analista" && req.method === "GET") {
+    return sendJson(
+      globalThis.__jobListo
+        ? {
+            estado: "listo",
+            paso: "Listo",
+            texto: "## 📌 En resumen\nAnálisis recuperado del servidor.",
+            costo: 0.05,
+            modelo: "claude-sonnet-5-5",
+          }
+        : { error: "no" },
+      globalThis.__jobListo ? 200 : 404,
+    );
+  }
   if (url.pathname === "/api/analista") {
     let b = "";
     req.on("data", (c) => (b += c));
@@ -339,7 +353,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "34");
+        localStorage.setItem("kal_version_vista", "35");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -1633,9 +1647,18 @@ section("14. Analista con IA (pantalla y datos que se envían)");
   );
   check("muestra lo que está haciendo (búsquedas)", /Pensando|Buscando|Conectando/.test(st), st);
   check(
-    "revisión de cupón terminada",
-    /Recomendaciones/.test(await page.$eval("#analystOut-cupon", (e) => e.innerText)),
+    "revisión de cupón terminada: se abre el informe (con pestañas) y queda una tarjeta con «Ver informe»",
+    /Ver informe/.test(await page.$eval("#analystOut-cupon", (e) => e.innerText)) &&
+      (await page.evaluate(
+        () => !$("aiReport").hidden && document.querySelectorAll("#aiReport .air-tab").length === 4,
+      )),
   );
+  await page.click("#aiReport [data-air-tab='texto']");
+  check(
+    "la pestaña «Texto» del informe trae el análisis completo",
+    /Recomendaciones/.test(await page.$eval("#aiReport .air-body", (e) => e.innerText)),
+  );
+  await page.click("#aiReport [data-air-close]");
   // Error a mitad del análisis y cancelar
   await page.fill("#analystCouponText", "Cupón que FALLA en el servidor");
   await page.click('[data-analyst-run="cupon"]');
@@ -1673,11 +1696,12 @@ section("14. Analista con IA (pantalla y datos que se envían)");
   await tap(page, "[data-analyst-preview]");
   await page.waitForTimeout(900);
   const inl = await page.evaluate(() => ({ view: activeView, out: $("previewAnalystOut").innerText }));
+  await page.evaluate(() => closeReport());
   const ip = analystPosts.at(-1);
   check(
     "'Analizar este cupón ahora' analiza ahí mismo, sin salir de Nuevo cupón",
     inl.view === "new" &&
-      /Recomendaciones/.test(inl.out) &&
+      /Ver informe/.test(inl.out) &&
       analystPosts.length === nPosts + 1 &&
       ip.modo === "cupon" &&
       /Barcelona vs Real Madrid/.test(ip.datos.cupon) &&
@@ -2276,6 +2300,7 @@ section("20. Analista: mi semana, armar cupones y riesgo en la revisión");
 {
   const A = await import(path.join(ROOT, "servidor/analista.mjs"));
   const pa = A.construirPeticion("armar", {
+    calidad: "profundo",
     partidos: "España vs Suiza\nAlemania vs Italia",
     banca: { unidad: 20, maxSelecciones: 4 },
   });
@@ -6232,6 +6257,7 @@ section("42. Picks de la IA: modo prueba y apuesta real");
   // --- servidor: el modo «picks»
   const A = await import(path.join(ROOT, "servidor/analista.mjs"));
   const pet = A.construirPeticion("picks", {
+    calidad: "profundo",
     texto: "Real Madrid vs PSV — Más de 2.5: 1.62\nArsenal vs Dortmund",
     hoy: "2026-11-25",
     partidos: [{ local: "Real Madrid", visitante: "PSV", fecha: "2026-11-25" }],
@@ -6622,6 +6648,7 @@ section("44. Cupón «Crear Apuesta» de 20 partidos: lector y Analista que reco
     (_, i) => `- Liga · Local${i} vs Visita${i} · 02/12/2026 13:30 · Total de goles: Más de 1.5`,
   ).join("\n");
   const pet = A.construirPeticion("cupon", {
+    calidad: "profundo",
     cupon: texto + "\n" + texto,
     hoy: "2026-12-01",
     partidos: Array.from({ length: 12 }, (_, i) => ({
@@ -6645,6 +6672,7 @@ section("44. Cupón «Crear Apuesta» de 20 partidos: lector y Analista que reco
       /UNA línea por partido/.test(pet.system),
   );
   const chico = A.construirPeticion("cupon", {
+    calidad: "profundo",
     cupon: "- Liga · A vs B · Total: Más de 1.5\n- Liga · A vs B · Ambos: Sí",
     hoy: "2026-12-01",
     partidos: [],
@@ -7350,6 +7378,235 @@ section("47. Objetivo del mes y tú frente a la IA");
   await ctx.close();
 }
 
+section("48. Analista: modo económico, segundo plano, informe y cupón que no se pierde");
+{
+  const A = await import(path.join(ROOT, "servidor/analista.mjs"));
+  const e = A.construirPeticion("cupon", {
+    cupon: Array.from({ length: 20 }, (_, i) => `L${i} vs V${i} x`).join("\n"),
+    partidos: [],
+  });
+  const pr = A.construirPeticion("cupon", { cupon: "A vs B x", calidad: "profundo", partidos: [] });
+  check(
+    "servidor: por defecto es económico (Sonnet 5.5, esfuerzo medio, máx. 6 búsquedas); el profundo usa Opus",
+    e.model === "claude-sonnet-5-5" &&
+      e.output_config.effort === "medium" &&
+      e.tools[0].max_uses === 6 &&
+      pr.model === "claude-opus-5-5" &&
+      pr.output_config.effort === "high",
+    e.model + " " + e.tools[0].max_uses,
+  );
+  check(
+    "servidor: costo estimado con los tokens (300k entrada + 20k salida + 16 búsquedas en Opus ≈ US$1.76)",
+    Math.abs(A.costoUsd({ entrada: 300000, salida: 20000, busquedas: 16 }, "claude-opus-5-5") - 1.76) <
+      0.001 &&
+      Math.abs(A.costoUsd({ entrada: 300000, salida: 20000, busquedas: 6 }, "claude-sonnet-5-5") - 0.86) <
+        0.001,
+  );
+  check(
+    "servidor: el bloque de datos pide un veredicto por partido, la versión armada y un resumen",
+    /"partidos":\[\{"partido"/.test(e.system) &&
+      /"armado":\{"selecciones"/.test(e.system) &&
+      /"resumen"/.test(e.system),
+  );
+  // segundo plano: POST devuelve id; GET devuelve el estado
+  const jobs = new Map();
+  const fake = {
+    iniciar: async (id, pet) => jobs.set(id, { estado: "en_curso", paso: "En cola…", texto: "", pet }),
+    estado: async (id) => jobs.get(id) || null,
+  };
+  const env = { ANTHROPIC_API_KEY: "a", ANALISTA_CLAVE: "k" };
+  const r1 = await A.manejar(
+    new Request("https://x/api/analista", {
+      method: "POST",
+      headers: { "x-kal-clave": "k" },
+      body: JSON.stringify({
+        modo: "cupon",
+        segundoPlano: true,
+        datos: { cupon: "Barcelona vs Real Madrid 1x2", calidad: "profundo" },
+      }),
+    }),
+    { env, segundoPlano: fake },
+  );
+  const { id } = await r1.json();
+  check(
+    "servidor: en segundo plano responde 202 con el id y guarda la petición (con su calidad)",
+    r1.status === 202 && jobs.get(id)?.pet.datos.calidad === "profundo",
+  );
+  const g = await A.manejar(
+    new Request("https://x/api/analista?id=" + id, { headers: { "x-kal-clave": "k" } }),
+    { env, segundoPlano: fake },
+  );
+  const gMal = await A.manejar(
+    new Request("https://x/api/analista?id=" + id, { headers: { "x-kal-clave": "x" } }),
+    { env, segundoPlano: fake },
+  );
+  check(
+    "servidor: consultar el estado exige el código",
+    g.status === 200 && (await g.json()).estado === "en_curso" && gMal.status === 401,
+  );
+  // ejecutar(): el evento fin trae el modelo y el costo
+  const evs = [];
+  await A.ejecutar(
+    { modo: "historial", datos: { historial: {}, calidad: "economico" } },
+    {
+      apiKey: "a",
+      crearCliente: () => ({
+        beta: {
+          messages: {
+            stream: () => ({
+              on() {},
+              finalMessage: async () => ({
+                stop_reason: "end_turn",
+                usage: { input_tokens: 10000, output_tokens: 2000 },
+              }),
+            }),
+          },
+        },
+      }),
+    },
+    (ev) => evs.push(ev),
+  );
+  const fin = evs.at(-1);
+  check(
+    "servidor: al terminar informa el modelo y el costo (10k + 2k en Sonnet = US$0.04)",
+    fin.t === "fin" && fin.modelo === "claude-sonnet-5-5" && fin.costo === 0.04,
+    JSON.stringify(fin),
+  );
+
+  // --- la app: cupón que no se pierde, informe guardado y botón «Informe»
+  const raw = fs.readFileSync(path.join(ROOT, "pruebas/previa-crear-apuesta.txt"), "utf8");
+  const { ctx, page } = await open(baseDb());
+  await page.evaluate(() => localStorage.setItem("kal_analista_v1", JSON.stringify({ clave: "secreto" })));
+  await page.reload();
+  await page.waitForTimeout(400);
+  await view(page, "new");
+  await page.fill("#raw", raw);
+  await tap(page, "#readBtn");
+  await page.fill("#stake", "5");
+  await page.dispatchEvent("#stake", "input");
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.waitForTimeout(700);
+  const rest = await page.evaluate(() => ({
+    n: draftSelections.length,
+    stake: $("stake").value,
+    bar: !$("saveBar").hidden,
+  }));
+  check(
+    "si cierras la app, el cupón que estabas armando sigue ahí (20 partidos y el monto)",
+    rest.n === 20 && rest.stake === "5" && rest.bar,
+    JSON.stringify(rest),
+  );
+  // análisis caro: pide confirmar con el costo
+  const dlg = [];
+  page.on("dialog", (d) => dlg.push(d.message()));
+  await page.evaluate(() => analystSave({ calidad: "profundo" }));
+  await page.evaluate(() => (window.confirm = (m) => ((window.__dlg = [...(window.__dlg || []), m]), false)));
+  const antes = analystPosts.length;
+  await tap(page, "#saveBar [data-analyst-preview]");
+  await page.waitForTimeout(300);
+  dlg.push(...(await page.evaluate(() => window.__dlg || [])));
+  check(
+    "un análisis caro (20 partidos, profundo) pide confirmar mostrando el costo, y si dices que no, no se cobra",
+    dlg.some((m) => /costará aprox\. US\$\d/.test(m) && /≈ L \d+/.test(m) && /recortar el cupón/.test(m)) &&
+      analystPosts.length === antes,
+    dlg.join(" | ").slice(0, 300),
+  );
+  await page.evaluate(() => {
+    window.confirm = () => true;
+    analystSave({ calidad: "economico" });
+  });
+  await tap(page, "#saveBar [data-analyst-preview]");
+  await page.waitForFunction(() => !!document.querySelector("#aiReport:not([hidden]) .air-tab"), null, {
+    timeout: 8000,
+  });
+  const post = analystPosts.at(-1);
+  const rep = await page.evaluate(() => ({
+    calidad: null,
+    tabs: [...document.querySelectorAll("#aiReport .air-tab")].map((b) => b.textContent),
+    hero: $("aiReport").querySelector(".air-hero").innerText.replace(/\s+/g, " "),
+    resumen: $("aiReport").querySelector(".air-body").innerText.replace(/\s+/g, " "),
+    bar: document.querySelector("#saveBar [data-analyst-preview]").textContent,
+    guardados: analystState().informes.length,
+  }));
+  check(
+    "el informe abre solo: veredicto, probabilidades y pestañas Resumen · Partidos (20) · Mejoras · Texto",
+    post.datos.calidad === "economico" &&
+      rep.tabs.join("|") === "Resumen|Partidos (20)|Mejoras|Texto" &&
+      /muy arriesgado/i.test(rep.hero) &&
+      /Según la cuota/.test(rep.hero),
+    JSON.stringify(rep).slice(0, 300),
+  );
+  check(
+    "Resumen: qué quitar (con botón) y la lista de partidos; el informe queda guardado y la barra dice «📋 Informe»",
+    /Qué quitar/.test(rep.resumen) &&
+      /Quitarlas del cupón/.test(rep.resumen) &&
+      /Manchester City – Leeds/.test(rep.resumen) &&
+      rep.guardados === 1 &&
+      rep.bar === "📋 Informe",
+    rep.resumen.slice(0, 300),
+  );
+  await page.click("#aiReport [data-air-tab='partidos']");
+  const part = await page.evaluate(() => ({
+    n: document.querySelectorAll("#aiReport .air-match").length,
+    cut: document.querySelectorAll("#aiReport .air-match.is-cut").length,
+    crests: document.querySelectorAll("#aiReport .air-match .air-teams").length,
+    hull: [...document.querySelectorAll("#aiReport .air-match")]
+      .find((e) => /Hull/.test(e.innerText))
+      ?.innerText.replace(/\s+/g, " "),
+  }));
+  check(
+    "Partidos: una tarjeta por partido con escudos; el Hull–Forest marcado «Quitar partido»",
+    part.n === 20 && part.crests === 20 && part.cut === 2 && /Quitar partido/i.test(part.hull),
+    JSON.stringify(part),
+  );
+  await page.click("#aiReport [data-air-close]");
+  const n0 = analystPosts.length;
+  await tap(page, "#saveBar [data-analyst-preview]");
+  await page.waitForTimeout(200);
+  check(
+    "con informe guardado, «📋 Informe» lo abre sin pagar otro análisis",
+    analystPosts.length === n0 && (await page.evaluate(() => !$("aiReport").hidden)),
+  );
+  await page.evaluate(() => closeReport());
+  // informe guardado en el Analista
+  await view(page, "analyst");
+  check(
+    "el Analista lista los informes guardados",
+    await page.evaluate(
+      () =>
+        /Informes guardados/.test($("analystView").innerText) && !!document.querySelector(".air-saved-row"),
+    ),
+  );
+  // recuperar un análisis que quedó en el servidor (app cerrada a mitad)
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "kal_analista_trabajo",
+      JSON.stringify({
+        id: "11111111-2222-3333-4444-555555555555",
+        destino: "historial",
+        modo: "historial",
+        fecha: Date.now(),
+      }),
+    );
+  });
+  globalThis.__jobListo = true;
+  await page.reload();
+  await page.waitForFunction(() => /Tu análisis está listo/.test($("toast").textContent), null, {
+    timeout: 8000,
+  });
+  check(
+    "al volver a abrir la app recupera el análisis que quedó en el servidor",
+    await page.evaluate(
+      () =>
+        !localStorage.getItem("kal_analista_trabajo") &&
+        /recuperado/.test(analystState().historial?.texto || ""),
+    ),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
 // ---------- 8. Funciones del servidor (con API simulada) ----------
 section("8. Funciones del servidor (API-Football y TheSportsDB)");
 {
@@ -7485,6 +7742,7 @@ section("15. Función del Analista (Claude simulado)");
       (await status(req({ modo: "historial", datos: { x: "a".repeat(130000) } }))) === 413,
   );
   const pc = A.construirPeticion("cupon", {
+    calidad: "profundo",
     cupon: "Barcelona vs Real Madrid 1x2",
     historial: [{ tipo: "1X2" }],
     hoy: "2026-11-11",
@@ -7500,7 +7758,7 @@ section("15. Función del Analista (Claude simulado)");
       /precisionAnalista/.test(sys) &&
       /"p":0.72/.test(sys),
   );
-  const uses = (d) => A.construirPeticion("cupon", d).tools[0].max_uses;
+  const uses = (d) => A.construirPeticion("cupon", { calidad: "profundo", ...d }).tools[0].max_uses;
   const lista = (n) =>
     Array.from({ length: n }, (_, i) => ({ local: "A" + i, visitante: "B" + i, fecha: "2026-11-22" }));
   check(

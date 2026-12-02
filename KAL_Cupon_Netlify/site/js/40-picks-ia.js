@@ -270,7 +270,9 @@ function picksSectionHtml() {
     '<div class="picks-stats">' +
     box(
       "🧪 Todos los picks (prueba)",
-      all.resolved ? all.won + " de " + all.resolved + " acertados · " + pkPct(all.hit) : "Sin resultados aún",
+      all.resolved
+        ? all.won + " de " + all.resolved + " acertados · " + pkPct(all.hit)
+        : "Sin resultados aún",
       all.resolved
         ? pkSigned(all.profitU) + " unidades · rendimiento " + pkSigned(all.yield * 100, 1) + " %"
         : all.pending
@@ -348,6 +350,8 @@ async function runPicks() {
   datos.banca = { unidad: unitStake() || null, rachaPerdidos: lossStreak() };
   datos.precisionAnalista = aiPrecisionPayload();
   datos.picksAnteriores = picksPayload();
+  if (!confirmAnalysisCost("picks", datos.partidos?.length || (texto.match(/\bvs\.?\b/gi) || []).length))
+    return;
   picksBusy = analystBusy = true;
   setAnalystButtons(true);
   document.querySelectorAll("[data-picks-run]").forEach((b) => (b.disabled = true));
@@ -360,6 +364,7 @@ async function runPicks() {
     ok = false;
   try {
     const { text } = await analystRequest("picks", datos, {
+      job: { destino: "picks" },
       onStatus: (s) => (status.textContent = s),
       onText: (t) => {
         status.textContent = "Escribiendo…";

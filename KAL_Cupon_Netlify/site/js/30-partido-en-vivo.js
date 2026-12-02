@@ -315,6 +315,7 @@ async function analyzeMatch(fk) {
   renderAll();
   try {
     const { text } = await analystRequest("cupon", datos, {
+      job: { destino: "partido", fk },
       onStatus: (s) => {
         matchAi.status = s;
         const el = $("matchAiStatus");
@@ -328,26 +329,7 @@ async function analyzeMatch(fk) {
       },
       onReset: () => (matchAi.text = ""),
     });
-    // Guardar el texto en el partido y la estimación en cada mercado (en todos los cupones que lo tienen).
-    db.stats = db.stats || {};
-    const st = (db.stats[fk] = db.stats[fk] || { goals: 0, corners: 0, cards: 0, players: {}, auto: {} });
-    st.ai = { texto: stripAiJson(text).slice(0, 6000), fecha: new Date().toISOString() };
-    st.updatedAt = st.ai.fecha;
-    const v = parseAiVerdict(text);
-    const each = (list, fn) =>
-      (Array.isArray(list) ? list : list ? [list] : []).forEach((it) =>
-        db.coupons.forEach((c) => {
-          if (!c.fixtures.some((g) => fixtureKey(g) === fk)) return;
-          const hit = findLeg({ fixtures: c.fixtures.filter((g) => fixtureKey(g) === fk) }, it);
-          if (hit) fn(hit.m, it);
-        }),
-      );
-    each(v?.selecciones, (m, it) => {
-      const nivel = nivelOf(it?.confianza),
-        p = Number(it?.p);
-      if (nivel) m.ai = { nivel, ...(p > 0 && p <= 1 ? { p: Math.round(p * 100) / 100 } : {}) };
-    });
-    each(v?.eslabonDebil, (m) => (m.ai = { ...(m.ai || {}), debil: true }));
+    applyMatchAiText(fk, text);
     matchAi = { fk, busy: false };
     save();
   } catch (e) {
@@ -356,6 +338,29 @@ async function analyzeMatch(fk) {
   renderAll();
 }
 
+// Guarda el texto en el partido y la estimación en cada mercado (en todos los cupones que lo tienen).
+function applyMatchAiText(fk, text) {
+  db.stats = db.stats || {};
+  const st = (db.stats[fk] = db.stats[fk] || { goals: 0, corners: 0, cards: 0, players: {}, auto: {} });
+  st.ai = { texto: stripAiJson(text).slice(0, 6000), fecha: new Date().toISOString() };
+  st.updatedAt = st.ai.fecha;
+  const v = parseAiVerdict(text);
+  const each = (list, fn) =>
+    (Array.isArray(list) ? list : list ? [list] : []).forEach((it) =>
+      db.coupons.forEach((c) => {
+        if (!c.fixtures.some((g) => fixtureKey(g) === fk)) return;
+        const hit = findLeg({ fixtures: c.fixtures.filter((g) => fixtureKey(g) === fk) }, it);
+        if (hit) fn(hit.m, it);
+      }),
+    );
+  each(v?.selecciones, (m, it) => {
+    const nivel = nivelOf(it?.confianza),
+      p = Number(it?.p);
+    if (nivel) m.ai = { nivel, ...(p > 0 && p <= 1 ? { p: Math.round(p * 100) / 100 } : {}) };
+  });
+  each(v?.eslabonDebil, (m) => (m.ai = { ...(m.ai || {}), debil: true }));
+  save();
+}
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-match-ai]");
   if (b) analyzeMatch(b.dataset.matchAi);

@@ -9,6 +9,22 @@
 //   {"t":"error","v":"…"}               terminó con un error que se puede mostrar tal cual
 
 export const MODELO = "claude-opus-5-5";
+// Modo económico (por defecto): Sonnet 5.5 cuesta la mitad por token y se limitan las búsquedas, que son lo
+// que más encarece un análisis (cada resultado se vuelve a pagar como texto de entrada).
+export const MODELO_ECONOMICO = "claude-sonnet-5-5";
+// Precios por millón de tokens (entrada / salida) y por búsqueda, para estimar el costo de cada análisis.
+export const PRECIOS = {
+  "claude-opus-5-5": { entrada: 4, salida: 20 },
+  "claude-sonnet-5-5": { entrada: 2, salida: 10 },
+  busqueda: 0.01,
+};
+export function costoUsd(uso, modelo) {
+  const p = PRECIOS[modelo] || PRECIOS[MODELO];
+  return (
+    ((uso?.entrada || 0) * p.entrada + (uso?.salida || 0) * p.salida) / 1e6 +
+    (uso?.busquedas || 0) * PRECIOS.busqueda
+  );
+}
 export const MAX_IMAGEN = 4_000_000; // una captura reducida en base64
 export const MAX_CUERPO = 120_000; // caracteres; un historial resumido ocupa bastante menos
 const MAX_CONTINUACIONES = 3;
@@ -43,6 +59,7 @@ Notas sobre los datos: "tasa" = ganados / (ganados + perdidos). "rentabSuelta" =
 // Método común para revisar y armar cupones: cómo investigar y cómo estimar cada selección.
 const METODO = `Cómo investigar (tienes pocas búsquedas: úsalas donde más cambian la estimación)
 - Si la app te pasa "datosPartidos" (tabla, forma, goles esperados y probabilidades de un modelo de goles), úsalos como punto de partida y no busques lo que ya está ahí.
+- Tienes un número limitado de búsquedas: si el cupón tiene más partidos que búsquedas, busca solo los partidos con mercados de jugador o más dudosos y analiza el resto con los datos que te pasa la app y tu conocimiento (dilo).
 - Una búsqueda por partido suele bastar; combínala ("X vs Y alineaciones probables bajas"). Prioriza: 1) alineaciones probables o confirmadas y bajas (lesión, sanción, descanso); 2) rotaciones y lo que hay en juego (partido ya decidido, otro partido en pocos días, amistoso); 3) forma reciente.
 - Mercados de jugador (remates, remates a puerta, goles): lo primero es saber si será titular y cuántos minutos suele jugar; después su posición y su promedio reciente en esa estadística. Si no puedes confirmar que será titular, dilo.
 - Fíjate en la fecha de cada dato: una noticia vieja sobre una lesión no sirve. Si el partido ya se jugó, dilo y no lo analices como futuro.
@@ -89,8 +106,8 @@ Tu versión del cupón y cuánto arriesgar según su unidad o presupuesto, si te
 Cierra con una línea recordando que es un análisis orientativo, no una garantía.
 
 Después de esa línea, y como lo último de tu respuesta, añade un bloque de datos para la app (no se le muestra a la persona), con JSON válido en una sola línea:
-<kal-json>{"veredicto":"razonable|arriesgado|muy arriesgado","probabilidad":0.35,"selecciones":[{"partido":"Equipo A vs Equipo B","mercado":"mercado tal como aparece en el cupón","seleccion":"selección tal como aparece","p":0.72,"confianza":"Alta|Media|Baja"}],"eslabonDebil":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…"}],"quitar":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…"},{"partido":"Equipo C vs Equipo D"}],"cambios":[{"partido":"Equipo A vs Equipo B","de":"mercado · selección","a":"mercado · selección","motivo":"…"}],"probabilidadSinQuitar":0.12}</kal-json>
-Incluye en "selecciones" todas las del cupón, con los mismos nombres que en el cupón; "p" es tu probabilidad de esa selección (0 a 1) y debe coincidir con la que escribiste. "probabilidad" es la del cupón entero (0 a 1). En "quitar", un elemento sin "mercado" significa quitar el partido entero; "probabilidadSinQuitar" es la del cupón después de quitar todo eso. Si no quitarías nada, "quitar":[].`;
+<kal-json>{"veredicto":"razonable|arriesgado|muy arriesgado","probabilidad":0.35,"selecciones":[{"partido":"Equipo A vs Equipo B","mercado":"mercado tal como aparece en el cupón","seleccion":"selección tal como aparece","p":0.72,"confianza":"Alta|Media|Baja"}],"eslabonDebil":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…"}],"quitar":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…"},{"partido":"Equipo C vs Equipo D"}],"cambios":[{"partido":"Equipo A vs Equipo B","de":"mercado · selección","a":"mercado · selección","p":0.8,"motivo":"…"}],"probabilidadSinQuitar":0.12,"partidos":[{"partido":"Equipo A vs Equipo B","p":0.42,"accion":"Mantener|Quitar 2|Quitar partido","motivo":"una frase corta"}],"armado":{"selecciones":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…"}],"probabilidad":0.7,"monto":"1 unidad"},"resumen":"una frase con la conclusión"}</kal-json>
+Incluye en "selecciones" todas las del cupón, con los mismos nombres que en el cupón; "p" es tu probabilidad de esa selección (0 a 1) y debe coincidir con la que escribiste. "probabilidad" es la del cupón entero (0 a 1). En "quitar", un elemento sin "mercado" significa quitar el partido entero; "probabilidadSinQuitar" es la del cupón después de quitar todo eso. Si no quitarías nada, "quitar":[]. En "partidos" pon una entrada por partido del cupón (p = probabilidad de ese partido o paquete). En "armado" van las selecciones de TU versión, copiando los nombres del cupón. "resumen" es una sola frase.`;
 
 const SISTEMA_SEMANA = `${BASE}
 
@@ -219,6 +236,7 @@ export async function leerPeticion(req, env) {
   }
   const modo = cuerpo?.modo;
   if (!MODOS.includes(modo)) return { error: respuestaJson(400, { error: "Modo desconocido." }) };
+  const segundoPlano = cuerpo?.segundoPlano === true;
   if (modo !== "imagen" && texto.length > MAX_CUERPO)
     return { error: respuestaJson(413, { error: "Hay demasiados datos para analizar de una vez." }) };
   const datos = cuerpo.datos && typeof cuerpo.datos === "object" ? cuerpo.datos : null;
@@ -226,7 +244,11 @@ export async function leerPeticion(req, env) {
   if (modo === "imagen") {
     if (!TIPOS_IMAGEN.includes(datos.tipo) || !/^[A-Za-z0-9+/=\s]{100,}$/.test(String(datos.imagen || "")))
       return { error: respuestaJson(400, { error: "No pude leer la imagen. Prueba con otra captura." }) };
-    return { modo, datos: { imagen: datos.imagen.replace(/\s+/g, ""), tipo: datos.tipo, partidos: [] } };
+    return {
+      modo,
+      datos: { imagen: datos.imagen.replace(/\s+/g, ""), tipo: datos.tipo, partidos: [] },
+      segundoPlano,
+    };
   }
   if (modo === "cupon" && !(typeof datos.cupon === "string" && datos.cupon.trim().length >= 10))
     return { error: respuestaJson(400, { error: "Pega el texto del cupón que quieres revisar." }) };
@@ -249,14 +271,16 @@ export async function leerPeticion(req, env) {
     : modo === "armar"
       ? datos.partidos
       : [];
-  return { modo, datos };
+  datos.calidad = datos.calidad === "profundo" ? "profundo" : "economico";
+  return { modo, datos, segundoPlano };
 }
 
 // Arma la petición a Claude según el modo.
 export function construirPeticion(modo, datos) {
   const hoy = String(datos.hoy || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  const profundo = datos.calidad === "profundo";
   const base = {
-    model: MODELO,
+    model: profundo ? MODELO : MODELO_ECONOMICO,
     max_tokens: 16000,
     // Si un filtro de seguridad rechaza la respuesta por error, el servidor la reintenta con el modelo recomendado.
     betas: ["server-side-fallback-2026-07-01"],
@@ -340,10 +364,14 @@ export function construirPeticion(modo, datos) {
     return {
       ...base,
       max_tokens: 24000,
-      output_config: { effort: "high" },
+      output_config: { effort: profundo ? "high" : "medium" },
       system: SISTEMA_PICKS,
       tools: [
-        { type: "web_search_20260209", name: "web_search", max_uses: Math.min(12, Math.max(4, n + 2)) },
+        {
+          type: "web_search_20260209",
+          name: "web_search",
+          max_uses: profundo ? Math.min(12, Math.max(4, n + 2)) : Math.min(5, n + 1),
+        },
       ],
       messages: [
         {
@@ -359,9 +387,9 @@ export function construirPeticion(modo, datos) {
     return {
       ...base,
       max_tokens: 24000,
-      output_config: { effort: "high" },
+      output_config: { effort: profundo ? "high" : "medium" },
       system: SISTEMA_ARMAR,
-      tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 10 }],
+      tools: [{ type: "web_search_20260209", name: "web_search", max_uses: profundo ? 10 : 5 }],
       messages: [
         {
           role: "user",
@@ -381,10 +409,14 @@ export function construirPeticion(modo, datos) {
   return {
     ...base,
     max_tokens: nPartidos > 6 ? 32000 : 24000,
-    output_config: { effort: "high" },
+    output_config: { effort: profundo ? "high" : "medium" },
     system: SISTEMA_CUPON,
     tools: [
-      { type: "web_search_20260209", name: "web_search", max_uses: Math.min(16, Math.max(4, nPartidos + 2)) },
+      {
+        type: "web_search_20260209",
+        name: "web_search",
+        max_uses: profundo ? Math.min(16, Math.max(4, nPartidos + 2)) : Math.min(6, nPartidos + 1),
+      },
     ],
     messages: [
       {
@@ -418,7 +450,11 @@ export async function analizar(client, peticion, enviar) {
   const messages = [...peticion.messages];
   const uso = { entrada: 0, salida: 0, busquedas: 0 };
   for (let vuelta = 0; vuelta <= MAX_CONTINUACIONES; vuelta++) {
-    const stream = client.beta.messages.stream({ ...peticion, messages });
+    const conCache =
+      typeof peticion.system === "string"
+        ? [{ type: "text", text: peticion.system, cache_control: { type: "ephemeral" } }]
+        : peticion.system;
+    const stream = client.beta.messages.stream({ ...peticion, system: conCache, messages });
     stream.on("text", (delta) => enviar({ t: "texto", v: delta }));
     stream.on("streamEvent", (ev) => {
       if (ev.type !== "content_block_start") return;
@@ -551,16 +587,46 @@ export async function reunirDatosPartidos(partidos, datosDePartido, enviar, ahor
   return out;
 }
 
-export async function manejar(req, { env, crearCliente, datosDePartido }) {
+// Lo que hace un análisis completo (datos de los partidos + Claude). Lo usan la respuesta en streaming y el
+// trabajo en segundo plano. El evento "fin" lleva además el modelo y el costo estimado.
+export async function ejecutar(p, { apiKey, crearCliente, datosDePartido }, enviar) {
+  if (p.modo === "cupon" || p.modo === "picks") {
+    const datosPartidos = await reunirDatosPartidos(p.datos.partidos, datosDePartido, enviar);
+    if (datosPartidos.length) p.datos.datosPartidos = datosPartidos;
+    enviar({ t: "estado", v: "Analizando…" });
+  }
+  const peticion = construirPeticion(p.modo, p.datos);
+  await analizar(crearCliente(apiKey), peticion, (ev) =>
+    enviar(
+      ev.t === "fin"
+        ? { ...ev, modelo: peticion.model, costo: Math.round(costoUsd(ev.uso, peticion.model) * 1000) / 1000 }
+        : ev,
+    ),
+  );
+}
+
+export async function manejar(req, { env, crearCliente, datosDePartido, segundoPlano }) {
+  // Consultar un análisis en segundo plano: GET /api/analista?id=…
+  if (req.method === "GET" && segundoPlano) {
+    if (!env.ANALISTA_CLAVE || !mismoTexto(req.headers.get("x-kal-clave") || "", env.ANALISTA_CLAVE))
+      return respuestaJson(401, {
+        error: "El código de acceso del Analista no es correcto.",
+        codigo: "codigo",
+      });
+    const id = new URL(req.url).searchParams.get("id") || "";
+    if (!/^[0-9a-f-]{36}$/.test(id)) return respuestaJson(400, { error: "Falta el análisis." });
+    const r = await segundoPlano.estado(id, new URL(req.url).searchParams.get("cancelar") === "1");
+    return r ? respuestaJson(200, r) : respuestaJson(404, { error: "Ese análisis ya no existe." });
+  }
   const p = await leerPeticion(req, env);
   if (p.error) return p.error;
-  return respuestaEnStreaming(async (enviar) => {
-    if (p.modo === "cupon" || p.modo === "picks") {
-      const datosPartidos = await reunirDatosPartidos(p.datos.partidos, datosDePartido, enviar);
-      if (datosPartidos.length) p.datos.datosPartidos = datosPartidos;
-      enviar({ t: "estado", v: "Analizando…" });
-    }
-    const peticion = construirPeticion(p.modo, p.datos);
-    await analizar(crearCliente(env.ANTHROPIC_API_KEY), peticion, enviar);
-  });
+  // En segundo plano: el análisis sigue aunque cierres la app; la app consulta el resultado.
+  if (p.segundoPlano && segundoPlano) {
+    const id = crypto.randomUUID();
+    await segundoPlano.iniciar(id, { modo: p.modo, datos: p.datos });
+    return respuestaJson(202, { id });
+  }
+  return respuestaEnStreaming((enviar) =>
+    ejecutar(p, { apiKey: env.ANTHROPIC_API_KEY, crearCliente, datosDePartido }, enviar),
+  );
 }
