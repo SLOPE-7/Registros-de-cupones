@@ -463,3 +463,176 @@
     animation: none !important;
   }
 }
+
+/* ---------- V34 · Tú frente a la IA ---------- */
+:root {
+  --kv-you: #1f6fd6;
+  --kv-ai: #b7791f;
+}
+:root[data-theme="dark"] {
+  --kv-you: #3aa0ff;
+  --kv-ai: #c9901a;
+}
+.kv-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  animation: kc-draw 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+.kv-line.is-you,
+.kv-end.is-you {
+  stroke: var(--kv-you);
+}
+.kv-line.is-ai,
+.kv-end.is-ai {
+  stroke: var(--kv-ai);
+}
+.kv-end.is-you {
+  fill: var(--kv-you);
+}
+.kv-end.is-ai {
+  fill: var(--kv-ai);
+}
+.kv-end {
+  stroke-width: 0;
+}
+.kv-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  fill: var(--text);
+}
+.kv-key {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: 3px;
+}
+.kv-key.is-you {
+  background: var(--kv-you);
+}
+.kv-key.is-ai {
+  background: var(--kv-ai);
+}
+.kv-row {
+  white-space: nowrap;
+}
+.kv-sum {
+  margin: 4px 0 6px;
+}
+.vs-ai {
+  margin: 6px 0 10px;
+}
+
+/* ---------- V34 · Objetivo del mes ---------- */
+.goal-card {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  animation: kc-rise 0.45s cubic-bezier(0.25, 0.9, 0.3, 1) both;
+}
+.goal-card.is-empty {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.goal-card.is-empty span {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.goal-card.is-bad {
+  border-color: var(--kc-loss);
+}
+.goal-card.is-good {
+  border-color: var(--kc-gain);
+}
+.goal-head {
+  display: flex;
+  align-items: center;
+}
+.goal-head .linkish {
+  margin-left: auto;
+}
+.goal-now {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.goal-now strong {
+  font-size: 26px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.goal-now span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.goal-track {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--kc-grid);
+  overflow: visible;
+}
+.goal-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  animation: kc-fade 0.6s ease both;
+}
+.goal-fill.is-gain {
+  background: var(--kc-gain);
+}
+.goal-fill.is-loss {
+  background: var(--kc-loss);
+}
+.goal-zero {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  border-left: 2px solid var(--muted);
+  opacity: 0.6;
+}
+.goal-dot {
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 3px solid var(--text);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.goal-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.goal-msg {
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--kc-grid);
+}
+.goal-msg.is-bad {
+  border-left: 3px solid var(--kc-loss);
+}
+.goal-msg.is-good {
+  border-left: 3px solid var(--kc-gain);
+}
+.goal-msg.is-warn {
+  border-left: 3px solid var(--gold);
+}

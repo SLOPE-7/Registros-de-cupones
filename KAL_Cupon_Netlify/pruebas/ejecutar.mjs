@@ -339,7 +339,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "33");
+        localStorage.setItem("kal_version_vista", "34");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -7077,6 +7077,258 @@ section("46. Inicio estilo casa: saldo arriba, carrusel de tus partidos y próxi
     "sin partidos pendientes invita a registrar un cupón",
     await page.evaluate(
       () => !!document.querySelector(".hp-empty [data-view='new']") && !document.querySelector("#hpCarousel"),
+    ),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("47. Objetivo del mes y tú frente a la IA");
+{
+  const raw = fs.readFileSync(path.join(ROOT, "pruebas/previa-pago-anticipado.txt"), "utf8");
+  const now = new Date().toISOString();
+  const cp = (id, won, stake, payout, created = now) => ({
+    id,
+    name: id,
+    created,
+    updated: created,
+    houseId: "h",
+    stake,
+    odds: payout / stake,
+    payout,
+    fixtures: [
+      {
+        id: "f" + id,
+        home: "A" + id,
+        away: "B" + id,
+        dateISO: created.slice(0, 10),
+        time: "12:00",
+        markets: [
+          { market: "Total de goles", pick: "Más de 1.5", odd: "1.3", settlement: won ? "won" : "lost" },
+        ],
+      },
+    ],
+  });
+  const db0 = {
+    coupons: [
+      cp("m1", false, 60, 300),
+      cp("m2", true, 20, 60),
+      cp("viejo", false, 500, 900, "2025-01-10T10:00:00Z"),
+    ],
+    houses: [{ id: "h", name: "Doradobet", initial: 1000 }],
+    transactions: [],
+    resultHistory: [],
+    actionHistory: [],
+    statsMigrated: true,
+    settings: { banca: { monto: 1000, unidadPct: 2, maxSel: 30, pausaTras: 10 } },
+  };
+  const { ctx, page } = await open(db0);
+  await view(page, "home");
+  check(
+    "sin objetivo: Inicio invita a definir meta y límite del mes",
+    await page.evaluate(
+      () =>
+        /Ponte una meta de ganancia y un límite de pérdida/.test($("goalCard").innerText) &&
+        !!$("goalCard").querySelector("[data-goal-edit]"),
+    ),
+  );
+  page.promptAnswer = "50";
+  await tap(page, "#goalCard [data-goal-edit]");
+  await page.waitForTimeout(150);
+  const g1 = await page.evaluate(() => ({
+    o: db.settings.objetivo,
+    t: $("goalCard").innerText.replace(/\s+/g, " "),
+  }));
+  check(
+    "objetivo guardado (meta 50, límite 50): el mes va −L 20 (solo cupones de este mes) con la escala Límite / 0 / Meta",
+    g1.o.meta === 50 &&
+      g1.o.limite === 50 &&
+      /−L 20.00/.test(g1.t) &&
+      /2 cupón\(es\) cerrados este mes/.test(g1.t) &&
+      /Límite −L 50.00/.test(g1.t) &&
+      /Meta \+L 50.00/.test(g1.t),
+    g1.t,
+  );
+  // otra pérdida: llega al límite
+  await page.evaluate(
+    (c) => {
+      db.coupons.push(c);
+      save();
+      renderAll();
+    },
+    cp("m3", false, 40, 200),
+  );
+  const g2 = await page.evaluate(() => $("goalCard").innerText.replace(/\s+/g, " "));
+  check(
+    "al llegar a −L 60 (límite 50) avisa que los cupones nuevos quedan bloqueados",
+    /Llegaste a tu límite de pérdida/.test(g2) && /−L 60.00/.test(g2),
+    g2,
+  );
+  const n0 = await page.evaluate(() => db.coupons.length);
+  await view(page, "new");
+  await page.fill("#raw", raw);
+  await tap(page, "#readBtn");
+  await page.waitForTimeout(150);
+  page.promptAnswer = "no";
+  await tap(page, "#saveBtn");
+  await page.waitForTimeout(200);
+  check(
+    "con el límite alcanzado, un cupón nuevo no se guarda si no escribes SEGUIR",
+    (await page.evaluate(() => db.coupons.length)) === n0 &&
+      /Tu límite del mes te protege/.test(await page.$eval("#toast", (e) => e.textContent)),
+  );
+  page.promptAnswer = "seguir";
+  await tap(page, "#saveBtn");
+  await page.waitForTimeout(250);
+  check("escribiendo SEGUIR se guarda igual", (await page.evaluate(() => db.coupons.length)) === n0 + 1);
+  // meta alcanzada
+  await page.evaluate(
+    (c) => {
+      db.coupons = db.coupons.filter((x) => !["m1", "m3"].includes(x.id) && x.fixtures.length === 1);
+      db.coupons.push(c);
+      save();
+      go("home");
+      renderAll();
+    },
+    cp("m4", true, 20, 80),
+  );
+  const g3 = await page.evaluate(() => $("goalCard").innerText.replace(/\s+/g, " "));
+  check(
+    "al llegar a la meta (+L 100 ≥ 50) felicita y sugiere parar",
+    /Llegaste a tu meta/.test(g3) && /\+L 100.00/.test(g3),
+    g3,
+  );
+
+  // --- tú frente a la IA
+  await page.evaluate(() => {
+    const d = (n) => new Date(Date.now() - n * 86400e3).toISOString();
+    db.aiPicks = [
+      {
+        id: "p1",
+        created: d(5),
+        updated: d(4),
+        resolvedAt: d(4),
+        partido: "X vs Y",
+        mercado: "Total de goles",
+        seleccion: "Más de 2.5",
+        cuota: 2.0,
+        p: 0.6,
+        confianza: "Alta",
+        unidades: 1,
+        result: "won",
+      },
+      {
+        id: "p2",
+        created: d(5),
+        updated: d(3),
+        resolvedAt: d(3),
+        partido: "Z vs W",
+        mercado: "Ambos marcan",
+        seleccion: "Sí",
+        cuota: 1.8,
+        p: 0.6,
+        confianza: "Media",
+        unidades: 0.5,
+        result: "lost",
+      },
+      {
+        id: "p3",
+        created: d(2),
+        updated: d(2),
+        partido: "Q vs R",
+        mercado: "1x2",
+        seleccion: "1",
+        cuota: 1.5,
+        p: 0.7,
+        confianza: "Media",
+        unidades: 0.5,
+        result: "pending",
+      },
+    ];
+    db.coupons = [
+      {
+        id: "y1",
+        name: "y1",
+        created: d(4),
+        updated: d(4),
+        stake: 20,
+        odds: 3,
+        payout: 60,
+        fixtures: [
+          {
+            id: "q",
+            home: "A",
+            away: "B",
+            dateISO: d(4).slice(0, 10),
+            time: "12:00",
+            markets: [{ market: "1x2", pick: "1", odd: "3", settlement: "won" }],
+          },
+        ],
+      },
+      {
+        id: "y0",
+        name: "y0",
+        created: d(30),
+        updated: d(30),
+        stake: 50,
+        odds: 3,
+        payout: 150,
+        fixtures: [
+          {
+            id: "r",
+            home: "C",
+            away: "D",
+            dateISO: d(30).slice(0, 10),
+            time: "12:00",
+            markets: [{ market: "1x2", pick: "1", odd: "3", settlement: "lost" }],
+          },
+        ],
+      },
+    ];
+    save();
+    renderAll();
+  });
+  await view(page, "analyst");
+  await page.waitForTimeout(200);
+  const ia = await page.evaluate(() => ({
+    t: $("vsAiPicks")?.innerText.replace(/\s+/g, " "),
+    lines: document.querySelectorAll("#vsAiPicks .kv-line").length,
+    labels: [...document.querySelectorAll("#vsAiPicks .kv-label")].map((e) => e.textContent).join(" | "),
+  }));
+  check(
+    "Picks de la IA: «Si hubieras seguido a la IA» — tú +L 40 (desde el primer pick) frente a la IA +L 10 con tu unidad de L 20",
+    /tú \+L 40.00/.test(ia.t) &&
+      /siguiendo a la IA \+L 10.00/.test(ia.t) &&
+      /la IA va por detrás L 30.00/.test(ia.t) &&
+      /tu unidad actual \(L 20.00\)/.test(ia.t) &&
+      ia.lines === 2 &&
+      /Tú 40/.test(ia.labels) &&
+      /IA 10/.test(ia.labels),
+    JSON.stringify(ia),
+  );
+  const box = await page.$eval("#vsAiPicks svg", (e) => {
+    e.scrollIntoView({ block: "center" });
+    const r = e.getBoundingClientRect();
+    return { x: r.x + r.width * 0.75, y: r.y + r.height / 2 };
+  });
+  await page.mouse.move(box.x, box.y);
+  await page.waitForTimeout(100);
+  const tip = await page.$eval("#vsAiPicks .kc-tip", (e) => ({
+    hidden: e.hidden,
+    t: e.innerText.replace(/\s+/g, " "),
+  }));
+  check(
+    "al tocar la gráfica muestra los dos balances en esa fecha",
+    !tip.hidden && /Tú/.test(tip.t) && /IA/.test(tip.t),
+    JSON.stringify(tip),
+  );
+  await view(page, "stats");
+  check(
+    "Estadísticas también trae «Tú frente a la IA»",
+    await page.evaluate(
+      () =>
+        /Tú frente a la IA/.test($("vsAiBlock")?.innerText || "") &&
+        document.querySelectorAll("#vsAiBlock .kv-line").length === 2,
     ),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));

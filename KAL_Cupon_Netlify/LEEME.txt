@@ -601,3 +601,8 @@ VERSIÓN 33 — INICIO ESTILO CASA (site/js/42-inicio-pro.js, site/css/20-inicio
 - renderTopBalance(): saldo (housesTotal) en la barra de arriba; abre Balances.
 - renderHomePro(): bajo los avisos de Inicio. Carrusel «Tus partidos» (hpMatches: grupos de agendaGroups con mercados pendientes, primero en vivo y luego por hora; máx. 6) con minuto aproximado (hpMinute), marcador (scoreOf), pendientes/ganados/perdidos y progreso; pasa solo cada 6 s (se detiene 15 s al tocarlo, en otra pantalla, con la app oculta o con «reducir movimiento»). Accesos rápidos (HP_TILES) y «Próximos partidos» (los 6 siguientes) en cuadritos. Las tarjetas usan data-open-saved-match para abrir la ficha.
 - Se redibuja con renderAll/go (envueltos) y cada minuto si hay un partido en vivo.
+
+VERSIÓN 34 — OBJETIVO DEL MES Y TÚ FRENTE A LA IA (site/js/43-objetivo-ia.js)
+- db.settings.objetivo = { meta, limite } (L). monthResult(): neto de los cupones cerrados creados este mes y lo que está en juego. Tarjeta en Inicio (#goalCard) con la barra de −límite a +meta, avisos al 80 % del límite, al límite y al llegar a la meta. editGoal() lo pide con dos preguntas (sugiere el 10 % de la banca).
+- Bloqueo: saveCoupon envuelto; con el límite alcanzado, un cupón NUEVO solo se guarda escribiendo SEGUIR (editar no se bloquea).
+- youVsAiSeries(): desde el primer pick (created), tu neto real acumulado frente al de los picks resueltos (unidades × unitStake(), a su cuota o la mínima). compareChartHtml(): dos líneas en escalón en el tiempo, nombre al final, leyenda y guía con los dos valores (colores validados: azul tú / ámbar IA). En Picks de la IA (#vsAiPicks) y en Estadísticas (#vsAiBlock).

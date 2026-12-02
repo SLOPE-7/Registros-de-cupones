@@ -205,8 +205,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "33";
+const APP_VERSION = "34";
 const NOVEDADES = [
+  {
+    v: "34",
+    titulo: "Objetivo del mes y tú frente a la IA",
+    items: [
+      "🎯 Objetivo del mes en Inicio: tu meta de ganancia y tu límite de pérdida, con una barra que muestra cómo vas. Al llegar al límite, los cupones nuevos quedan bloqueados hasta el mes siguiente (solo se guardan si escribes SEGUIR). Al llegar a la meta, te sugiere parar.",
+      "🤖 «Si hubieras seguido a la IA»: desde tu primer pick, tu balance real frente al que tendrías apostando los picks de la IA con tu unidad. Está en Picks de la IA y en Estadísticas.",
+    ],
+  },
   {
     v: "33",
     titulo: "Inicio nuevo: tus partidos como en la casa",
