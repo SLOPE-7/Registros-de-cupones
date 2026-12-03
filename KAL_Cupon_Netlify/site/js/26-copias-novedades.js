@@ -205,8 +205,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "35";
+const APP_VERSION = "36";
 const NOVEDADES = [
+  {
+    v: "36",
+    titulo: "Los cobros ya suman a tu casa",
+    items: [
+      "💰 Cuando un cupón gana, su cobro (la ganancia total) se suma solo al balance de la casa. Antes solo se restaba la apuesta y el saldo quedaba por debajo del real.",
+      "También los cupones ya ganados: sus cobros se sumaron al abrir esta versión. Si corriges un resultado, el cobro se ajusta solo.",
+    ],
+  },
   {
     v: "35",
     titulo: "Analista más barato, que no se pierde y con informe claro",

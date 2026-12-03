@@ -353,7 +353,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "35");
+        localStorage.setItem("kal_version_vista", "36");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -7601,6 +7601,102 @@ section("48. Analista: modo económico, segundo plano, informe y cupón que no s
       () =>
         !localStorage.getItem("kal_analista_trabajo") &&
         /recuperado/.test(analystState().historial?.texto || ""),
+    ),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("49. Cobros automáticos en el balance de la casa");
+{
+  const now = new Date().toISOString();
+  const cp = (id, settlement, stake, payout, extra = {}) => ({
+    id,
+    name: "Cupón " + id,
+    created: now,
+    updated: now,
+    houseId: "h",
+    stake,
+    odds: payout / stake,
+    payout,
+    stakeTxId: "tx-" + id,
+    ...extra,
+    fixtures: [
+      {
+        id: "f" + id,
+        home: "A" + id,
+        away: "B" + id,
+        dateISO: now.slice(0, 10),
+        time: "12:00",
+        markets: [{ market: "1x2", pick: "1", odd: "2", settlement }],
+      },
+    ],
+  });
+  const db0 = {
+    coupons: [
+      cp("g1", "won", 20, 49.45),
+      cp("g2", "won", 50, 200),
+      cp("p1", "lost", 20, 388.8),
+      cp("x", "won", 10, 30, { houseId: "vieja", stakeTxId: "tx-x" }),
+    ],
+    houses: [{ id: "h", name: "Doradobet", initial: 1496 }],
+    transactions: ["g1", "g2", "p1"].map((id) => ({
+      id: "tx-" + id,
+      couponId: id,
+      houseId: "h",
+      delta: -{ g1: 20, g2: 50, p1: 20 }[id],
+      label: "Apuesta de cupón",
+      date: now,
+    })),
+    resultHistory: [],
+    actionHistory: [],
+    statsMigrated: true,
+  };
+  const { ctx, page } = await open(db0);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => ({
+    total: housesTotal(),
+    cobros: db.transactions
+      .filter((t) => t.kind === "cobro")
+      .map((t) => t.id + ":" + t.delta)
+      .sort()
+      .join(),
+    toast: $("toast").textContent,
+  }));
+  check(
+    "los cupones ganados suman su cobro a la casa (1496 − 90 + 49.45 + 200 = 1655.45) y avisa",
+    Math.abs(r.total - 1655.45) < 0.001 &&
+      r.cobros === "cobro-g1:49.45,cobro-g2:200" &&
+      /2 cobros de L 249.45/.test(r.toast),
+    JSON.stringify(r),
+  );
+  check("un cupón de una casa que ya no existe no crea cobros", !r.cobros.includes("cobro-x"));
+  // corregir resultado: el ganado pasa a perdido → el cobro queda en 0 y no se muestra
+  await page.evaluate(() => {
+    db.coupons.find((c) => c.id === "g2").fixtures[0].markets[0].settlement = "lost";
+    save();
+    renderAll();
+  });
+  await view(page, "houses");
+  const r2 = await page.evaluate(() => ({ total: housesTotal(), lista: $("txList").innerText }));
+  check(
+    "si corriges un ganado a perdido, el cobro se anula (1455.45) y no aparece en la lista",
+    Math.abs(r2.total - 1455.45) < 0.001 &&
+      !/Cobro anulado/.test(r2.lista) &&
+      /Cobro del cupón: Cupón g1/.test(r2.lista),
+    JSON.stringify(r2).slice(0, 200),
+  );
+  await page.evaluate(() => {
+    db.coupons.find((c) => c.id === "g2").fixtures[0].markets[0].settlement = "won";
+    save();
+    renderAll();
+  });
+  check(
+    "y si vuelve a ganado, el cobro vuelve (sin duplicarse)",
+    await page.evaluate(
+      () =>
+        Math.abs(housesTotal() - 1655.45) < 0.001 &&
+        db.transactions.filter((t) => t.id === "cobro-g2").length === 1,
     ),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
