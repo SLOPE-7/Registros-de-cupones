@@ -204,6 +204,9 @@ function importBackup(file) {
         ...(typeof incoming.statsClearedAt === "string" ? { statsClearedAt: incoming.statsClearedAt } : {}),
         ...(Array.isArray(incoming.tagList) ? { tagList: incoming.tagList } : {}),
         ...(Array.isArray(incoming.aiPicks) ? { aiPicks: incoming.aiPicks } : {}),
+        ...(incoming.seguimiento && typeof incoming.seguimiento === "object"
+          ? { seguimiento: incoming.seguimiento }
+          : {}),
         ...(incoming.aliases && typeof incoming.aliases === "object" && !Array.isArray(incoming.aliases)
           ? { aliases: incoming.aliases }
           : {}),
@@ -708,6 +711,7 @@ try {
       ...(typeof d.statsClearedAt === "string" ? { statsClearedAt: d.statsClearedAt } : {}),
       ...(Array.isArray(d.tagList) ? { tagList: d.tagList } : {}),
       ...(Array.isArray(d.aiPicks) ? { aiPicks: d.aiPicks } : {}),
+      ...(d.seguimiento && typeof d.seguimiento === "object" ? { seguimiento: d.seguimiento } : {}),
       ...(d.aliases && typeof d.aliases === "object" && !Array.isArray(d.aliases)
         ? { aliases: d.aliases }
         : {}),

@@ -58,6 +58,15 @@ function mergeDatabases(local, remote) {
     ...(resetAt ? { resetAt } : {}),
     ...(statsClearedAt ? { statsClearedAt } : {}),
     ...(tagList.length ? { tagList } : {}),
+    // Lo que sigues: gana la versión más reciente (así dejar de seguir también se sincroniza).
+    ...(local.seguimiento || remote.seguimiento
+      ? {
+          seguimiento:
+            String(remote.seguimiento?.updatedAt || "") > String(local.seguimiento?.updatedAt || "")
+              ? remote.seguimiento
+              : local.seguimiento || remote.seguimiento,
+        }
+      : {}),
     ...(Object.keys({ ...(remote.aliases || {}), ...(local.aliases || {}) }).length
       ? { aliases: { ...(remote.aliases || {}), ...(local.aliases || {}) } }
       : {}),

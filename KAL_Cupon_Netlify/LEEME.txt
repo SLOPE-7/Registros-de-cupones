@@ -617,3 +617,8 @@ VERSIÓN 35 — ANALISTA ECONÓMICO, EN SEGUNDO PLANO Y CON INFORME (servidor/an
 
 VERSIÓN 36 — COBROS AUTOMÁTICOS (site/js/45-cobros.js)
 - syncPayoutTransactions() (en cada renderAll): para cada cupón que restó su apuesta (stakeTxId) de una casa existente, mantiene un movimiento «Cobro de cupón» con id fijo cobro-<cupón> y kind "cobro": ganado = payout (retorno bruto), nulo/cash out = lo devuelto, pendiente/perdido = 0 (oculto en la lista). Corrige retroactivamente los ganados que nunca se sumaron.
+
+VERSIÓN 37 — SEGUIMIENTO Y PRÓXIMOS PARTIDOS POR HORA (site/js/46-seguimiento.js, cloudflare/datos-partido.mjs)
+- Servidor: GET /api/proximos?dias=N&equipos=A|B|C (proximosPartidos): una consulta /matches de football-data.org (caché 30 min, hasta 10 días) y se quedan los partidos programados de tus equipos (nameScore ≥ 0.75). Solo competiciones del plan gratis.
+- App: sección ⭐ Seguimiento arriba de Escudos y fotos. segCatalog() arma clubes y selecciones (findCountryLocal) desde todos los cupones, con su liga más apostada, número de apuestas y última fecha, y los jugadores de collectPlayerBets(). db.seguimiento = { equipos, jugadores, updatedAt } (sincroniza: gana lo más reciente; entra en respaldos).
+- 📅 Próximos: consulta tus equipos (+ el club de los jugadores que sigues; se usa el alias de football-data si lo guardaste), rangos Hoy/Mañana/3/7 días, agrupa por franjas de 1 hora en hora local (hourSlots), marca «combinables» las franjas con 2+ partidos; elegir partidos → Copiar o Pedir picks (los pone en Picks de la IA).

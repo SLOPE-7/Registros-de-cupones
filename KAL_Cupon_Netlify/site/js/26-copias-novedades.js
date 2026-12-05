@@ -205,8 +205,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "36";
+const APP_VERSION = "37";
 const NOVEDADES = [
+  {
+    v: "37",
+    titulo: "⭐ Seguimiento y próximos partidos por hora",
+    items: [
+      "En Escudos y fotos, arriba: ⭐ Seguimiento. Tus clubes y selecciones de todo tu historial, agrupados por liga, y tus jugadores, con cuántas veces los apostaste.",
+      "Marca con ⭐ los que quieres seguir. En 📅 Próximos ves sus partidos reales (football-data.org) agrupados en franjas de 1 hora (07:00–08:00, 08:00–09:00…); las franjas con 2 o más partidos dicen «combinables».",
+      "Elige partidos (o «Elegir todos» en una franja) y tócalos para 📋 Copiar o 🎯 Pedir picks a la IA.",
+    ],
+  },
   {
     v: "36",
     titulo: "Los cobros ya suman a tu casa",

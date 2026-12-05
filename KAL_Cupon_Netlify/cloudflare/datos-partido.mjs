@@ -518,3 +518,65 @@ export async function datosPartido(request, { token, store, fetchImpl = fetch })
     });
   }
 }
+
+// ---------- Próximos partidos de los equipos que sigues ----------
+//   GET /api/proximos?dias=7&equipos=Chelsea|Barcelona|Alemania
+// Una sola consulta a football-data.org trae todos los partidos de las competiciones del plan gratis en esos días
+// (se guarda 30 min); aquí se quedan los de tus equipos (mismo parecido de nombres que la ficha del partido).
+export async function proximosPartidos(
+  request,
+  { token, store, fetchImpl = fetch, ahora = () => Date.now() },
+) {
+  const u = new URL(request.url);
+  const dias = Math.min(10, Math.max(1, Number(u.searchParams.get("dias")) || 7));
+  const equipos = [
+    ...new Set(
+      (u.searchParams.get("equipos") || "")
+        .split("|")
+        .map((s) => s.trim().slice(0, 60))
+        .filter((s) => s.length >= 2),
+    ),
+  ].slice(0, 120);
+  if (!token)
+    return reply(503, {
+      error:
+        "Falta configurar FOOTBALL_DATA_KEY en Cloudflare. Es gratis: regístrate en football-data.org y copia tu clave.",
+      codigo: "sin_clave",
+    });
+  const hoy = new Date(ahora() - 6 * 3600000).toISOString().slice(0, 10);
+  try {
+    const data = await fdGet("/matches?dateFrom=" + hoy + "&dateTo=" + shiftDay(hoy, dias), {
+      token,
+      store,
+      fetchImpl,
+      ttl: 30 * 60000,
+    });
+    const lado = (t) => ({ nombre: t?.shortName || t?.name || "", escudo: t?.crest || "" });
+    const partidos = (data.matches || [])
+      .filter((m) => ["SCHEDULED", "TIMED", "IN_PLAY", "PAUSED"].includes(m.status))
+      .map((m) => {
+        const seguidos = equipos.filter(
+          (q) => nameScore(q, m.homeTeam) >= 0.75 || nameScore(q, m.awayTeam) >= 0.75,
+        );
+        return { m, seguidos };
+      })
+      .filter((x) => !equipos.length || x.seguidos.length)
+      .sort((a, b) => String(a.m.utcDate).localeCompare(String(b.m.utcDate)))
+      .slice(0, 300)
+      .map(({ m, seguidos }) => ({
+        id: m.id,
+        fecha: m.utcDate,
+        estado: m.status,
+        competicion: m.competition?.name || "",
+        codigo: m.competition?.code || "",
+        local: lado(m.homeTeam),
+        visitante: lado(m.awayTeam),
+        seguidos,
+      }));
+    return reply(200, { desde: hoy, hasta: shiftDay(hoy, dias), partidos });
+  } catch (e) {
+    return reply(e.status === 429 ? 429 : e.status || 502, {
+      error: e.message || "No se pudieron traer los partidos.",
+    });
+  }
+}

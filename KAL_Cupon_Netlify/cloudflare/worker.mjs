@@ -14,7 +14,7 @@ import catalogo from "../servidor/catalogo.mjs";
 import imagenes from "../servidor/imagenes.mjs";
 import { manejar as analista, ejecutar as ejecutarAnalisis } from "../servidor/analista.mjs";
 import { avisosHandler, enviarAvisos } from "./avisos.mjs";
-import { datosPartido } from "./datos-partido.mjs";
+import { datosPartido, proximosPartidos } from "./datos-partido.mjs";
 import { buscarLogos } from "../servidor/buscar-logos.mjs";
 
 // Almacenamiento de los avisos (suscripciones, partidos y claves VAPID). Un único Durable Object con SQLite,
@@ -163,6 +163,8 @@ async function api(nombre, request, env) {
       theSportsDbKey: /^[A-Za-z0-9]{1,40}$/.test(env.THESPORTSDB_KEY || "") ? env.THESPORTSDB_KEY : "123",
       store: almacen(env),
     });
+  if (nombre === "proximos")
+    return proximosPartidos(request, { token: env.FOOTBALL_DATA_KEY, store: almacen(env) });
   if (nombre === "datos-partido")
     return datosPartido(request, { token: env.FOOTBALL_DATA_KEY, store: almacen(env) });
   if (nombre === "analista")

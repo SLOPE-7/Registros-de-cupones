@@ -170,6 +170,34 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  if (url.pathname === "/api/proximos") {
+    const eq = (url.searchParams.get("equipos") || "").split("|");
+    seen.push("proximos:" + eq.join(","));
+    const base = new Date();
+    base.setHours(0, 0, 0, 0);
+    const at = (dias, h, m) =>
+      new Date(base.getTime() + dias * 86400000 + (h * 60 + m) * 60000).toISOString();
+    const P = (id, l, v, fecha, comp, seg) => ({
+      id,
+      fecha,
+      estado: "TIMED",
+      competicion: comp,
+      codigo: "",
+      local: { nombre: l, escudo: "" },
+      visitante: { nombre: v, escudo: "" },
+      seguidos: seg,
+    });
+    return sendJson({
+      desde: "",
+      hasta: "",
+      partidos: [
+        P(1, "Chelsea", "Liverpool", at(1, 7, 30), "Premier League", ["Chelsea"]),
+        P(2, "Barcelona", "Real Madrid", at(1, 7, 0), "Primera Division", ["Barcelona"]),
+        P(3, "Man City", "Man United", at(1, 9, 15), "Premier League", ["Manchester City"]),
+        P(4, "Chelsea", "Arsenal", at(6, 13, 0), "Premier League", ["Chelsea"]),
+      ],
+    });
+  }
   if (url.pathname === "/api/datos-partido") {
     seen.push("datos:" + url.searchParams.get("home") + "|" + url.searchParams.get("date"));
     seen.push("datosq:" + url.search);
@@ -353,7 +381,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "36");
+        localStorage.setItem("kal_version_vista", "37");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -7698,6 +7726,222 @@ section("49. Cobros automáticos en el balance de la casa");
         Math.abs(housesTotal() - 1655.45) < 0.001 &&
         db.transactions.filter((t) => t.id === "cobro-g2").length === 1,
     ),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("50. Seguimiento: clubes, selecciones y jugadores; próximos partidos por hora");
+{
+  // --- servidor
+  const D = await import(path.join(ROOT, "cloudflare/datos-partido.mjs"));
+  const ms = {
+    matches: [
+      {
+        id: 1,
+        utcDate: "2026-12-06T13:30:00Z",
+        status: "TIMED",
+        competition: { name: "Premier League", code: "PL" },
+        homeTeam: { name: "Chelsea FC", shortName: "Chelsea", tla: "CHE", crest: "c" },
+        awayTeam: { name: "Liverpool FC", shortName: "Liverpool", tla: "LIV", crest: "l" },
+      },
+      {
+        id: 2,
+        utcDate: "2026-12-06T14:00:00Z",
+        status: "TIMED",
+        competition: { name: "Primera Division", code: "PD" },
+        homeTeam: { name: "Getafe CF", shortName: "Getafe" },
+        awayTeam: { name: "Sevilla FC", shortName: "Sevilla" },
+      },
+      {
+        id: 3,
+        utcDate: "2026-12-05T10:00:00Z",
+        status: "FINISHED",
+        competition: { name: "Premier League" },
+        homeTeam: { name: "Chelsea FC", shortName: "Chelsea" },
+        awayTeam: { name: "Everton FC", shortName: "Everton" },
+      },
+      {
+        id: 4,
+        utcDate: "2026-12-07T15:00:00Z",
+        status: "TIMED",
+        competition: { name: "Serie A" },
+        homeTeam: { name: "AS Roma", shortName: "Roma", tla: "ROM" },
+        awayTeam: { name: "Lazio", shortName: "Lazio" },
+      },
+    ],
+  };
+  const pedidos = [];
+  const fx = async (u) => (pedidos.push(u), new Response(JSON.stringify(ms)));
+  const rq = (q) => new Request("https://x/api/proximos?" + new URLSearchParams(q));
+  const r1 = await (
+    await D.proximosPartidos(rq({ dias: "7", equipos: "Chelsea|Tromsoe" }), {
+      token: "t",
+      fetchImpl: fx,
+      ahora: () => Date.parse("2026-12-05T12:00:00Z"),
+    })
+  ).json();
+  check(
+    "servidor: una consulta trae los partidos de los próximos días y deja solo los de tus equipos (sin terminados ni falsos parecidos)",
+    r1.partidos.length === 1 &&
+      r1.partidos[0].local.nombre === "Chelsea" &&
+      r1.partidos[0].seguidos.join() === "Chelsea" &&
+      /dateFrom=2026-12-05&dateTo=2026-12-12/.test(pedidos[0]),
+    JSON.stringify(r1).slice(0, 300),
+  );
+  const sinClave = await D.proximosPartidos(rq({ equipos: "Chelsea" }), {});
+  check("servidor: sin FOOTBALL_DATA_KEY explica cómo configurarla", sinClave.status === 503);
+
+  // --- la app
+  const now = new Date().toISOString();
+  const mk = (id, home, away, comp) => ({
+    id,
+    name: id,
+    created: now,
+    updated: now,
+    stake: 10,
+    odds: 2,
+    payout: 20,
+    fixtures: [
+      {
+        id: "f" + id,
+        home,
+        away,
+        competition: comp,
+        league: comp,
+        dateISO: now.slice(0, 10),
+        time: "12:00",
+        markets: [
+          {
+            market: "Remates a Puerta (Erling Haaland (MNC)) - Incl. suplente",
+            pick: "Más de 0.5",
+            odd: "1.5",
+            settlement: "won",
+          },
+        ],
+      },
+    ],
+  });
+  const db0 = {
+    coupons: [
+      mk("a", "Chelsea", "Liverpool", "Premier League"),
+      mk("b", "Chelsea", "Arsenal", "Premier League"),
+      mk("c", "Barcelona", "Real Madrid", "LaLiga"),
+      mk("d", "Alemania", "Países Bajos", "UEFA Nations League"),
+      mk("e", "Manchester City", "Leeds", "Premier League"),
+    ],
+    houses: [],
+    transactions: [],
+    resultHistory: [],
+    actionHistory: [],
+    statsMigrated: true,
+  };
+  const { ctx, page } = await open(db0);
+  await view(page, "logos");
+  await page.waitForSelector("#segPanel");
+  const t0 = await page.evaluate(() => ({
+    tabs: [...document.querySelectorAll("#segPanel .seg-tab")].map((b) => b.textContent),
+    active: document.querySelector("#segPanel .seg-tab.active").dataset.segTab,
+    grupos: [...document.querySelectorAll("#segPanel .seg-group summary")].map((e) =>
+      e.innerText.replace(/\s+/g, " "),
+    ),
+    first: document.querySelector("#segPanel .seg-row")?.innerText.replace(/\s+/g, " "),
+    arriba: document.querySelector("#view-logos").firstElementChild.id,
+  }));
+  check(
+    "en Escudos y fotos aparece «⭐ Seguimiento» arriba, con clubes por liga sacados de tu historial (el más apostado primero)",
+    t0.arriba === "segPanel" &&
+      t0.tabs.join("|") === "📅 Próximos|🏟️ Clubes (7)|🌎 Selecciones (2)|👤 Jugadores (1)" &&
+      t0.active === "clubes" &&
+      /Premier League 5/.test(t0.grupos[0]) &&
+      /Chelsea 2 apuestas/.test(t0.first),
+    JSON.stringify(t0),
+  );
+  await tap(page, '[data-seg-tab="selecciones"]');
+  check(
+    "Selecciones: Alemania y Países Bajos en la Nations League",
+    /Alemania/.test(await page.$eval("#segPanel .seg-body", (e) => e.innerText)) &&
+      /Nations League/.test(await page.$eval("#segPanel .seg-body", (e) => e.innerText)),
+  );
+  await tap(page, '[data-seg-tab="jugadores"]');
+  check(
+    "Jugadores: Haaland con su club",
+    /Erling Haaland/.test(await page.$eval("#segPanel .seg-body", (e) => e.innerText)),
+  );
+  await tap(page, '[data-seg-player="Erling Haaland"]');
+  await tap(page, '[data-seg-tab="clubes"]');
+  await tap(page, '[data-seg-team="Chelsea"]');
+  await tap(page, '[data-seg-team="Barcelona"]');
+  check(
+    "⭐ marca los que sigues y se guardan",
+    await page.evaluate(
+      () =>
+        db.seguimiento.equipos.join() === "Chelsea,Barcelona" &&
+        db.seguimiento.jugadores.join() === "Erling Haaland",
+    ),
+  );
+  await tap(page, '[data-seg-tab="proximos"]');
+  await page.waitForSelector("#segPanel .seg-slot", { timeout: 8000 });
+  const pr = await page.evaluate(() => ({
+    dias: [...document.querySelectorAll("#segPanel .seg-day")].map((e) => e.textContent),
+    franjas: [...document.querySelectorAll("#segPanel .seg-slot")].map(
+      (e) =>
+        e.querySelector("header").innerText.replace(/\s+/g, " ") +
+        " = " +
+        [...e.querySelectorAll(".seg-match .seg-teams")]
+          .map((x) => x.innerText.replace(/\s+/g, " ").trim())
+          .join(" / "),
+    ),
+  }));
+  check(
+    "📅 Próximos agrupa por franja de 1 hora: 07:00–08:00 con Barcelona–Real Madrid y Chelsea–Liverpool (combinables), 09:00–10:00 con el City",
+    pr.dias[0] === "Mañana" &&
+      /^07:00 – 08:00 2 partidos · combinables = .*Barcelona vs Real Madrid.* \/ .*Chelsea vs Liverpool/.test(
+        pr.franjas[0],
+      ) &&
+      /^09:00 – 10:00 1 partido = .*Man City vs Man United/.test(pr.franjas[1]) &&
+      pr.franjas.length === 2,
+    JSON.stringify(pr),
+  );
+  check(
+    "consulta tus equipos y el club sin identificar de un jugador no se busca",
+    seen.some((x) => x === "proximos:Chelsea,Barcelona"),
+    seen.filter((x) => x.startsWith("proximos")).join(" | "),
+  );
+  await tap(page, '[data-seg-range="7"]');
+  check(
+    "con «7 días» aparece también el partido de la semana que viene",
+    (await page.$$("#segPanel .seg-slot")).length === 3,
+  );
+  await tap(page, "[data-seg-slot-all]");
+  const bar = await page.$eval("#segPanel .seg-bar", (e) => e.innerText.replace(/\s+/g, " "));
+  check(
+    "«Elegir todos» marca la franja y aparece la barra con Copiar y Pedir picks",
+    /2 partido\(s\) elegidos/.test(bar) && /Pedir picks/.test(bar),
+    bar,
+  );
+  await tap(page, "[data-seg-picks]");
+  await page.waitForTimeout(200);
+  const pk = await page.evaluate(() => ({ view: activeView, txt: $("picksText")?.value || "" }));
+  check(
+    "«🎯 Pedir picks» lleva esos partidos al Analista listos para pedir picks",
+    pk.view === "analyst" &&
+      /Barcelona vs Real Madrid — \d{1,2}\/\d{1,2} 07:00 \(Primera Division\)/.test(pk.txt) &&
+      /Chelsea vs Liverpool/.test(pk.txt),
+    JSON.stringify(pk),
+  );
+  // nube: lo más reciente gana
+  const nube = await page.evaluate(() => {
+    const a = { coupons: [], seguimiento: { equipos: ["Chelsea"], updatedAt: "2026-12-05T10:00:00Z" } };
+    const b = { coupons: [], seguimiento: { equipos: [], updatedAt: "2026-12-05T11:00:00Z" } };
+    return mergeDatabases(a, b).seguimiento.equipos.length;
+  });
+  check("nube: lo que sigues se sincroniza (gana lo más reciente, también al dejar de seguir)", nube === 0);
+  await page.reload();
+  await page.waitForTimeout(400);
+  check(
+    "al volver a abrir la app sigues a los mismos",
+    await page.evaluate(() => db.seguimiento?.equipos?.join() === "Chelsea,Barcelona"),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
