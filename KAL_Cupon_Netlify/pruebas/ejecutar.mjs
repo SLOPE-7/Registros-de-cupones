@@ -321,6 +321,11 @@ const server = http.createServer((req, res) => {
         "- Punto uno\n- Punto <img src=x onerror=alert(1)>\n",
         "## 🎯 Recomendaciones\n1. Combinadas cortas\n",
       ];
+      if (body.modo === "seleccion")
+        chunks.push(
+          'Orientativo.\n<kal-json>{"resumen":"Dos partidos con valor a la misma hora.","partidos":[{"partido":"Barcelona vs Real Madrid","mercado":"Total de goles","seleccion":"Más de 1.5","p":0.8,"confianza":"Alta","accion":"Usar"},{"partido":"Chelsea vs Liverpool","mercado":"Ambos marcan","seleccion":"Sí","p":0.7,"confianza":"Media","accion":"Usar"}],',
+          '"combinaciones":[{"nombre":"Franja 07:00","selecciones":[{"partido":"Barcelona vs Real Madrid","mercado":"Total de goles","seleccion":"Más de 1.5","p":0.8},{"partido":"Chelsea vs Liverpool","mercado":"Ambos marcan","seleccion":"Sí","p":0.7}],"probabilidad":0.56,"monto":"½ unidad"}],"picks":[{"partido":"Chelsea vs Liverpool","mercado":"Ambos marcan","seleccion":"Sí","p":0.72,"confianza":"Media"}]}</kal-json>',
+        );
       if (body.modo === "picks")
         chunks.push(
           globalThis.__sinPicks
@@ -381,7 +386,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "37");
+        localStorage.setItem("kal_version_vista", "38");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -7114,7 +7119,7 @@ section("46. Inicio estilo casa: saldo arriba, carrusel de tus partidos y próxi
   check(
     "próximos partidos en cuadritos y accesos rápidos",
     r.mini === 4 &&
-      r.tiles === "new,calendar,markets,analyst,stats,saved" &&
+      r.tiles === "new,calendar,markets,seguimiento,analyst,stats,saved" &&
       r.orden === "hp-carousel-wrap,hp-tiles,hp-next",
     JSON.stringify(r),
   );
@@ -7789,6 +7794,20 @@ section("50. Seguimiento: clubes, selecciones y jugadores; próximos partidos po
       /dateFrom=2026-12-05&dateTo=2026-12-12/.test(pedidos[0]),
     JSON.stringify(r1).slice(0, 300),
   );
+  const AS = await import(path.join(ROOT, "servidor/analista.mjs"));
+  const ps = AS.construirPeticion("seleccion", {
+    texto: "Chelsea vs Liverpool — 06/12 07:30 (Premier League)\nBarcelona vs Real Madrid — 06/12 07:00",
+    hoy: "2026-12-06",
+  });
+  check(
+    "servidor: el modo «seleccion» analiza los partidos elegidos, arma combinaciones (prefiere horas cercanas) y da los mejores picks",
+    AS.MODOS.includes("seleccion") &&
+      ps.model === "claude-sonnet-5-5" &&
+      /"combinaciones":\[/.test(ps.system) &&
+      /"picks":\[/.test(ps.system) &&
+      /horas cercanas/.test(ps.system) &&
+      ps.tools[0].max_uses === 3,
+  );
   const sinClave = await D.proximosPartidos(rq({ equipos: "Chelsea" }), {});
   check("servidor: sin FOOTBALL_DATA_KEY explica cómo configurarla", sinClave.status === 503);
 
@@ -7837,7 +7856,10 @@ section("50. Seguimiento: clubes, selecciones y jugadores; próximos partidos po
     statsMigrated: true,
   };
   const { ctx, page } = await open(db0);
-  await view(page, "logos");
+  await page.evaluate(() => localStorage.setItem("kal_analista_v1", JSON.stringify({ clave: "secreto" })));
+  await page.reload();
+  await page.waitForTimeout(400);
+  await page.evaluate(() => go("seguimiento"));
   await page.waitForSelector("#segPanel");
   const t0 = await page.evaluate(() => ({
     tabs: [...document.querySelectorAll("#segPanel .seg-tab")].map((b) => b.textContent),
@@ -7846,11 +7868,15 @@ section("50. Seguimiento: clubes, selecciones y jugadores; próximos partidos po
       e.innerText.replace(/\s+/g, " "),
     ),
     first: document.querySelector("#segPanel .seg-row")?.innerText.replace(/\s+/g, " "),
-    arriba: document.querySelector("#view-logos").firstElementChild.id,
+    arriba: document.querySelector("#view-seguimiento").firstElementChild.id,
+    menu: !!document.querySelector('#moreMenu [data-view="seguimiento"]'),
+    logos: !!document.querySelector("#view-logos #segPanel"),
   }));
   check(
-    "en Escudos y fotos aparece «⭐ Seguimiento» arriba, con clubes por liga sacados de tu historial (el más apostado primero)",
+    "«⭐ Seguimiento» es una pestaña propia (en Más), con clubes por liga sacados de tu historial (el más apostado primero)",
     t0.arriba === "segPanel" &&
+      t0.menu &&
+      !t0.logos &&
       t0.tabs.join("|") === "📅 Próximos|🏟️ Clubes (7)|🌎 Selecciones (2)|👤 Jugadores (1)" &&
       t0.active === "clubes" &&
       /Premier League 5/.test(t0.grupos[0]) &&
@@ -7916,20 +7942,48 @@ section("50. Seguimiento: clubes, selecciones y jugadores; próximos partidos po
   await tap(page, "[data-seg-slot-all]");
   const bar = await page.$eval("#segPanel .seg-bar", (e) => e.innerText.replace(/\s+/g, " "));
   check(
-    "«Elegir todos» marca la franja y aparece la barra con Copiar y Pedir picks",
-    /2 partido\(s\) elegidos/.test(bar) && /Pedir picks/.test(bar),
+    "«Elegir todos» marca la franja y aparece la barra con Copiar y «Analizar y combinar»",
+    /2 partido\(s\) elegidos/.test(bar) && /Analizar y combinar/.test(bar),
     bar,
   );
-  await tap(page, "[data-seg-picks]");
-  await page.waitForTimeout(200);
-  const pk = await page.evaluate(() => ({ view: activeView, txt: $("picksText")?.value || "" }));
+  const antesAi = analystPosts.length;
+  await tap(page, "[data-seg-ai]");
+  await page.waitForSelector("#segAiOut .seg-combo", { timeout: 8000 });
+  const sp = analystPosts[antesAi];
+  const ai = await page.evaluate(() => ({
+    view: activeView,
+    combos: [...document.querySelectorAll("#segAiOut .seg-combo")].map((e) =>
+      e.innerText.replace(/\s+/g, " "),
+    ),
+    picks: document.querySelectorAll("#segAiOut .seg-combo-leg.is-pick").length,
+    sum: document.querySelector("#segAiOut .seg-ai-sum")?.textContent,
+  }));
   check(
-    "«🎯 Pedir picks» lleva esos partidos al Analista listos para pedir picks",
-    pk.view === "analyst" &&
-      /Barcelona vs Real Madrid — \d{1,2}\/\d{1,2} 07:00 \(Primera Division\)/.test(pk.txt) &&
-      /Chelsea vs Liverpool/.test(pk.txt),
-    JSON.stringify(pk),
+    "«🤖 Analizar y combinar» manda los partidos elegidos (con hora y competición) al Analista en modo «seleccion»",
+    sp?.modo === "seleccion" &&
+      /Barcelona vs Real Madrid — \d{1,2}\/\d{1,2} 07:00 \(Primera Division\)/.test(sp.datos.texto) &&
+      /Chelsea vs Liverpool/.test(sp.datos.texto) &&
+      sp.datos.partidos.length === 2,
+    JSON.stringify(sp?.datos || {}).slice(0, 300),
   );
+  check(
+    "muestra en la misma pestaña el resumen, las combinaciones (con probabilidad y monto) y los mejores picks",
+    ai.view === "seguimiento" &&
+      ai.combos.length === 1 &&
+      /≈ 56 %/.test(ai.combos[0]) &&
+      /½ unidad/.test(ai.combos[0]) &&
+      ai.picks === 1 &&
+      /Dos partidos/.test(ai.sum || ""),
+    JSON.stringify(ai),
+  );
+  await tap(page, "[data-seg-track-picks]");
+  check(
+    "«Seguirlos en modo prueba» registra el pick en Picks de la IA",
+    await page.evaluate(() => (db.aiPicks || []).some((p) => /Chelsea vs Liverpool/.test(p.partido))),
+  );
+  await page.evaluate(() => go("home"));
+  await page.evaluate(() => go("seguimiento"));
+  check("el análisis queda guardado al volver a la pestaña", !!(await page.$("#segAiOut .seg-combo")));
   // nube: lo más reciente gana
   const nube = await page.evaluate(() => {
     const a = { coupons: [], seguimiento: { equipos: ["Chelsea"], updatedAt: "2026-12-05T10:00:00Z" } };

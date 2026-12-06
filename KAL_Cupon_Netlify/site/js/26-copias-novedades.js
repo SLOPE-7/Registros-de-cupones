@@ -205,8 +205,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "37";
+const APP_VERSION = "38";
 const NOVEDADES = [
+  {
+    v: "38",
+    titulo: "⭐ Seguimiento en su propia pestaña, con IA",
+    items: [
+      "⭐ Seguimiento ahora es una pestaña aparte (Más → Seguimiento, y en los accesos rápidos de Inicio).",
+      "Listas compactas y plegables: clubes y selecciones por liga, jugadores por club, con «⭐ Los que sigues» y «🔥 Más apostados» arriba.",
+      "Elige partidos en 📅 Próximos y toca «🤖 Analizar y combinar»: la IA los analiza uno por uno, arma combinaciones (prefiriendo horas cercanas) y te da los mejores picks, ahí mismo. Los picks se pueden seguir en modo prueba con un toque.",
+    ],
+  },
   {
     v: "37",
     titulo: "⭐ Seguimiento y próximos partidos por hora",

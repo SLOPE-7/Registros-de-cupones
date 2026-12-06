@@ -20,6 +20,7 @@ const VIEW_RENDER = {
     renderResultHistory();
   },
   logos: () => renderLogos(),
+  seguimiento: () => typeof renderSeguimientoView === "function" && renderSeguimientoView(),
   saved: () => {
     renderCoupons();
     renderCouponActionUndo();
@@ -62,13 +63,14 @@ const VIEW_TITLES = {
     calendar: "Agenda",
     markets: "Mercados",
     logos: "Logos",
+    seguimiento: "Seguimiento",
     saved: "Mis cupones",
     houses: "Balances",
     stats: "Estadísticas",
     analyst: "Analista",
     settings: "Ajustes",
   },
-  MORE_VIEWS = ["logos", "houses", "stats", "analyst", "settings"];
+  MORE_VIEWS = ["seguimiento", "logos", "houses", "stats", "analyst", "settings"];
 function closeMoreMenu() {
   const m = $("moreMenu");
   if (m) m.hidden = true;

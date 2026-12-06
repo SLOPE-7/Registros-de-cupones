@@ -242,7 +242,7 @@ function proxHtml() {
       (picked === s.partidos.length ? "Quitar todos" : "Elegir todos") +
       "</button></div></section>";
   });
-  const n = segPicked.size;
+  const n = pickedMatches().length;
   return (
     chips +
     '<p class="small muted seg-note">Sigues ' +
@@ -255,11 +255,12 @@ function proxHtml() {
         esc(new Date(cache.at).toLocaleTimeString("es-HN", { hour: "2-digit", minute: "2-digit" }))
       : "") +
     ".</p>" +
+    selAiHtml() +
     body +
     (n
       ? '<div class="seg-bar"><b>' +
         n +
-        ' partido(s) elegidos</b><button type="button" class="btn sm" data-seg-copy>📋 Copiar</button><button type="button" class="btn gold sm" data-seg-picks>🎯 Pedir picks</button></div>'
+        ' partido(s) elegidos</b><button type="button" class="btn sm" data-seg-copy>📋 Copiar</button><button type="button" class="btn gold sm" data-seg-ai>🤖 Analizar y combinar</button></div>'
       : "")
   );
 }
@@ -271,9 +272,11 @@ function teamListHtml(list, kind) {
   const rows = list.filter((t) => !q || crestNorm(t.name).includes(q) || crestNorm(t.comp).includes(q));
   if (!rows.length)
     return (
-      '<div class="empty small">No hay ' +
-      (kind === "selecciones" ? "selecciones" : "clubes") +
-      " con ese nombre.</div>"
+      '<div class="empty small">' +
+      (q
+        ? "No hay " + (kind === "selecciones" ? "selecciones" : "clubes") + " con ese nombre."
+        : "Aún no hay " + (kind === "selecciones" ? "selecciones" : "clubes") + " en tus cupones.") +
+      "</div>"
     );
   const groups = new Map();
   rows.forEach((t) => {
@@ -286,7 +289,7 @@ function teamListHtml(list, kind) {
       const on = ts.filter((t) => isFollowed(st.equipos, t.name)).length;
       return (
         '<details class="seg-group"' +
-        (q || on || gi < 2 ? " open" : "") +
+        (q || on || gi < 1 ? " open" : "") +
         "><summary><b>" +
         esc(comp) +
         "</b><span>" +
@@ -326,55 +329,83 @@ function teamListHtml(list, kind) {
     })
     .join("");
 }
+function playerRowHtml(p, st) {
+  const f = isFollowed(st.jugadores, p.name),
+    photo = typeof resolveImage === "function" ? resolveImage(p.photo) : p.photo,
+    ini = p.name
+      .split(/\s+/)
+      .map((x) => x[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase();
+  return (
+    '<div class="seg-row">' +
+    (photo
+      ? '<img class="seg-photo" src="' + esc(photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+      : '<span class="team-fallback seg-photo">' + esc(ini) + "</span>") +
+    "<span><b>" +
+    esc(p.name) +
+    "</b><small>" +
+    (p.count || 0) +
+    " apuesta" +
+    (p.count === 1 ? "" : "s") +
+    '</small></span><button type="button" class="seg-star' +
+    (f ? " is-on" : "") +
+    '" data-seg-player="' +
+    esc(p.name) +
+    '" aria-pressed="' +
+    f +
+    '" aria-label="' +
+    (f ? "Dejar de seguir " : "Seguir ") +
+    esc(p.name) +
+    '">' +
+    (f ? "⭐" : "☆") +
+    "</button></div>"
+  );
+}
 function playerListHtml(list) {
   const st = segState(),
     q = crestNorm(segQuery);
   const rows = list.filter((p) => !q || crestNorm(p.name).includes(q) || crestNorm(p.club).includes(q));
-  if (!rows.length) return '<div class="empty small">No hay jugadores con ese nombre.</div>';
-  return rows
-    .map((p) => {
-      const f = isFollowed(st.jugadores, p.name),
-        photo = typeof resolveImage === "function" ? resolveImage(p.photo) : p.photo;
-      return (
-        '<div class="seg-row">' +
-        (photo
-          ? '<img class="seg-photo" src="' +
-            esc(photo) +
-            '" alt="" loading="lazy" referrerpolicy="no-referrer">'
-          : '<span class="team-fallback seg-photo">' +
-            esc(
-              p.name
-                .split(/\s+/)
-                .map((x) => x[0])
-                .slice(0, 2)
-                .join("")
-                .toUpperCase(),
-            ) +
-            "</span>") +
-        "<span><b>" +
-        esc(p.name) +
-        "</b><small>" +
-        esc(p.club || "Sin club") +
-        " · " +
-        (p.count || 0) +
-        " apuesta(s)</small></span>" +
-        '<button type="button" class="seg-star' +
-        (f ? " is-on" : "") +
-        '" data-seg-player="' +
-        esc(p.name) +
-        '" aria-pressed="' +
-        f +
-        '">' +
-        (f ? "⭐" : "☆") +
-        "</button></div>"
-      );
-    })
-    .join("");
+  if (!rows.length)
+    return q
+      ? '<div class="empty small">No hay jugadores con ese nombre.</div>'
+      : '<div class="empty small"><strong>Aún no hay jugadores</strong>Aparecen aquí cuando guardas cupones con mercados de jugador (remates, goles, tarjetas…).</div>';
+  const club = (p) => (p.club && !/^Equipo \(/.test(p.club) ? p.club : "Sin club identificado");
+  const groups = new Map();
+  rows.forEach((p) => {
+    if (!groups.has(club(p))) groups.set(club(p), []);
+    groups.get(club(p)).push(p);
+  });
+  const followed = rows.filter((p) => isFollowed(st.jugadores, p.name));
+  const group = (title, ps, open) =>
+    '<details class="seg-group"' +
+    (open ? " open" : "") +
+    "><summary><b>" +
+    esc(title) +
+    "</b><span>" +
+    ps.length +
+    (ps.some((p) => isFollowed(st.jugadores, p.name))
+      ? " · ⭐ " + ps.filter((p) => isFollowed(st.jugadores, p.name)).length
+      : "") +
+    "</span></summary>" +
+    ps.map((p) => playerRowHtml(p, st)).join("") +
+    "</details>";
+  return (
+    (!q && followed.length ? group("⭐ Los que sigues", followed, true) : "") +
+    (!q ? group("🔥 Más apostados", rows.slice(0, 8), !followed.length) : "") +
+    [...groups.entries()]
+      .sort(
+        (a, b) => b[1].reduce((n, p) => n + (p.count || 0), 0) - a[1].reduce((n, p) => n + (p.count || 0), 0),
+      )
+      .map(([c, ps]) => group(c, ps, !!q))
+      .join("")
+  );
 }
 
 // ---------- Sección ----------
 function renderSeguimiento() {
-  const view = $("view-logos");
+  const view = $("view-seguimiento");
   if (!view) return;
   let el = $("segPanel");
   if (!el) {
@@ -440,8 +471,12 @@ function toggleFollow(listName, name) {
   renderSeguimiento();
 }
 function pickedMatches() {
-  const data = readProx()?.data;
-  return (data?.partidos || []).filter((p) => segPicked.has(String(p.id)));
+  const vis = new Set(
+    hourSlots(readProx()?.data?.partidos).flatMap((x) => x.partidos.map((p) => String(p.id))),
+  );
+  return (readProx()?.data?.partidos || []).filter(
+    (p) => segPicked.has(String(p.id)) && vis.has(String(p.id)),
+  );
 }
 const matchLine = (p) =>
   p.local.nombre +
@@ -501,16 +536,34 @@ document.addEventListener("click", (e) => {
       .catch(() => toast("No se pudo copiar."));
     return;
   }
-  if (e.target.closest("[data-seg-picks]")) {
-    const txt = pickedMatches().map(matchLine).join("\n");
-    if (!txt) return;
-    analystSave({ picksBorrador: txt });
-    go("analyst");
-    requestAnimationFrame(() => {
-      if ($("picksText")) $("picksText").value = txt;
-      $("picksCard")?.scrollIntoView({ block: "start", behavior: "smooth" });
-    });
-    toast("🎯 Agrega las cuotas de tu casa si las tienes y toca «Pedir picks».");
+  if (e.target.closest("[data-seg-ai]")) return runSelectionAi();
+  if (e.target.closest("[data-seg-ai-cancel]")) return analystAbort?.abort();
+  const cc = e.target.closest("[data-seg-copy-combo]");
+  if (cc) {
+    const v = parseAiVerdict(analystState().seleccion?.texto || ""),
+      c = v?.combinaciones?.[Number(cc.dataset.segCopyCombo)];
+    if (!c) return;
+    const txt = (c.selecciones || [])
+      .map((x) => x.partido + " · " + x.mercado + " · " + x.seleccion)
+      .join("\n");
+    (navigator.clipboard?.writeText(txt) || Promise.reject())
+      .then(() => toast("📋 Combinación copiada."))
+      .catch(() => toast("No se pudo copiar."));
+    return;
+  }
+  if (e.target.closest("[data-seg-track-picks]")) {
+    const r = addPicksFromText(analystState().seleccion?.texto || "");
+    save();
+    toast(
+      r.added.length
+        ? "🧪 " + r.added.length + " pick(s) en modo prueba (Analista → Picks de la IA)."
+        : "Esos picks ya estaban registrados.",
+    );
+    return;
+  }
+  if (e.target.closest("[data-seg-ai-clear]")) {
+    analystSave({ seleccion: null });
+    return renderSeguimiento();
   }
 });
 document.addEventListener("change", (e) => {
@@ -532,17 +585,183 @@ document.addEventListener("input", (e) => {
     }
   }, 250);
 });
-// Se dibuja con la pantalla de Escudos y fotos.
-const segRenderLogosPrev = renderLogos;
-renderLogos = function () {
-  segRenderLogosPrev();
-  if (activeView === "logos") renderSeguimiento();
-};
-const segGoPrev = go;
-go = function (name) {
-  segGoPrev(name);
-  if (activeView === "logos") {
-    renderSeguimiento();
-    if (segTab === "proximos") loadProximos();
+// Pestaña propia (Más → ⭐ Seguimiento).
+function renderSeguimientoView() {
+  renderSeguimiento();
+  if (segTab === "proximos") loadProximos();
+}
+
+// ---------- 🤖 Analizar y combinar los partidos elegidos ----------
+let segAiLive = null; // { estado, texto }
+const SEL_MAX = 12;
+async function runSelectionAi() {
+  if (analystBusy) return toast("Ya hay un análisis en curso.");
+  const ms = pickedMatches();
+  if (!ms.length) return;
+  if (ms.length > SEL_MAX)
+    return toast("Elige como mucho " + SEL_MAX + " partidos: el análisis sale mejor y más barato.");
+  if (!analystState().clave) {
+    toast("Primero escribe el código del Analista en Analista → ⚙ Configurar.");
+    return go("analyst");
   }
-};
+  if (!confirmAnalysisCost("seleccion", ms.length)) return;
+  const datos = {
+    texto: ms.map(matchLine).join("\n"),
+    partidos: ms.map((p) => ({
+      local: p.local.nombre,
+      visitante: p.visitante.nombre,
+      fecha: String(p.fecha).slice(0, 10),
+    })),
+    precisionAnalista: aiPrecisionPayload(),
+    picksAnteriores: typeof picksPayload === "function" ? picksPayload() : undefined,
+  };
+  const h = analystShortHistory();
+  if (h) datos.historial = h;
+  datos.banca = {
+    unidad: unitStake() || null,
+    maxSelecciones: bankrollCfg().maxSel,
+    rachaPerdidos: lossStreak(),
+  };
+  analystSave({ seleccionPartidos: ms });
+  analystBusy = true;
+  segAiLive = { estado: "Conectando…", texto: "" };
+  renderSeguimiento();
+  try {
+    const { text, costo, modelo } = await analystRequest("seleccion", datos, {
+      job: { destino: "seleccion", titulo: "Seguimiento" },
+      onStatus: (st) => {
+        segAiLive.estado = st;
+        const el = $("segAiStatus");
+        if (el) el.textContent = st;
+      },
+      onText: () => {
+        segAiLive.estado = "Escribiendo…";
+        const el = $("segAiStatus");
+        if (el) el.textContent = "Escribiendo…";
+      },
+    });
+    analystSave({ seleccion: { texto: text, fecha: new Date().toISOString(), costo, modelo } });
+  } catch (e) {
+    toast(e.name === "AbortError" ? "Análisis cancelado." : e.message);
+  } finally {
+    analystBusy = false;
+    analystAbort = null;
+    segAiLive = null;
+    renderSeguimiento();
+    $("segAiOut")?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+}
+function selAiHtml() {
+  if (segAiLive)
+    return (
+      '<section class="seg-ai" id="segAiOut"><div class="analyst-status"><span class="analyst-dot"></span><span id="segAiStatus">' +
+      esc(segAiLive.estado) +
+      '</span><button type="button" class="btn sm" data-seg-ai-cancel>Cancelar</button></div><p class="small muted">Puedes salir de la app: el análisis sigue y aparecerá al volver.</p></section>'
+    );
+  const last = analystState().seleccion;
+  if (!last?.texto) return "";
+  const v = parseAiVerdict(last.texto) || {},
+    ms = analystState().seleccionPartidos || [],
+    find = (name) =>
+      ms.find((p) => overlap(String(name || ""), p.local.nombre + " " + p.visitante.nombre) >= 0.5),
+    crests = (name) => {
+      const p = find(name);
+      return p
+        ? crestHTML(p.local.escudo, p.local.nombre) + crestHTML(p.visitante.escudo, p.visitante.nombre)
+        : "";
+    },
+    pc = (x) => (Number(x) > 0 ? Math.round(Number(x) * 100) + " %" : "—"),
+    when = new Date(last.fecha);
+  const partidos = Array.isArray(v.partidos) ? v.partidos : [],
+    combos = Array.isArray(v.combinaciones) ? v.combinaciones : [],
+    picks = Array.isArray(v.picks) ? v.picks : [];
+  return (
+    '<section class="seg-ai" id="segAiOut"><header class="seg-ai-head"><b>🤖 Análisis de tu selección</b><small>' +
+    esc(
+      when.toLocaleDateString("es-HN", { day: "numeric", month: "short" }) +
+        " " +
+        when.toLocaleTimeString("es-HN", { hour: "2-digit", minute: "2-digit" }),
+    ) +
+    (last.costo ? " · " + esc(usdTxt(last.costo)) : "") +
+    '</small><button type="button" class="linkish" data-seg-ai-clear>Cerrar</button></header>' +
+    (v.resumen ? '<p class="seg-ai-sum">' + esc(v.resumen) + "</p>" : "") +
+    (combos.length
+      ? '<h4 class="seg-ai-h">🧩 Combinaciones</h4>' +
+        combos
+          .map(
+            (c, i) =>
+              '<article class="seg-combo"><header><b>' +
+              esc(c.nombre || "Combinación " + (i + 1)) +
+              "</b><span>≈ " +
+              pc(c.probabilidad) +
+              (c.monto ? " · " + esc(c.monto) : "") +
+              "</span></header>" +
+              (c.selecciones || [])
+                .map(
+                  (x) =>
+                    '<div class="seg-combo-leg">' +
+                    crests(x.partido) +
+                    "<span><b>" +
+                    esc(x.partido || "") +
+                    "</b><small>" +
+                    esc([x.mercado, x.seleccion].filter(Boolean).join(" · ")) +
+                    "</small></span><em>" +
+                    pc(x.p) +
+                    "</em></div>",
+                )
+                .join("") +
+              '<div class="row"><button type="button" class="btn sm" data-seg-copy-combo="' +
+              i +
+              '">📋 Copiar</button></div></article>',
+          )
+          .join("")
+      : "") +
+    (picks.length
+      ? '<h4 class="seg-ai-h">🎯 Mejores picks</h4>' +
+        picks
+          .map(
+            (x) =>
+              '<div class="seg-combo-leg is-pick">' +
+              crests(x.partido) +
+              "<span><b>" +
+              esc(x.partido || "") +
+              "</b><small>" +
+              esc([x.mercado, x.seleccion].filter(Boolean).join(" · ")) +
+              "</small></span><em>" +
+              pc(x.p) +
+              "</em></div>",
+          )
+          .join("") +
+        '<div class="row"><button type="button" class="btn sm" data-seg-track-picks>🧪 Seguirlos en modo prueba</button></div>'
+      : "") +
+    (partidos.length
+      ? '<details class="seg-ai-more"><summary>🔎 Partido por partido (' +
+        partidos.length +
+        ")</summary>" +
+        partidos
+          .map(
+            (x) =>
+              '<div class="seg-combo-leg' +
+              (/descart/i.test(x.accion || "") ? " is-cut" : "") +
+              '">' +
+              crests(x.partido) +
+              "<span><b>" +
+              esc(x.partido || "") +
+              "</b><small>" +
+              esc(
+                /descart/i.test(x.accion || "")
+                  ? "Descartar · " + (x.motivo || "")
+                  : [x.mercado, x.seleccion].filter(Boolean).join(" · ") + (x.motivo ? " — " + x.motivo : ""),
+              ) +
+              "</small></span><em>" +
+              (/descart/i.test(x.accion || "") ? "✂️" : pc(x.p)) +
+              "</em></div>",
+          )
+          .join("") +
+        "</details>"
+      : "") +
+    '<details class="seg-ai-more"><summary>Ver el análisis completo</summary><div class="analyst-md">' +
+    renderMd(stripAiJson(last.texto)) +
+    "</div></details></section>"
+  );
+}

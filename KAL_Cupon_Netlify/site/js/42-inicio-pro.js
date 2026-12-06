@@ -129,6 +129,7 @@ const HP_TILES = [
   ["new", "🧾", "Nuevo cupón"],
   ["calendar", "📅", "Agenda"],
   ["markets", "☷", "Mercados"],
+  ["seguimiento", "⭐", "Seguimiento"],
   ["analyst", "🎯", "Picks IA"],
   ["stats", "📊", "Estadísticas"],
   ["saved", "▣", "Mis cupones"],

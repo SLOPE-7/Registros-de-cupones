@@ -525,3 +525,143 @@
   flex: 1;
   font-size: 13px;
 }
+
+/* V38 · Seguimiento compacto (pestaña propia) y análisis de la selección */
+#view-seguimiento .seg-panel {
+  margin-top: 0;
+}
+.seg-body > .seg-group + .seg-group {
+  margin-top: 0;
+}
+.seg-group summary {
+  padding: 9px 12px;
+  list-style: none;
+}
+.seg-group summary::-webkit-details-marker {
+  display: none;
+}
+.seg-group summary::after {
+  content: "▾";
+  margin-left: 6px;
+  color: var(--muted);
+  transition: transform 0.18s ease;
+}
+.seg-group[open] summary::after {
+  transform: rotate(180deg);
+}
+.seg-group summary b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seg-row {
+  gap: 8px;
+  padding: 6px 10px;
+}
+.seg-row b {
+  font-size: 14px;
+}
+.seg-row small {
+  font-size: 11.5px;
+}
+.seg-row img,
+.seg-row .team-crest,
+.seg-row .team-fallback,
+.seg-photo {
+  width: 26px;
+  height: 26px;
+}
+.seg-star {
+  width: 32px;
+  height: 32px;
+  font-size: 15px;
+}
+.seg-ai {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gold);
+  background: var(--panel);
+}
+.seg-ai-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.seg-ai-head small {
+  color: var(--muted);
+  font-size: 12px;
+  flex: 1;
+}
+.seg-ai-sum {
+  margin: 0;
+  font-size: 14px;
+}
+.seg-ai-h {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+.seg-combo {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--kc-gain, #1f6fd6);
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 4px;
+}
+.seg-combo header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.seg-combo header span {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.seg-combo-leg {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0;
+  border-top: 1px dashed var(--line);
+  font-size: 13px;
+}
+.seg-combo-leg > span {
+  display: grid;
+  min-width: 0;
+}
+.seg-combo-leg small {
+  color: var(--muted);
+}
+.seg-combo-leg em {
+  font-style: normal;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.seg-combo-leg img,
+.seg-combo-leg .team-crest,
+.seg-combo-leg .team-fallback {
+  width: 20px;
+  height: 20px;
+  font-size: 8px;
+}
+.seg-combo-leg.is-cut {
+  opacity: 0.65;
+}
+.seg-combo-leg.is-pick {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 8px;
+}
+.seg-ai-more summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 4px 0;
+}

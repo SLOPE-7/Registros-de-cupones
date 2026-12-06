@@ -333,7 +333,7 @@ const HNL_POR_USD = 26;
 function estimateAnalysisCost(modo, nPartidos) {
   const n = Math.max(1, nPartidos || 1),
     prof = analystQuality() === "profundo";
-  if (!["cupon", "picks", "armar"].includes(modo)) return prof ? 0.08 : 0.03;
+  if (!["cupon", "picks", "armar", "seleccion"].includes(modo)) return prof ? 0.08 : 0.03;
   return prof ? 0.15 + 0.12 * Math.min(n, 16) + 0.02 * n : 0.05 + 0.05 * Math.min(n, 6) + 0.01 * n;
 }
 const usdTxt = (u) =>

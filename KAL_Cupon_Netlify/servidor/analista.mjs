@@ -143,6 +143,34 @@ Lista: "- **Equipo A vs Equipo B** · mercado · selección · cuota aproximada 
 Partidos que no usaste y por qué.
 Cierra con una línea recordando que es un análisis orientativo, no una garantía.`;
 
+const SISTEMA_SELECCION = `${BASE}
+
+Tarea: la persona eligió en la app unos partidos próximos (de los equipos que sigue, agrupados por hora para poder combinarlos). Analízalos uno por uno, arma las mejores combinaciones y dale los mejores picks sueltos.
+
+${METODO}
+
+Reglas:
+- Para cada partido elige el mercado con mejor relación entre probabilidad y cuota (no el más llamativo). Si un partido no tiene un pick con sentido, márcalo "Descartar" y di por qué.
+- Combinaciones: entre 1 y 3, cortas (de 2 a la cantidad máxima de selecciones que indique la app; si no la indica, máximo 4). Solo selecciones con probabilidad de 70 % o más; nada de "relleno" con cuota menor que 1.15. Prefiere juntar partidos que se juegan a horas cercanas (la persona los quiere combinar por franja horaria). Un partido no se repite en dos combinaciones.
+- Mejores picks: hasta 3 apuestas simples, las más sólidas de la lista.
+- Mercados de jugador: solo con titularidad razonablemente confirmada.
+- Montos en unidades (½, 1, 1½ o 2) según la probabilidad; si la app te da el valor de la unidad, conviértelo a lempiras. En racha de pérdidas, como mucho 1 unidad.
+
+Estructura de la respuesta:
+## 📌 En resumen
+Dos frases.
+## 🔎 Partido por partido
+"- **Equipo A vs Equipo B** · hora · mercado · selección → ≈ NN % · confianza Alta/Media/Baja" y una frase con el dato que lo respalda (o "Descartar" y por qué).
+## 🧩 Combinaciones
+Cada combinación con sus selecciones, probabilidad estimada y monto.
+## 🎯 Mejores picks
+Hasta 3 simples.
+Cierra con una línea recordando que es un análisis orientativo, no una garantía.
+
+Después de esa línea, y como lo último de tu respuesta, añade un bloque de datos para la app (no se le muestra a la persona), con JSON válido en una sola línea:
+<kal-json>{"resumen":"una frase","partidos":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…","p":0.74,"confianza":"Alta|Media|Baja","accion":"Usar|Descartar","motivo":"una frase"}],"combinaciones":[{"nombre":"corto","selecciones":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…","p":0.8}],"probabilidad":0.55,"monto":"1 unidad (L 7)"}],"picks":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…","p":0.78,"confianza":"Alta|Media"}]}</kal-json>
+Usa los nombres de los equipos tal como te los dio la persona.`;
+
 const SISTEMA_PICKS = `${BASE}
 
 Tarea: elegir los "Picks de la IA" de hoy. La persona te pasa partidos y, cuando las tiene, las cuotas reales de su casa de apuestas. Ella va a seguir tus picks: primero en modo prueba (sin dinero) y, si con el tiempo resultan rentables, con dinero real. La app guarda cada pick y su resultado, así que tu historial se va a medir con números: sé estricto y honesto.
@@ -180,7 +208,7 @@ Reglas:
 - No copies datos personales del cliente (nombre de usuario, número de cliente, afiliado, IB, saldo).
 - Si la imagen no es un boleto o cupón de apuestas, responde exactamente: NO_ES_CUPON`;
 
-export const MODOS = ["historial", "cupon", "semana", "armar", "imagen", "picks"];
+export const MODOS = ["historial", "cupon", "semana", "armar", "imagen", "picks", "seleccion"];
 const TIPOS_IMAGEN = ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"];
 
 export function respuestaJson(status, cuerpo) {
@@ -256,6 +284,8 @@ export async function leerPeticion(req, env) {
     return {
       error: respuestaJson(400, { error: "Escribe los partidos (y si puedes, las cuotas de tu casa)." }),
     };
+  if (modo === "seleccion" && !(typeof datos.texto === "string" && datos.texto.trim().length >= 10))
+    return { error: respuestaJson(400, { error: "Elige al menos un partido." }) };
   if (modo === "armar" && !(typeof datos.partidos === "string" && datos.partidos.trim().length >= 10))
     return { error: respuestaJson(400, { error: "Escribe los partidos o picks que estás considerando." }) };
   // Lista opcional de partidos del cupón (para consultar sus datos antes de analizar).
@@ -356,6 +386,30 @@ export function construirPeticion(modo, datos) {
       "picksAnteriores (cómo te ha ido con tus picks anteriores para esta persona):\n" +
         JSON.stringify(datos.picksAnteriores),
     );
+  if (modo === "seleccion") {
+    const n = (datos.texto.match(/\bvs\.?\b/gi) || []).length || 1;
+    return {
+      ...base,
+      max_tokens: 24000,
+      output_config: { effort: profundo ? "high" : "medium" },
+      system: SISTEMA_SELECCION,
+      tools: [
+        {
+          type: "web_search_20260209",
+          name: "web_search",
+          max_uses: profundo ? Math.min(12, Math.max(4, n + 2)) : Math.min(6, n + 1),
+        },
+      ],
+      messages: [
+        {
+          role: "user",
+          content:
+            `Fecha de hoy: ${hoy}.\nAnaliza estos partidos que elegí, arma combinaciones y dame los mejores picks:\n\n<partidos>\n${datos.texto.trim()}\n</partidos>` +
+            (extras.length ? "\n\n" + extras.join("\n\n") : ""),
+        },
+      ],
+    };
+  }
   if (modo === "picks") {
     const n =
       (Array.isArray(datos.partidos) && datos.partidos.length) ||
@@ -590,7 +644,7 @@ export async function reunirDatosPartidos(partidos, datosDePartido, enviar, ahor
 // Lo que hace un análisis completo (datos de los partidos + Claude). Lo usan la respuesta en streaming y el
 // trabajo en segundo plano. El evento "fin" lleva además el modelo y el costo estimado.
 export async function ejecutar(p, { apiKey, crearCliente, datosDePartido }, enviar) {
-  if (p.modo === "cupon" || p.modo === "picks") {
+  if (p.modo === "cupon" || p.modo === "picks" || p.modo === "seleccion") {
     const datosPartidos = await reunirDatosPartidos(p.datos.partidos, datosDePartido, enviar);
     if (datosPartidos.length) p.datos.datosPartidos = datosPartidos;
     enviar({ t: "estado", v: "Analizando…" });
