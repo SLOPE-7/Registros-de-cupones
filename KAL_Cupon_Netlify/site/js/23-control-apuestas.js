@@ -550,6 +550,7 @@ function renderWeekCard() {
 document.addEventListener("click", (e) => {
   if (!e.target.closest("[data-week-analyst]")) return;
   go("analyst");
+  if (typeof iaShowTab === "function") iaShowTab("juego");
   requestAnimationFrame(() => $("analystOut-semana")?.closest("section")?.scrollIntoView({ block: "start" }));
 });
 // Datos de riesgo de un cupón en texto (para la revisión del Analista).

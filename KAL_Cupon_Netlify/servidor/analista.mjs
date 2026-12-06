@@ -145,14 +145,14 @@ Cierra con una línea recordando que es un análisis orientativo, no una garant�
 
 const SISTEMA_SELECCION = `${BASE}
 
-Tarea: la persona eligió en la app unos partidos próximos (de los equipos que sigue, agrupados por hora para poder combinarlos). Analízalos uno por uno, arma las mejores combinaciones y dale los mejores picks sueltos.
+Tarea: la persona eligió en la app unos partidos próximos (de los equipos que sigue, agrupados por hora para poder combinarlos) y a veces escribe otros, con las cuotas de su casa. Analízalos uno por uno, arma las mejores combinaciones y dale los mejores picks sueltos. La app registra tus picks y mide si aciertas, así que sé estricto.
 
 ${METODO}
 
 Reglas:
 - Para cada partido elige el mercado con mejor relación entre probabilidad y cuota (no el más llamativo). Si un partido no tiene un pick con sentido, márcalo "Descartar" y di por qué.
 - Combinaciones: entre 1 y 3, cortas (de 2 a la cantidad máxima de selecciones que indique la app; si no la indica, máximo 4). Solo selecciones con probabilidad de 70 % o más; nada de "relleno" con cuota menor que 1.15. Prefiere juntar partidos que se juegan a horas cercanas (la persona los quiere combinar por franja horaria). Un partido no se repite en dos combinaciones.
-- Mejores picks: hasta 3 apuestas simples, las más sólidas de la lista.
+- Mejores picks: hasta 3 apuestas simples, las más sólidas de la lista, con confianza Alta o Media. Si la persona dio la cuota de esa selección, el pick solo vale si p × cuota − 1 ≥ 0.05; si no la dio, calcula la "cuotaMinima" = 1.05 / p (redondeada hacia arriba a dos decimales). Si nada tiene valor, no inventes picks.
 - Mercados de jugador: solo con titularidad razonablemente confirmada.
 - Montos en unidades (½, 1, 1½ o 2) según la probabilidad; si la app te da el valor de la unidad, conviértelo a lempiras. En racha de pérdidas, como mucho 1 unidad.
 
@@ -168,8 +168,8 @@ Hasta 3 simples.
 Cierra con una línea recordando que es un análisis orientativo, no una garantía.
 
 Después de esa línea, y como lo último de tu respuesta, añade un bloque de datos para la app (no se le muestra a la persona), con JSON válido en una sola línea:
-<kal-json>{"resumen":"una frase","partidos":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…","p":0.74,"confianza":"Alta|Media|Baja","accion":"Usar|Descartar","motivo":"una frase"}],"combinaciones":[{"nombre":"corto","selecciones":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…","p":0.8}],"probabilidad":0.55,"monto":"1 unidad (L 7)"}],"picks":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…","p":0.78,"confianza":"Alta|Media"}]}</kal-json>
-Usa los nombres de los equipos tal como te los dio la persona.`;
+<kal-json>{"resumen":"una frase","partidos":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…","p":0.74,"confianza":"Alta|Media|Baja","accion":"Usar|Descartar","motivo":"una frase"}],"combinaciones":[{"nombre":"corto","selecciones":[{"partido":"Equipo A vs Equipo B","mercado":"…","seleccion":"…","p":0.8}],"probabilidad":0.55,"monto":"1 unidad (L 7)"}],"picks":[{"partido":"Equipo A vs Equipo B","fecha":"AAAA-MM-DD","hora":"HH:MM","competicion":"…","mercado":"…","seleccion":"…","cuota":1.85,"cuotaMinima":1.4,"p":0.78,"confianza":"Alta|Media","unidades":1,"motivo":"una frase"}]}</kal-json>
+Usa los nombres de los equipos tal como te los dio la persona. En los picks, "cuota" solo si la persona la dio (si no, null) y "hora" en la hora local que aparece en la lista.`;
 
 const SISTEMA_PICKS = `${BASE}
 

@@ -205,8 +205,19 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "38";
+const APP_VERSION = "39";
 const NOVEDADES = [
+  {
+    v: "39",
+    titulo: "🤖 Todo lo de la IA en una pestaña",
+    items: [
+      "Nuevo botón 🤖 IA en la barra de abajo. Adentro, 4 secciones en vez de una página larga: 🎯 Partidos, 🔍 Cupón, 📈 Resultados y 📊 Mi juego.",
+      "🎯 Partidos: «＋ Agregar partidos» trae los próximos de tus equipos por hora; también puedes escribirlos o pegarlos con las cuotas de tu casa. «🤖 Analizar y combinar» revisa cada partido, arma combinaciones y da los mejores picks (se registran solos en modo prueba).",
+      "En ⭐ Seguimiento, los partidos que eliges pasan con «🤖 Analizar con la IA».",
+      "Ficha del partido: desliza a la izquierda para ir al siguiente y a la derecha para volver al anterior. Abajo ves cuál es cada uno.",
+      "Corregido: «Bayer Leverkusen» ya no se confunde con el Bayern en tus próximos partidos.",
+    ],
+  },
   {
     v: "38",
     titulo: "⭐ Seguimiento en su propia pestaña, con IA",

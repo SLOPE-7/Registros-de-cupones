@@ -150,8 +150,10 @@ export function nameScore(query, team) {
         Math.min(t.length, x.length) / Math.max(t.length, x.length) >= 0.6);
     const inter = q.filter((t) => c.some((x) => same(t, x)));
     let sc = inter.length / Math.max(q.length, c.length);
-    // Todas las palabras del nombre más corto aparecen en el más largo ("PSV" en "PSV Eindhoven").
-    if (inter.length === Math.min(q.length, c.length)) sc = Math.max(sc, 0.75);
+    // Todas las palabras del nombre más corto aparecen en el más largo ("PSV" en "PSV Eindhoven"), y al menos
+    // una es idéntica: "Bayer" (Leverkusen) solo se parece a "Bayern" por el comienzo y no es el mismo club.
+    if (inter.length === Math.min(q.length, c.length) && q.some((t) => c.includes(t)))
+      sc = Math.max(sc, 0.75);
     best = Math.max(best, sc);
   }
   return best;

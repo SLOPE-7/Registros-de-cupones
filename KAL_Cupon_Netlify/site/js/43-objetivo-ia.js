@@ -354,7 +354,7 @@ function bindCompare(root = document) {
 function youVsAiHtml() {
   const d = youVsAiSeries();
   if (!d)
-    return '<div class="empty small">Pide tus primeros picks en el Analista (🎯 Picks de la IA). Desde ese día verás aquí tu balance frente al de la IA.</div>';
+    return '<div class="empty small">Analiza partidos en 🤖 IA → 🎯 Partidos. Desde ese día verás aquí tu balance frente al de la IA.</div>';
   if (d.ai.length < 2)
     return '<div class="empty small">La comparación aparece cuando se resuelva el primer pick de la IA.</div>';
   const you = d.you[d.you.length - 1].v,
@@ -409,17 +409,4 @@ renderPerformance = function () {
       "</section>",
   );
   bindCompare($("vsAiBlock"));
-};
-const vsAnalystPrev = renderAnalyst;
-renderAnalyst = function () {
-  vsAnalystPrev();
-  const stats = $("picksCard")?.querySelector(".picks-stats");
-  if (!stats) return;
-  stats.insertAdjacentHTML(
-    "afterend",
-    '<div class="vs-ai" id="vsAiPicks"><h3 class="picks-h">Si hubieras seguido a la IA</h3>' +
-      youVsAiHtml() +
-      "</div>",
-  );
-  bindCompare($("vsAiPicks"));
 };

@@ -321,12 +321,16 @@ const server = http.createServer((req, res) => {
         "- Punto uno\n- Punto <img src=x onerror=alert(1)>\n",
         "## 🎯 Recomendaciones\n1. Combinadas cortas\n",
       ];
-      if (body.modo === "seleccion")
+      // «Analizar y combinar» con estos partidos responde como el antiguo «Pedir picks».
+      const picksLike =
+        body.modo === "picks" ||
+        (body.modo === "seleccion" && /Real Madrid vs PSV|Como vs AEK/.test(body.datos?.texto || ""));
+      if (body.modo === "seleccion" && !picksLike)
         chunks.push(
           'Orientativo.\n<kal-json>{"resumen":"Dos partidos con valor a la misma hora.","partidos":[{"partido":"Barcelona vs Real Madrid","mercado":"Total de goles","seleccion":"Más de 1.5","p":0.8,"confianza":"Alta","accion":"Usar"},{"partido":"Chelsea vs Liverpool","mercado":"Ambos marcan","seleccion":"Sí","p":0.7,"confianza":"Media","accion":"Usar"}],',
           '"combinaciones":[{"nombre":"Franja 07:00","selecciones":[{"partido":"Barcelona vs Real Madrid","mercado":"Total de goles","seleccion":"Más de 1.5","p":0.8},{"partido":"Chelsea vs Liverpool","mercado":"Ambos marcan","seleccion":"Sí","p":0.7}],"probabilidad":0.56,"monto":"½ unidad"}],"picks":[{"partido":"Chelsea vs Liverpool","mercado":"Ambos marcan","seleccion":"Sí","p":0.72,"confianza":"Media"}]}</kal-json>',
         );
-      if (body.modo === "picks")
+      if (picksLike)
         chunks.push(
           globalThis.__sinPicks
             ? 'Hoy no hay apuesta buena.\n<kal-json>{"picks":[],"sinApuesta":true}</kal-json>'
@@ -386,7 +390,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "38");
+        localStorage.setItem("kal_version_vista", "39");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -1582,15 +1586,17 @@ section("14. Analista con IA (pantalla y datos que se envían)");
     renderAll();
   });
   await view(page, "analyst");
+  await page.click('[data-ia-tab="juego"]');
   let info = await page.evaluate(() => ({
     title: $("viewTitle").textContent,
     open: document.querySelector(".analyst-config").classList.contains("is-open"),
     disabled: document.querySelector('[data-analyst-run="historial"]').disabled,
+    inNav: !!document.querySelector('#mobileNav [data-view="analyst"]'),
     inMore: !!document.querySelector('#moreMenu [data-view="analyst"]'),
   }));
   check(
-    "pantalla Analista en el menú Más, con la configuración abierta si falta el código",
-    info.title === "Analista" && info.open && info.inMore && !info.disabled,
+    "pestaña 🤖 IA en la barra de abajo, con los ajustes abiertos si falta el código",
+    info.title === "IA" && info.open && info.inNav && !info.inMore && !info.disabled,
     JSON.stringify(info),
   );
   await page.click('[data-analyst-run="historial"]');
@@ -1660,6 +1666,7 @@ section("14. Analista con IA (pantalla y datos que se envían)");
     /Último análisis/.test(await page.$eval("#analystOut-historial", (e) => e.innerText)),
   );
   // Revisar un cupón pendiente
+  await page.click('[data-ia-tab="cupon"]');
   await page.selectOption("#analystCouponPick", "A");
   check(
     "elegir un cupón pendiente carga su texto",
@@ -2041,6 +2048,8 @@ section("18. Valor de la cuota: cierre (CLV), calculadora y comparador");
     save();
   });
   await view(page, "analyst");
+  await page.click('[data-ia-tab="cupon"]');
+  await page.click("#iaValueFold summary");
   await page.fill("#vcOdd", "2.10");
   await page.fill("#vcRef", "1.95 3.60 4.20");
   await page.fill('[data-vc-house="h1"]', "2.05");
@@ -2432,18 +2441,11 @@ section("20. Analista: mi semana, armar cupones y riesgo en la revisión");
       sp.datos.semana.general.porMercado.length > 0 &&
       /Recomendaciones/.test(await page.$eval("#analystOut-semana", (e) => e.innerText)),
   );
-  await page.fill("#analystBuildText", "España vs Suiza\nAlemania vs Italia — me gusta más de 2.5");
-  await tap(page, '[data-analyst-run="armar"]');
-  await page.waitForTimeout(800);
-  const ap = analystPosts.at(-1);
   check(
-    "Armar cupones: envía tus partidos, tu límite, tu unidad y tu historial",
-    ap.modo === "armar" &&
-      /Alemania vs Italia/.test(ap.datos.partidos) &&
-      ap.datos.banca.maxSelecciones === 4 &&
-      ap.datos.banca.unidad === 20 &&
-      Array.isArray(ap.datos.historial),
+    "Inicio → 🤖 Analizar abre la sección «Mi juego»",
+    await page.evaluate(() => !document.querySelector('[data-ia-pane="juego"]').hidden),
   );
+  await page.click('[data-ia-tab="cupon"]');
   await page.selectOption("#analystCouponPick", "A");
   await tap(page, '[data-analyst-run="cupon"]');
   await page.waitForTimeout(800);
@@ -2938,6 +2940,7 @@ section("24. El análisis se guarda en el cupón y se compara con el resultado")
     analystSave({ clave: "secreto" });
   });
   await view(page, "analyst");
+  await page.click('[data-ia-tab="cupon"]');
   await page.selectOption("#analystCouponPick", "A");
   await tap(page, '[data-analyst-run="cupon"]');
   await page.waitForTimeout(1200);
@@ -6332,39 +6335,42 @@ section("42. Picks de la IA: modo prueba y apuesta real");
   await page.waitForTimeout(500);
   await view(page, "analyst");
   check(
-    "el Analista abre con «🎯 Picks de la IA» arriba y explica el modo prueba",
-    await page.$eval("#analystView", (e) => {
-      const c = e.querySelector("#picksCard");
-      return !!c && e.querySelector(".analyst-card") === c && /Modo prueba/.test(c.innerText);
-    }),
+    "🤖 IA abre en «🎯 Partidos» y «📈 Resultados» explica el modo prueba",
+    await page.evaluate(
+      () =>
+        !document.querySelector('[data-ia-pane="partidos"]').hidden &&
+        document.querySelector('[data-ia-pane="resultados"]').hidden &&
+        /Modo prueba/.test($("picksCard").textContent),
+    ),
   );
   const antes = analystPosts.length;
+  await page.click(".ia-extra summary");
   await page.fill(
-    "#picksText",
+    "#iaExtra",
     "Real Madrid vs PSV\n25/11/2026 • 14:00\nTotal de goles\nMás de 2.5\n1.62\nArsenal vs Borussia Dortmund\n25/11/2026 • 14:00\nAmbos equipos marcan\nSí\n1.70",
   );
-  await tap(page, "[data-picks-run]");
+  await tap(page, "[data-ia-run]");
   await page.waitForFunction(() => (db.aiPicks || []).length >= 2, null, { timeout: 8000 });
   await page.waitForTimeout(200);
   const post = analystPosts[antes];
   check(
-    "pide los picks con el texto, la lista de partidos y la banca",
-    post?.modo === "picks" &&
+    "«Analizar y combinar» manda el texto, la lista de partidos y la banca",
+    post?.modo === "seleccion" &&
       /Real Madrid vs PSV/.test(post.datos.texto) &&
       post.datos.partidos?.length === 2 &&
       typeof post.datos.banca?.rachaPerdidos === "number",
     JSON.stringify(post?.datos).slice(0, 300),
   );
+  await page.click('[data-ia-tab="resultados"]');
   const reg = await page.evaluate(() => ({
     n: db.aiPicks.length,
     picks: db.aiPicks.map((p) =>
       [p.partido, p.mercado, p.seleccion, p.cuota, p.cuotaMinima, p.unidades, p.result, p.real].join("|"),
     ),
-    cards: [...document.querySelectorAll("#picksCard .pick-card")].map((e) =>
+    cards: [...document.querySelectorAll(".picks-list .pick-card")].map((e) =>
       e.innerText.replace(/\s+/g, " "),
     ),
     toast: $("toast").textContent,
-    md: document.querySelector("#picksCard .picks-last")?.open,
   }));
   check(
     "registra solos 2 picks en modo prueba (descarta el de confianza Baja)",
@@ -6381,14 +6387,13 @@ section("42. Picks de la IA: modo prueba y apuesta real");
       /valor \+10 %/.test(reg.cards[0]) &&
       /1 unidad/.test(reg.cards[0]) &&
       /Solo si la cuota es ≥ 1.75/.test(reg.cards[1]) &&
-      /½ unidad/.test(reg.cards[1]) &&
-      reg.md === true,
+      /½ unidad/.test(reg.cards[1]),
     reg.cards.join(" || "),
   );
-  await tap(page, "[data-picks-run]");
+  await tap(page, "[data-ia-run]");
   await page.waitForTimeout(900);
   check(
-    "pedirlos otra vez el mismo día no los duplica",
+    "analizar otra vez el mismo día no duplica los picks",
     (await page.evaluate(() => db.aiPicks.length)) === 2,
   );
   // --- apostar de verdad
@@ -6477,8 +6482,8 @@ section("42. Picks de la IA: modo prueba y apuesta real");
   const profitL = Math.round((unidad * 0.62 - Math.round(unidad * 0.5 * 100) / 100) * 100) / 100;
   check(
     "estadísticas: 1 de 2 acertados, +0.12 unidades en prueba y la ganancia real en lempiras",
-    /1 de 2 acertados · 50 %/.test(fin.stats[0]) &&
-      /\+0\.12 unidades/.test(fin.stats[1 - 1]) &&
+    /1 de 2 · 50 %/.test(fin.stats[0]) &&
+      /\+0\.12 u /.test(fin.stats[0]) &&
       fin.stats[1].includes(profitL.toFixed(2)),
     fin.stats.join(" || ") + " · esperado " + profitL,
   );
@@ -6497,8 +6502,9 @@ section("42. Picks de la IA: modo prueba y apuesta real");
   // --- sin apuesta
   globalThis.__sinPicks = true;
   await view(page, "analyst");
-  await page.fill("#picksText", "Como vs AEK\nSabah FC vs Barcelona");
-  await tap(page, "[data-picks-run]");
+  await page.click('[data-ia-tab="partidos"]');
+  await page.fill("#iaExtra", "Como vs AEK\nSabah FC vs Barcelona");
+  await tap(page, "[data-ia-run]");
   await page.waitForFunction(() => /no encontró ninguna apuesta/.test($("toast").textContent), null, {
     timeout: 8000,
   });
@@ -7135,10 +7141,7 @@ section("46. Inicio estilo casa: saldo arriba, carrusel de tus partidos y próxi
   await page.evaluate(() => closeMatchDetails());
   await tap(page, '.hp-tile[data-view="analyst"]');
   await page.waitForTimeout(150);
-  check(
-    "un acceso rápido lleva a su pantalla (Picks IA → Analista)",
-    await page.evaluate(() => activeView === "analyst"),
-  );
+  check("un acceso rápido lleva a su pantalla (🤖 IA)", await page.evaluate(() => activeView === "analyst"));
   await tap(page, "#topBalance");
   await page.waitForTimeout(150);
   check("tocar el saldo abre Balances", await page.evaluate(() => activeView === "houses"));
@@ -7366,13 +7369,14 @@ section("47. Objetivo del mes y tú frente a la IA");
   });
   await view(page, "analyst");
   await page.waitForTimeout(200);
+  await page.click('[data-ia-tab="resultados"]');
   const ia = await page.evaluate(() => ({
     t: $("vsAiPicks")?.innerText.replace(/\s+/g, " "),
     lines: document.querySelectorAll("#vsAiPicks .kv-line").length,
     labels: [...document.querySelectorAll("#vsAiPicks .kv-label")].map((e) => e.textContent).join(" | "),
   }));
   check(
-    "Picks de la IA: «Si hubieras seguido a la IA» — tú +L 40 (desde el primer pick) frente a la IA +L 10 con tu unidad de L 20",
+    "📈 Resultados: «Tú frente a la IA» — tú +L 40 (desde el primer pick) frente a la IA +L 10 con tu unidad de L 20",
     /tú \+L 40.00/.test(ia.t) &&
       /siguiendo a la IA \+L 10.00/.test(ia.t) &&
       /la IA va por detrás L 30.00/.test(ia.t) &&
@@ -7605,11 +7609,15 @@ section("48. Analista: modo económico, segundo plano, informe y cupón que no s
   // informe guardado en el Analista
   await view(page, "analyst");
   check(
-    "el Analista lista los informes guardados",
-    await page.evaluate(
-      () =>
-        /Informes guardados/.test($("analystView").innerText) && !!document.querySelector(".air-saved-row"),
-    ),
+    "🔍 Cupón muestra el último informe y deja los anteriores plegados",
+    await page.evaluate(() => {
+      const pane = document.querySelector('[data-ia-pane="cupon"]');
+      const n = reportsList().length;
+      return (
+        !!pane.querySelector("#analystOut-cupon [data-open-report]") &&
+        (n < 2 || pane.querySelectorAll(".ia-fold .air-saved-row").length === n - 1)
+      );
+    }),
   );
   // recuperar un análisis que quedó en el servidor (app cerrada a mitad)
   await page.evaluate(() => {
@@ -7808,6 +7816,13 @@ section("50. Seguimiento: clubes, selecciones y jugadores; próximos partidos po
       /horas cercanas/.test(ps.system) &&
       ps.tools[0].max_uses === 3,
   );
+  const bay = { name: "FC Bayern München", shortName: "Bayern", tla: "FCB" };
+  check(
+    "servidor: «Bayer Leverkusen» ya no se confunde con el Bayern (y el Bayern sí se reconoce)",
+    D.nameScore("Bayer Leverkusen", bay) < 0.75 &&
+      D.nameScore("Bayern Munich", bay) >= 0.75 &&
+      D.nameScore("PSV", { name: "PSV Eindhoven", shortName: "PSV" }) >= 0.75,
+  );
   const sinClave = await D.proximosPartidos(rq({ equipos: "Chelsea" }), {});
   check("servidor: sin FOOTBALL_DATA_KEY explica cómo configurarla", sinClave.status === 503);
 
@@ -7942,24 +7957,77 @@ section("50. Seguimiento: clubes, selecciones y jugadores; próximos partidos po
   await tap(page, "[data-seg-slot-all]");
   const bar = await page.$eval("#segPanel .seg-bar", (e) => e.innerText.replace(/\s+/g, " "));
   check(
-    "«Elegir todos» marca la franja y aparece la barra con Copiar y «Analizar y combinar»",
-    /2 partido\(s\) elegidos/.test(bar) && /Analizar y combinar/.test(bar),
+    "«Elegir todos» marca la franja y aparece la barra con Copiar y «Analizar con la IA»",
+    /2 elegido\(s\)/.test(bar) && /Analizar con la IA/.test(bar) && !(await page.$("#segPanel .seg-ai")),
     bar,
   );
+  await tap(page, "[data-seg-to-ia]");
+  await page.waitForTimeout(200);
+  const enIa = await page.evaluate(() => ({
+    view: activeView,
+    pane: !document.querySelector('[data-ia-pane="partidos"]').hidden,
+    rows: [...document.querySelectorAll(".ia-match .ia-teams")].map((e) => e.innerText.replace(/\s+/g, " ")),
+    btn: document.querySelector("[data-ia-run]").textContent,
+    guardados: analystState().iaPartidos.length,
+  }));
+  check(
+    "«🤖 Analizar con la IA» pasa los partidos a 🤖 IA → 🎯 Partidos (ordenados por hora y guardados)",
+    enIa.view === "analyst" &&
+      enIa.pane &&
+      enIa.rows.length === 2 &&
+      /Barcelona vs Real Madrid/.test(enIa.rows[0]) &&
+      /Chelsea vs Liverpool/.test(enIa.rows[1]) &&
+      /\(2\)/.test(enIa.btn) &&
+      enIa.guardados === 2,
+    JSON.stringify(enIa),
+  );
+  // ＋ Agregar partidos: el selector trae los próximos de tus equipos por hora
+  await tap(page, "[data-ia-add]");
+  await page.waitForSelector("#iaPicker .seg-slot", { timeout: 8000 });
+  const pk = await page.evaluate(() => ({
+    open: !$("iaPicker").hidden,
+    n: document.querySelectorAll("#iaPicker [data-ia-pick]").length,
+    on: document.querySelectorAll("#iaPicker [data-ia-pick]:checked").length,
+    btn: document.querySelector("#iaPicker .ia-pk-n").textContent,
+  }));
+  check(
+    "＋ Agregar partidos: abre el selector con los próximos de tus equipos (los elegidos ya marcados)",
+    pk.open && pk.n === 4 && pk.on === 2 && pk.btn === "Listo (2)",
+    JSON.stringify(pk),
+  );
+  await page.click("#iaPicker [data-ia-pick]:not(:checked)");
+  await page.waitForTimeout(100);
+  await page.fill("#iaPickSearch", "city");
+  await page.waitForTimeout(300);
+  const busc = await page.$$eval("#iaPicker .seg-match", (x) => x.length);
+  await page.click("#iaPicker [data-ia-picker-close]");
+  await page.waitForTimeout(100);
+  check(
+    "elegir en el selector lo agrega a la lista; el buscador filtra por equipo",
+    busc === 1 &&
+      (await page.$$(".ia-match")).length === 3 &&
+      (await page.evaluate(() => $("iaPicker").hidden)),
+    "buscados " + busc,
+  );
+  await tap(page, ".ia-match:last-child [data-ia-del]");
+  await page.waitForTimeout(100);
+  check("✕ quita un partido de la lista", (await page.$$(".ia-match")).length === 2);
   const antesAi = analystPosts.length;
-  await tap(page, "[data-seg-ai]");
-  await page.waitForSelector("#segAiOut .seg-combo", { timeout: 8000 });
+  await tap(page, "[data-ia-run]");
+  await page.waitForSelector("#iaSelOut .seg-combo", { timeout: 8000 });
+  await page.waitForTimeout(150);
   const sp = analystPosts[antesAi];
   const ai = await page.evaluate(() => ({
     view: activeView,
-    combos: [...document.querySelectorAll("#segAiOut .seg-combo")].map((e) =>
+    combos: [...document.querySelectorAll("#iaSelOut .seg-combo")].map((e) =>
       e.innerText.replace(/\s+/g, " "),
     ),
-    picks: document.querySelectorAll("#segAiOut .seg-combo-leg.is-pick").length,
-    sum: document.querySelector("#segAiOut .seg-ai-sum")?.textContent,
+    picks: document.querySelectorAll("#iaSelOut .seg-combo-leg.is-pick").length,
+    sum: document.querySelector("#iaSelOut .seg-ai-sum")?.textContent,
+    registrados: (db.aiPicks || []).filter((p) => /Chelsea vs Liverpool/.test(p.partido)).length,
   }));
   check(
-    "«🤖 Analizar y combinar» manda los partidos elegidos (con hora y competición) al Analista en modo «seleccion»",
+    "«🤖 Analizar y combinar» manda los partidos (con hora y competición) en modo «seleccion»",
     sp?.modo === "seleccion" &&
       /Barcelona vs Real Madrid — \d{1,2}\/\d{1,2} 07:00 \(Primera Division\)/.test(sp.datos.texto) &&
       /Chelsea vs Liverpool/.test(sp.datos.texto) &&
@@ -7967,23 +8035,19 @@ section("50. Seguimiento: clubes, selecciones y jugadores; próximos partidos po
     JSON.stringify(sp?.datos || {}).slice(0, 300),
   );
   check(
-    "muestra en la misma pestaña el resumen, las combinaciones (con probabilidad y monto) y los mejores picks",
-    ai.view === "seguimiento" &&
+    "muestra el resumen, las combinaciones (con probabilidad y monto) y los mejores picks, que quedan en modo prueba",
+    ai.view === "analyst" &&
       ai.combos.length === 1 &&
       /≈ 56 %/.test(ai.combos[0]) &&
       /½ unidad/.test(ai.combos[0]) &&
       ai.picks === 1 &&
-      /Dos partidos/.test(ai.sum || ""),
+      /Dos partidos/.test(ai.sum || "") &&
+      ai.registrados === 1,
     JSON.stringify(ai),
   );
-  await tap(page, "[data-seg-track-picks]");
-  check(
-    "«Seguirlos en modo prueba» registra el pick en Picks de la IA",
-    await page.evaluate(() => (db.aiPicks || []).some((p) => /Chelsea vs Liverpool/.test(p.partido))),
-  );
   await page.evaluate(() => go("home"));
-  await page.evaluate(() => go("seguimiento"));
-  check("el análisis queda guardado al volver a la pestaña", !!(await page.$("#segAiOut .seg-combo")));
+  await page.evaluate(() => go("analyst"));
+  check("el análisis queda guardado al volver a la pestaña", !!(await page.$("#iaSelOut .seg-combo")));
   // nube: lo más reciente gana
   const nube = await page.evaluate(() => {
     const a = { coupons: [], seguimiento: { equipos: ["Chelsea"], updatedAt: "2026-12-05T10:00:00Z" } };
@@ -7997,6 +8061,114 @@ section("50. Seguimiento: clubes, selecciones y jugadores; próximos partidos po
     "al volver a abrir la app sigues a los mismos",
     await page.evaluate(() => db.seguimiento?.equipos?.join() === "Chelsea,Barcelona"),
   );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("51. Ficha del partido: deslizar para cambiar de partido");
+{
+  const now = new Date().toISOString(),
+    day = now.slice(0, 10);
+  const mk = (id, home, away, time) => ({
+    id,
+    name: id,
+    created: now,
+    updated: now,
+    stake: 10,
+    odds: 2,
+    payout: 20,
+    fixtures: [
+      {
+        id: "f" + id,
+        home,
+        away,
+        competition: "Ligue 1",
+        dateISO: day,
+        time,
+        markets: [{ market: "Total de goles", pick: "Más de 1.5", odd: "1.3", settlement: "pending" }],
+      },
+    ],
+  });
+  const db0 = {
+    coupons: [
+      mk("a", "Marseille", "Nice", "23:10"),
+      mk("b", "Lyon", "PSG", "23:20"),
+      mk("c", "Rennes", "Lille", "23:30"),
+      // el mismo partido en otro cupón no se repite al deslizar
+      mk("d", "Lyon", "PSG", "23:20"),
+    ],
+    houses: [],
+    transactions: [],
+    resultHistory: [],
+    actionHistory: [],
+    statsMigrated: true,
+  };
+  const { ctx, page } = await open(db0);
+  await view(page, "calendar");
+  await tap(page, '[data-agenda-range="all"]');
+  await page.waitForTimeout(150);
+  await tap(page, '#view-calendar [data-open-saved-match="a"]');
+  await page.waitForTimeout(200);
+  const navOf = () =>
+    page.evaluate(() => ({
+      title: $("matchModalTitle")?.textContent.replace(/\s+/g, " "),
+      bar:
+        $("matchNavBar") && !$("matchNavBar").hidden ? $("matchNavBar").innerText.replace(/\s+/g, " ") : "",
+      prev: document.querySelector('[data-match-nav="-1"]')?.disabled,
+    }));
+  const n0 = await navOf();
+  check(
+    "al abrir un partido de la Agenda aparece abajo la barra con el siguiente (sin repetir partidos)",
+    /Marseille/.test(n0.title) && /1\/3/.test(n0.bar) && /Lyon – PSG/.test(n0.bar) && n0.prev === true,
+    JSON.stringify(n0),
+  );
+  const swipe = (dx) =>
+    page.evaluate((dx) => {
+      const el = document.querySelector("#matchModal .match-stadium") || $("matchModalContent");
+      const t = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 });
+      el.dispatchEvent(
+        new TouchEvent("touchstart", { bubbles: true, touches: [t(200)], changedTouches: [t(200)] }),
+      );
+      el.dispatchEvent(
+        new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [t(200 + dx)] }),
+      );
+    }, dx);
+  await swipe(-120);
+  await page.waitForTimeout(150);
+  const n1 = await navOf();
+  check(
+    "deslizar a la izquierda pasa al siguiente partido",
+    /Lyon/.test(n1.title) &&
+      /2\/3/.test(n1.bar) &&
+      /Marseille – Nice/.test(n1.bar) &&
+      /Rennes – Lille/.test(n1.bar),
+    JSON.stringify(n1),
+  );
+  await swipe(-120);
+  await page.waitForTimeout(150);
+  await swipe(-120);
+  await page.waitForTimeout(150);
+  const n2 = await navOf();
+  check(
+    "en el último no avanza más (y lo avisa)",
+    /Rennes/.test(n2.title) &&
+      /3\/3/.test(n2.bar) &&
+      /último partido/.test(await page.$eval("#toast", (e) => e.textContent)),
+    JSON.stringify(n2),
+  );
+  await swipe(120);
+  await page.waitForTimeout(150);
+  check("deslizar a la derecha vuelve al anterior", /Lyon/.test((await navOf()).title));
+  await swipe(30);
+  await page.waitForTimeout(150);
+  check("un toque corto no cambia de partido", /Lyon/.test((await navOf()).title));
+  await tap(page, '[data-match-nav="-1"]');
+  await page.waitForTimeout(150);
+  check("la barra también se puede tocar", /Marseille/.test((await navOf()).title));
+  await page.evaluate(() => closeMatchDetails());
+  await page.evaluate(() => openMatchDetails({ couponId: "c", fixtureIndex: 0 }));
+  await page.waitForTimeout(150);
+  check("abierto sin lista (desde otro lugar) no muestra la barra", (await navOf()).bar === "");
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

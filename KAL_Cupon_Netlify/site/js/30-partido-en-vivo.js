@@ -283,7 +283,7 @@ async function analyzeMatch(fk) {
   if (matchAi?.busy || analystBusy) return toast("Ya hay un análisis en curso.");
   const f = fixtureByKey(fk);
   if (!f) return;
-  if (!analystState().clave) return toast("Primero escribe tu código en Más → Analista → ⚙ Configurar.");
+  if (!analystState().clave) return toast("Primero escribe tu código en 🤖 IA → ⚙ Ajustes de la IA.");
   // Mercados pendientes de este partido, sin repetir.
   const open = openCouponIds(),
     seen = new Set(),

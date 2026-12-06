@@ -1,6 +1,5 @@
 // V30 · Picks de la IA.
-// - Pegas los partidos (y las cuotas de tu casa) y el Analista elige como mucho 3 apuestas simples con valor
-//   (probabilidad × cuota − 1 ≥ 5 %), o dice que hoy no hay apuesta buena.
+// - Los picks salen de «🤖 IA → 🎯 Partidos» (analizar y combinar): como mucho 3 apuestas simples.
 // - Cada pick se guarda solo en db.aiPicks y cuenta en el MODO PRUEBA (en unidades, sin dinero): así se mide si
 //   la IA de verdad gana antes de arriesgar. Con «💵 Apostar de verdad» el pick pasa a Nuevo cupón con su monto
 //   (unidades × tu unidad) y queda marcado como real.
@@ -9,8 +8,6 @@
 "use strict";
 
 const PICKS_PRUEBA_META = 30; // picks resueltos antes de fiarse de los números
-let picksBusy = false,
-  picksOpenLast = false;
 
 const aiPicksList = () => (db.aiPicks = Array.isArray(db.aiPicks) ? db.aiPicks : []);
 const pickUnits = (p) => (Number(p.unidades) > 0 ? Math.min(1, Number(p.unidades)) : 0.5);
@@ -246,164 +243,6 @@ function pickCardHtml(p) {
     "</article>"
   );
 }
-function picksSectionHtml() {
-  const st = analystState(),
-    all = picksStats(),
-    real = picksStats((p) => p.real),
-    list = aiPicksList(),
-    pending = list
-      .filter((p) => p.result === "pending")
-      .sort((a, b) => String(a.fecha + a.hora).localeCompare(String(b.fecha + b.hora))),
-    done = list
-      .filter((p) => p.result !== "pending")
-      .sort((a, b) => String(b.resolvedAt || b.updated).localeCompare(String(a.resolvedAt || a.updated)));
-  const box = (t, main, sub) =>
-    '<div class="ps-box"><small>' +
-    t +
-    "</small><b>" +
-    main +
-    "</b>" +
-    (sub ? "<span>" + sub + "</span>" : "") +
-    "</div>";
-  return (
-    '<section class="panel analyst-card picks-card" id="picksCard"><div class="ph"><div><h2>🎯 Picks de la IA</h2><div class="marketmeta">Solo apuestas simples con valor. Se registran solas para medir si la IA gana.</div></div></div><div class="pb">' +
-    '<div class="picks-stats">' +
-    box(
-      "🧪 Todos los picks (prueba)",
-      all.resolved
-        ? all.won + " de " + all.resolved + " acertados · " + pkPct(all.hit)
-        : "Sin resultados aún",
-      all.resolved
-        ? pkSigned(all.profitU) + " unidades · rendimiento " + pkSigned(all.yield * 100, 1) + " %"
-        : all.pending
-          ? all.pending + " pendiente(s)"
-          : "",
-    ) +
-    box(
-      "💵 Lo que apostaste de verdad",
-      real.resolved ? (real.profitL >= 0 ? "+" : "−") + money(Math.abs(real.profitL)) : "Nada aún",
-      real.resolved
-        ? real.won + " de " + real.resolved + " acertados · apostado " + money(real.stakeL)
-        : real.pending
-          ? real.pending + " pendiente(s)"
-          : "",
-    ) +
-    "</div>" +
-    (all.resolved >= 5
-      ? '<p class="small muted picks-cal">La IA dio en promedio <b>' +
-        pkPct(all.pMedia) +
-        "</b> de probabilidad y acertó el <b>" +
-        pkPct(all.hit) +
-        "</b>." +
-        (all.hit < all.pMedia - 0.08 ? " Está siendo optimista." : "") +
-        "</p>"
-      : "") +
-    picksVerdictHtml(all) +
-    '<div class="field"><label for="picksText">Partidos y cuotas de tu casa</label><textarea id="picksText" class="analyst-text" placeholder="Ej.\nReal Madrid vs PSV — 1: 1.55 · X: 4.30 · 2: 5.50 · Más de 2.5: 1.62\nArsenal vs Dortmund — Ambos marcan Sí: 1.70\n(o pega el cupón copiado de tu casa)">' +
-    esc(st.picksBorrador || "") +
-    "</textarea></div>" +
-    '<p class="small muted">Con las cuotas reales de tu casa la IA calcula el valor exacto; sin ellas te dice la cuota mínima a la que vale la pena. Tarda 1–2 minutos y cuesta aprox. US$0.20–0.50 por consulta.</p>' +
-    '<button type="button" class="btn gold" data-picks-run>✦ Pedir picks</button>' +
-    '<div class="analyst-out" id="picksOut" aria-live="polite">' +
-    (st.picks?.texto
-      ? '<details class="picks-last"' +
-        (picksOpenLast ? " open" : "") +
-        '><summary class="small">Ver el último análisis completo</summary><div class="analyst-md">' +
-        renderMd(stripAiJson(st.picks.texto)) +
-        "</div></details>"
-      : "") +
-    "</div>" +
-    (pending.length ? '<h3 class="picks-h">Pendientes</h3>' + pending.map(pickCardHtml).join("") : "") +
-    (done.length
-      ? '<details class="picks-done"><summary class="small"><b>Resueltos (' +
-        done.length +
-        ")</b></summary>" +
-        done.slice(0, 40).map(pickCardHtml).join("") +
-        "</details>"
-      : "") +
-    "</div></section>"
-  );
-}
-
-// La sección va arriba de todo en la pantalla del Analista.
-const renderAnalystBase = renderAnalyst;
-renderAnalyst = function () {
-  renderAnalystBase();
-  const el = $("analystView");
-  if (!el) return;
-  if (syncPicksFromCoupons()) save();
-  const warn = el.querySelector(".analyst-warn");
-  if (warn) warn.insertAdjacentHTML("afterend", picksSectionHtml());
-  else el.insertAdjacentHTML("afterbegin", picksSectionHtml());
-};
-
-async function runPicks() {
-  if (picksBusy || analystBusy) return;
-  const texto = ($("picksText")?.value || "").trim();
-  if (texto.length < 10) return toast("Escribe los partidos (y si puedes, las cuotas de tu casa).");
-  const datos = { texto: texto.slice(0, 8000) };
-  try {
-    datos.partidos = analystFixtureList(parseCoupon(texto).fixtures);
-  } catch {}
-  const h = analystShortHistory();
-  if (h) datos.historial = h;
-  datos.banca = { unidad: unitStake() || null, rachaPerdidos: lossStreak() };
-  datos.precisionAnalista = aiPrecisionPayload();
-  datos.picksAnteriores = picksPayload();
-  if (!confirmAnalysisCost("picks", datos.partidos?.length || (texto.match(/\bvs\.?\b/gi) || []).length))
-    return;
-  picksBusy = analystBusy = true;
-  setAnalystButtons(true);
-  document.querySelectorAll("[data-picks-run]").forEach((b) => (b.disabled = true));
-  const out = $("picksOut");
-  out.innerHTML =
-    '<div class="analyst-live"><div class="analyst-status"><span class="analyst-dot"></span><span data-status>Conectando…</span><button type="button" class="btn sm" data-analyst-cancel>Cancelar</button></div><div class="analyst-md" data-md></div></div>';
-  const status = out.querySelector("[data-status]"),
-    md = out.querySelector("[data-md]");
-  let frame = 0,
-    ok = false;
-  try {
-    const { text } = await analystRequest("picks", datos, {
-      job: { destino: "picks" },
-      onStatus: (s) => (status.textContent = s),
-      onText: (t) => {
-        status.textContent = "Escribiendo…";
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => (md.innerHTML = renderMd(stripAiJson(t))));
-      },
-      onReset: () => (md.innerHTML = ""),
-    });
-    cancelAnimationFrame(frame);
-    analystSave({ picks: { texto: text, fecha: new Date().toISOString() } });
-    const r = addPicksFromText(text);
-    save();
-    ok = true;
-    picksBusy = analystBusy = false;
-    picksOpenLast = true;
-    renderAnalyst();
-    toast(
-      r.added.length
-        ? "🎯 " + r.added.length + " pick(s) registrados en modo prueba."
-        : r.sinApuesta
-          ? "La IA no encontró ninguna apuesta con valor hoy. No apostar también es una decisión."
-          : r.parsed
-            ? "No hubo picks nuevos."
-            : "No pude leer los picks de la respuesta; revisa el análisis.",
-    );
-  } catch (e) {
-    cancelAnimationFrame(frame);
-    out.innerHTML =
-      '<div class="notice analyst-error">' +
-      esc(e.name === "AbortError" ? "Análisis cancelado." : e.message) +
-      "</div>";
-  } finally {
-    picksBusy = analystBusy = false;
-    analystAbort = null;
-    setAnalystButtons(false);
-    if (!ok) document.querySelectorAll("[data-picks-run]").forEach((b) => (b.disabled = false));
-  }
-}
-
 // Pasa el pick a Nuevo cupón para apostarlo con dinero real.
 function betPickForReal(id) {
   const p = aiPicksList().find((x) => x.id === id);
@@ -499,7 +338,6 @@ function betPickForReal(id) {
 }
 
 document.addEventListener("click", (e) => {
-  if (e.target.closest("[data-picks-run]")) return runPicks();
   const real = e.target.closest("[data-pick-real]");
   if (real) return betPickForReal(real.dataset.pickReal);
   const res = e.target.closest("[data-pick-res]");
@@ -539,9 +377,4 @@ document.addEventListener("click", (e) => {
     save();
     return renderAnalyst();
   }
-});
-document.addEventListener("input", (e) => {
-  if (e.target.id !== "picksText") return;
-  clearTimeout(runPicks.t);
-  runPicks.t = setTimeout(() => analystSave({ picksBorrador: e.target.value.slice(0, 8000) }), 400);
 });

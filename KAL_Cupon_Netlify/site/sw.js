@@ -3,7 +3,7 @@
 //   conexión, se usa la copia guardada.
 // - Iconos y manifiesto se sirven desde la caché.
 // - Las funciones del servidor (/api/…) nunca se guardan: siempre van a la red.
-const CACHE = 'kal-v83';
+const CACHE = 'kal-v84';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png',
   '/css/01-base.css',
   '/css/02-tema-claro.css',
@@ -26,6 +26,7 @@ const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon
   '/css/19-graficas.css',
   '/css/20-inicio-pro.css',
   '/css/21-informe.css',
+  '/css/22-ia.css',
   '/js/01-nucleo.js',
   '/js/02-lector-cupones.js',
   '/js/03-reglas-cupones.js',
@@ -72,6 +73,8 @@ const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon
   '/js/44-informe.js',
   '/js/45-cobros.js',
   '/js/46-seguimiento.js',
+  '/js/47-ia.js',
+  '/js/48-deslizar-partidos.js',
   '/js/99-arranque.js'];
 
 self.addEventListener('install', event => {

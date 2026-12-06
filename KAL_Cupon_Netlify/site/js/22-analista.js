@@ -450,141 +450,27 @@ function localISODate() {
 }
 
 // ---------- Pantalla ----------
+// El último análisis va plegado (solo la fecha) para no alargar la pantalla; recién hecho, se muestra abierto.
 function analystResultHtml(kind) {
   const last = analystState()[kind];
   if (!last?.texto) return "";
-  const when = new Date(last.fecha);
+  const when = new Date(last.fecha),
+    fresh = Date.now() - when.getTime() < 10 * 60000;
   return (
-    '<div class="analyst-meta small muted">Último análisis · ' +
+    '<details class="ia-last"' +
+    (fresh ? " open" : "") +
+    '><summary class="analyst-meta small muted">Último análisis · ' +
     esc(when.toLocaleDateString("es", { day: "numeric", month: "short" })) +
     " " +
     esc(when.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })) +
     (last.titulo ? " · " + esc(last.titulo) : "") +
-    '</div><div class="analyst-md">' +
+    '</summary><div class="analyst-md">' +
     renderMd(last.texto) +
-    "</div>"
+    "</div></details>"
   );
 }
-function renderAnalyst() {
-  const el = $("analystView");
-  if (!el) return;
-  const st = analystState(),
-    settled = analystMarketHistory().markets.length,
-    pending = db.coupons.filter((c) => calcCoupon(c).status === "pending");
-  const enough = settled >= ANALYST_MIN_MARKETS,
-    week = weekSummary();
-  const sel = $("analystCouponPick")?.value || "";
-  el.innerHTML =
-    '<div class="notice analyst-warn">🤖 El Analista te ayuda a decidir mejor, pero <b>ninguna predicción es segura</b>. Apuesta solo lo que tu presupuesto permite.</div>' +
-    // 1) Historial
-    '<section class="panel analyst-card"><div class="ph"><div><h2>📊 Analizar mi historial</h2><div class="marketmeta">Dónde ganas, dónde pierdes y qué tamaño de combinada te conviene</div></div></div><div class="pb">' +
-    (enough
-      ? '<p class="small muted">Se usarán tus <b>' +
-        settled +
-        "</b> mercados liquidados (solo un resumen, sin datos de tu cuenta).</p>"
-      : '<p class="small muted">Necesitas al menos ' +
-        ANALYST_MIN_MARKETS +
-        " mercados liquidados (ganados o perdidos) para sacar conclusiones. Llevas " +
-        settled +
-        ".</p>") +
-    '<button type="button" class="btn gold" data-analyst-run="historial"' +
-    (enough ? "" : " disabled") +
-    ">✦ Analizar mi historial</button>" +
-    '<div class="analyst-out" id="analystOut-historial" aria-live="polite">' +
-    analystResultHtml("historial") +
-    "</div></div></section>" +
-    // Mi semana
-    '<section class="panel analyst-card"><div class="ph"><div><h2>📅 Mi semana</h2><div class="marketmeta">Resumen de tus últimos 7 días frente a tu historial, y qué ajustar</div></div></div><div class="pb">' +
-    (week.cupones
-      ? '<p class="small muted">' + week.cupones + " cupones liquidados en los últimos 7 días.</p>"
-      : '<p class="small muted">Aún no hay cupones liquidados en los últimos 7 días.</p>') +
-    '<button type="button" class="btn gold" data-analyst-run="semana"' +
-    (week.cupones ? "" : " disabled") +
-    ">✦ Analizar mi semana</button>" +
-    '<div class="analyst-out" id="analystOut-semana" aria-live="polite">' +
-    analystResultHtml("semana") +
-    "</div></div></section>" +
-    // Armar cupones
-    '<section class="panel analyst-card"><div class="ph"><div><h2>🧩 Armar cupones</h2><div class="marketmeta">Escribe los partidos o picks que estás pensando y te propone cupones cortos</div></div></div><div class="pb">' +
-    '<div class="field"><label for="analystBuildText">Partidos o picks</label><textarea id="analystBuildText" class="analyst-text" placeholder="Ej.\nEspaña vs Suiza\nAlemania vs Italia — me gusta más de 2.5\nPortugal vs Polonia">' +
-    esc(st.armarBorrador || "") +
-    "</textarea></div>" +
-    '<p class="small muted">Respeta tu límite de ' +
-    bankrollCfg().maxSel +
-    " selecciones, no repite partidos entre cupones y usa tu historial y tu unidad de " +
-    money(unitStake()) +
-    ".</p>" +
-    '<button type="button" class="btn gold" data-analyst-run="armar">✦ Armar cupones</button>' +
-    '<div class="analyst-out" id="analystOut-armar" aria-live="polite">' +
-    analystResultHtml("armar") +
-    "</div></div></section>" +
-    // 2) Revisar cupón
-    '<section class="panel analyst-card"><div class="ph"><div><h2>🔍 Revisar un cupón antes de apostar</h2><div class="marketmeta">Busca la forma, lesiones y rotaciones de cada partido y señala el más débil</div></div></div><div class="pb">' +
-    (pending.length
-      ? '<div class="field"><label for="analystCouponPick">Elegir un cupón pendiente</label><select class="input" id="analystCouponPick"><option value="">— o pega uno abajo —</option>' +
-        pending
-          .slice(0, 40)
-          .map(
-            (c) =>
-              '<option value="' +
-              esc(c.id) +
-              '"' +
-              (sel === c.id ? " selected" : "") +
-              ">" +
-              esc(c.name || "Cupón") +
-              " · " +
-              couponLegs(c) +
-              " sel.</option>",
-          )
-          .join("") +
-        "</select></div>"
-      : "") +
-    '<div class="field"><label for="analystCouponText">Texto del cupón</label><textarea id="analystCouponText" class="analyst-text" placeholder="Pega aquí el cupón que estás pensando apostar…">' +
-    esc(st.borrador || "") +
-    "</textarea></div>" +
-    '<label class="small analyst-opt"><input type="checkbox" id="analystWithHistory" checked> Tener en cuenta mi historial por tipo de mercado</label>' +
-    '<button type="button" class="btn gold" data-analyst-run="cupon">✦ Revisar cupón</button>' +
-    '<p class="small muted">Tarda entre 30 segundos y 2 minutos porque busca información actualizada.</p>' +
-    '<div class="analyst-out" id="analystOut-cupon" aria-live="polite">' +
-    analystResultHtml("cupon") +
-    "</div></div></section>" +
-    // Configuración
-    '<section class="fold analyst-config' +
-    (st.clave ? "" : " is-open") +
-    '" data-fold="analystConfig"><button type="button" class="fold-head" data-fold-toggle aria-expanded="' +
-    (st.clave ? "false" : "true") +
-    '"><span class="fold-title">⚙ Configurar el Analista</span><span class="fold-count">' +
-    (st.clave ? "✓" : "!") +
-    '</span><span class="fold-icon" aria-hidden="true">▾</span></button><div class="fold-body">' +
-    '<p class="small muted">El Analista usa la IA de Claude (Anthropic). Necesita dos variables en Cloudflare (Workers → kal-cupones → Settings → Variables and Secrets): <b>ANTHROPIC_API_KEY</b> (tu clave de console.anthropic.com) y <b>ANALISTA_CLAVE</b> (un código que inventas). Escribe ese mismo código aquí; se guarda solo en este teléfono.</p>' +
-    '<div class="row"><div class="field"><label for="analystKey">Código de acceso</label><input class="input" id="analystKey" type="password" autocomplete="off" placeholder="El mismo de ANALISTA_CLAVE" value="' +
-    esc(st.clave || "") +
-    '"></div><div class="field" style="align-self:end"><button type="button" class="btn" data-analyst-key>Guardar código</button></div></div>' +
-    '<div class="field"><label>Calidad del análisis</label><div class="chips" role="group">' +
-    [
-      ["economico", "💰 Económico (recomendado)"],
-      ["profundo", "🔬 Profundo (≈ 4× más caro)"],
-    ]
-      .map(
-        ([k, t]) =>
-          '<button type="button" class="chip' +
-          (analystQuality() === k ? " active" : "") +
-          '" data-analyst-quality="' +
-          k +
-          '">' +
-          t +
-          "</button>",
-      )
-      .join("") +
-    "</div></div>" +
-    '<p class="small muted">Económico usa Claude Sonnet y pocas búsquedas: un cupón de 3–5 partidos cuesta aprox. US$0.15–0.30. Profundo usa Claude Opus y busca cada partido. Antes de un análisis caro (más de US$0.40) la app te pide confirmar.</p>' +
-    '<p class="small">Gastado este mes en el Analista: <b>' +
-    usdTxt(analystSpend().usd) +
-    "</b> en " +
-    analystSpend().n +
-    " análisis (estimado).</p>" +
-    "</div></section>";
-}
+// La pantalla (pestaña 🤖 IA) se dibuja en 47-ia.js.
+function renderAnalyst() {}
 
 function setAnalystButtons(disabled) {
   document.querySelectorAll("[data-analyst-run]").forEach((b) => {
@@ -826,6 +712,7 @@ function analyzeDraftHere() {
 function openAnalystWith(text) {
   analystSave({ borrador: text });
   go("analyst");
+  if (typeof iaShowTab === "function") iaShowTab("cupon");
   requestAnimationFrame(() =>
     $("analystCouponText")?.scrollIntoView({ block: "center", behavior: "smooth" }),
   );

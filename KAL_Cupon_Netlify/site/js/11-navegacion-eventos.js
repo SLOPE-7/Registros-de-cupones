@@ -67,10 +67,10 @@ const VIEW_TITLES = {
     saved: "Mis cupones",
     houses: "Balances",
     stats: "Estadísticas",
-    analyst: "Analista",
+    analyst: "IA",
     settings: "Ajustes",
   },
-  MORE_VIEWS = ["seguimiento", "logos", "houses", "stats", "analyst", "settings"];
+  MORE_VIEWS = ["seguimiento", "logos", "houses", "stats", "settings"];
 function closeMoreMenu() {
   const m = $("moreMenu");
   if (m) m.hidden = true;
@@ -87,7 +87,10 @@ function go(name) {
     .forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   $("moreBtn")?.classList.toggle("active", MORE_VIEWS.includes(name));
   const title = $("viewTitle");
-  if (title) title.textContent = VIEW_TITLES[name];
+  if (title) {
+    title.textContent = VIEW_TITLES[name];
+    title.classList.toggle("is-long", VIEW_TITLES[name].length > 9);
+  }
   document.body.dataset.view = name;
   closeMoreMenu();
   if (changed) renderView(name);

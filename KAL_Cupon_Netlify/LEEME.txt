@@ -628,3 +628,19 @@ VERSIÓN 38 — SEGUIMIENTO EN SU PESTAÑA Y ANÁLISIS DE LA SELECCIÓN
 - Listas compactas: grupos plegables (abre el primero, los que tienen ⭐ y los que coinciden con la búsqueda); jugadores agrupados por club con «⭐ Los que sigues» y «🔥 Más apostados».
 - Corregido: la barra de elegidos contaba partidos de otros rangos (pickedMatches ahora solo cuenta los visibles); la sección se redibujaba con cada cambio de Logos.
 - Modo nuevo del Analista «seleccion» (SISTEMA_SELECCION): analiza los partidos elegidos, arma 1–3 combinaciones cortas (prefiere horas cercanas) y hasta 3 picks; <kal-json> con resumen, partidos, combinaciones y picks. En la app: «🤖 Analizar y combinar» (con aviso de costo y en segundo plano), resultado en tarjetas en la misma pestaña (analystState().seleccion), «📋 Copiar» por combinación y «🧪 Seguirlos en modo prueba» (addPicksFromText).
+
+VERSIÓN 39 — PESTAÑA 🤖 IA Y DESLIZAR ENTRE PARTIDOS (site/js/47-ia.js, site/js/48-deslizar-partidos.js, css/22-ia.css)
+- La barra de abajo tiene 6 botones: Inicio, Agenda, 🤖 IA, Mercados, Cupones y Más (el Analista salió de Más).
+- La pestaña IA tiene 4 secciones que se cambian sin volver a dibujar (un análisis en curso sigue a la vista):
+  🎯 Partidos (elegir partidos reales o escribirlos y «Analizar y combinar», modo "seleccion" del servidor),
+  🔍 Cupón (revisar cupón, informes anteriores plegados y calculadora de valor), 📈 Resultados (picks de la IA en
+  modo prueba y reales, tú frente a la IA) y 📊 Mi juego (historial y semana; el último análisis va plegado).
+- Los partidos elegidos se guardan en el estado del Analista (iaPartidos, máximo 12; los ya jugados salen solos).
+  «＋ Agregar partidos» usa /api/proximos con los equipos que sigues en ⭐ Seguimiento.
+- Los picks del análisis de partidos se registran solos en modo prueba (db.aiPicks). Se quitaron «Armar cupones» y
+  «Pedir picks» de la pantalla: «Analizar y combinar» hace ambas cosas (el servidor conserva esos modos).
+- Ficha del partido: se recuerda la lista de donde se abrió (en su orden, sin repetir); deslizar a la izquierda
+  = siguiente, a la derecha = anterior, y abajo una barra con el partido anterior y el siguiente.
+- datos-partido: nameScore ya no da por buena una coincidencia solo por el comienzo de la palabra
+  ("Bayer" ≠ "Bayern").
+

@@ -420,47 +420,6 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && reportOpenId) closeReport();
 });
 
-// ---------- Informes guardados en el Analista ----------
-const air_renderAnalystPrev = renderAnalyst;
-renderAnalyst = function () {
-  air_renderAnalystPrev();
-  const list = reportsList();
-  // La revisión de un cupón muestra su informe (no el texto largo).
-  const out = $("analystOut-cupon");
-  if (out && list[0] && !analystBusy) out.innerHTML = reportSummaryHtml(list[0]);
-  const el = $("analystView");
-  if (!el || !list.length) return;
-  el.insertAdjacentHTML(
-    "beforeend",
-    '<section class="panel analyst-card"><div class="ph"><div><h2>📁 Informes guardados</h2><div class="marketmeta">Ábrelos cuando quieras, sin pagar otro análisis</div></div></div><div class="pb air-saved">' +
-      list
-        .map((r) => {
-          const v = parseAiVerdict(r.texto) || {};
-          return (
-            '<button type="button" class="air-saved-row" data-open-report="' +
-            esc(r.id) +
-            '"><span class="air-chip ' +
-            verdictClass(v.veredicto) +
-            '">' +
-            esc(v.veredicto || "informe") +
-            "</span><span><b>" +
-            esc(r.titulo) +
-            "</b><small>" +
-            esc(new Date(r.fecha).toLocaleDateString("es-HN", { day: "numeric", month: "short" })) +
-            " · " +
-            (r.fixtures?.length || 0) +
-            " partidos" +
-            (r.costo ? " · " + esc(usdTxt(r.costo)) : "") +
-            "</small></span><b>" +
-            pctAi(Number(v.probabilidad)) +
-            "</b></button>"
-          );
-        })
-        .join("") +
-      "</div></section>",
-  );
-};
-
 // ---------- Nuevo cupón: botón de la barra e informe al volver ----------
 const air_updateSaveBarPrev = updateSaveBar;
 updateSaveBar = function () {
