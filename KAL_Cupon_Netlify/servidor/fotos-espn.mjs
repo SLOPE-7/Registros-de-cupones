@@ -1,6 +1,6 @@
-// V50 · Buscar fotos de jugadores en ESPN (gratis, sin clave ni límite por minuto).
+// V50 · Buscar fotos de jugadores en ESPN y Wikipedia (gratis, sin clave ni límite por minuto).
 // GET /api/fotos-espn?q=Nuamah → { players: [{ id, name, team, country, photo }] }
-// Solo devuelve fotos de a.espncdn.com (la misma ruta que ya permite /api/logo).
+// Solo devuelve fotos de a.espncdn.com y upload.wikimedia.org (las rutas que ya permite /api/logo).
 const cache = globalThis.__kalEspnPhotoCache || (globalThis.__kalEspnPhotoCache = new Map());
 
 export function espnPhotoUrl(id) {
@@ -26,6 +26,47 @@ export function parseEspnSearch(json) {
       });
     }
   return out.slice(0, 8);
+}
+
+// Wikipedia (inglés): búsqueda "<nombre> footballer" con la imagen principal de cada página. Solo se aceptan
+// páginas cuya descripción habla de fútbol y fotos de upload.wikimedia.org/wikipedia/commons (libres).
+export function parseWikiSearch(json) {
+  const pages = Object.values(json?.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+  return pages
+    .filter(
+      (p) =>
+        /football|soccer|futbol/i.test(p.description || "") &&
+        /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\//.test(p.thumbnail?.source || ""),
+    )
+    .slice(0, 6)
+    .map((p) => ({
+      id: "wiki-" + p.pageid,
+      name: String(p.title || "").replace(/\s*\(.*\)$/, ""),
+      team: String(p.description || "").slice(0, 60),
+      photo: p.thumbnail.source,
+      source: "Wikipedia",
+    }));
+}
+async function wikiSearch(q, fetchImpl) {
+  const u =
+    "https://en.wikipedia.org/w/api.php?" +
+    new URLSearchParams({
+      action: "query",
+      format: "json",
+      generator: "search",
+      gsrsearch: q + " footballer",
+      gsrlimit: "8",
+      prop: "pageimages|description",
+      piprop: "thumbnail",
+      pithumbsize: "240",
+      pilicense: "free",
+    });
+  const r = await fetchImpl(u, {
+    headers: { accept: "application/json", "user-agent": "KAL-Cupones/1.0 (app personal de cupones)" },
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!r.ok) throw Error("Wikipedia respondió " + r.status);
+  return parseWikiSearch(await r.json());
 }
 
 export default async function fotosEspn(request, { fetchImpl = fetch } = {}) {
@@ -70,11 +111,18 @@ export default async function fotosEspn(request, { fetchImpl = fetch } = {}) {
         .catch(() => false),
     ),
   );
-  players = players.filter((_, i) => ok[i]);
+  players = players.filter((_, i) => ok[i]).map((p) => ({ ...p, source: "ESPN" }));
+  let wiki = [];
+  try {
+    wiki = await wikiSearch(q, fetchImpl);
+  } catch (e) {
+    if (!players.length) lastError = e?.name === "TimeoutError" ? "Wikipedia tardó demasiado" : e.message;
+  }
+  players = [...players, ...wiki];
   const data = {
     players,
     ...(players.length || !lastError ? {} : { error: lastError }),
-    ...(new URL(request.url).searchParams.get("diag") ? { diag: { found: ok.length, ok } } : {}),
+    ...(new URL(request.url).searchParams.get("diag") ? { diag: { found: ok.length, ok, wiki: wiki.length } } : {}),
   };
   if (players.length) {
     cache.set(key, { until: Date.now() + 6 * 3600000, data });
