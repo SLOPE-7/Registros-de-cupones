@@ -205,8 +205,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "39";
+const APP_VERSION = "40";
 const NOVEDADES = [
+  {
+    v: "40",
+    titulo: "💳 Saldo de créditos de la IA",
+    items: [
+      "Arriba en 🤖 IA ves cuánto te queda de créditos de Anthropic, en dólares y lempiras, y para cuántos análisis alcanza.",
+      "Escribe una vez el saldo que ves en console.anthropic.com → Billing; la app descuenta cada análisis. Cuando compres más, toca «Ajustar» → «Agregar compra».",
+      "Avisa cuando queda menos de US$1 y antes de un análisis que no alcanza.",
+      "Opcional: con una clave de administrador (ANTHROPIC_ADMIN_KEY en Cloudflare) usa el gasto real de Anthropic en vez del estimado.",
+    ],
+  },
   {
     v: "39",
     titulo: "🤖 Todo lo de la IA en una pestaña",

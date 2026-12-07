@@ -3,7 +3,8 @@
 //   - atiende las funciones en /api/<nombre> (y las rutas antiguas /.netlify/functions/<nombre>, por compatibilidad);
 //   - envía los avisos de partidos cada 5 minutos (tarea programada).
 // Variables y secretos (Cloudflare → Workers → kal-cupones → Settings → Variables and Secrets):
-//   API_FOOTBALL_KEY, ANTHROPIC_API_KEY, ANALISTA_CLAVE, FOOTBALL_DATA_KEY y, opcional, THESPORTSDB_KEY.
+//   API_FOOTBALL_KEY, ANTHROPIC_API_KEY, ANALISTA_CLAVE, FOOTBALL_DATA_KEY y, opcionales, THESPORTSDB_KEY y
+//   ANTHROPIC_ADMIN_KEY (gasto real de la IA en /api/creditos).
 import { DurableObject } from "cloudflare:workers";
 import Anthropic from "@anthropic-ai/sdk";
 import escudos from "../servidor/escudos.mjs";
@@ -15,6 +16,7 @@ import imagenes from "../servidor/imagenes.mjs";
 import { manejar as analista, ejecutar as ejecutarAnalisis } from "../servidor/analista.mjs";
 import { avisosHandler, enviarAvisos } from "./avisos.mjs";
 import { datosPartido, proximosPartidos } from "./datos-partido.mjs";
+import { manejar as creditos } from "../servidor/creditos.mjs";
 import { buscarLogos } from "../servidor/buscar-logos.mjs";
 
 // Almacenamiento de los avisos (suscripciones, partidos y claves VAPID). Un único Durable Object con SQLite,
@@ -167,6 +169,10 @@ async function api(nombre, request, env) {
     return proximosPartidos(request, { token: env.FOOTBALL_DATA_KEY, store: almacen(env) });
   if (nombre === "datos-partido")
     return datosPartido(request, { token: env.FOOTBALL_DATA_KEY, store: almacen(env) });
+  if (nombre === "creditos")
+    return creditos(request, {
+      env: { ANALISTA_CLAVE: env.ANALISTA_CLAVE, ANTHROPIC_ADMIN_KEY: env.ANTHROPIC_ADMIN_KEY },
+    });
   if (nombre === "analista")
     return analista(request, {
       env: { ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY, ANALISTA_CLAVE: env.ANALISTA_CLAVE },

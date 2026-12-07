@@ -644,3 +644,12 @@ VERSIÓN 39 — PESTAÑA 🤖 IA Y DESLIZAR ENTRE PARTIDOS (site/js/47-ia.js, si
 - datos-partido: nameScore ya no da por buena una coincidencia solo por el comienzo de la palabra
   ("Bayer" ≠ "Bayern").
 
+VERSIÓN 40 — SALDO DE CRÉDITOS DE LA IA (site/js/49-creditos.js, servidor/creditos.mjs)
+- Anthropic no tiene una API de saldo. La app calcula: saldo que escribiste (console.anthropic.com → Billing)
+  + compras registradas después − gasto desde ese día. Se guarda solo en el teléfono (kal_creditos_v1).
+- Gasto estimado: cada análisis guarda su costo (tokens × precio) en kal_analista_gasto_log.
+- Gasto real (opcional): secreto ANTHROPIC_ADMIN_KEY en Cloudflare (clave sk-ant-admin… de console.anthropic.com →
+  Settings → Admin keys; solo en cuentas de organización). /api/creditos?desde=FECHA, protegido con el código del
+  Analista, suma el cost_report de la Admin API. Sin la clave responde { disponible: false }.
+- Aviso con saldo menor a US$1 y confirmación antes de un análisis que cuesta más que lo que queda.
+

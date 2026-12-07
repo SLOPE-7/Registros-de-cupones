@@ -390,7 +390,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "39");
+        localStorage.setItem("kal_version_vista", "40");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -8169,6 +8169,111 @@ section("51. Ficha del partido: deslizar para cambiar de partido");
   await page.evaluate(() => openMatchDetails({ couponId: "c", fixtureIndex: 0 }));
   await page.waitForTimeout(150);
   check("abierto sin lista (desde otro lugar) no muestra la barra", (await navOf()).bar === "");
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("52. Saldo de créditos de la IA");
+{
+  const C = await import(path.join(ROOT, "servidor/creditos.mjs"));
+  const pedidos = [];
+  const fx = async (u, o) => {
+    pedidos.push({ u: String(u), key: o?.headers?.["x-api-key"] });
+    const pag2 = /page=p2/.test(String(u));
+    return new Response(
+      JSON.stringify({
+        data: pag2
+          ? [{ results: [{ amount: "50", currency: "USD" }] }]
+          : [
+              { results: [{ amount: "123.4", currency: "USD" }] },
+              { results: [{ amount: "76.6", currency: "USD" }] },
+            ],
+        has_more: !pag2,
+        next_page: pag2 ? null : "p2",
+      }),
+    );
+  };
+  const ahora = () => Date.parse("2026-12-07T12:00:00Z");
+  const usd = await C.gastoDesde("2026-12-01T15:00:00Z", { adminKey: "adm", fetchImpl: fx, ahora });
+  check(
+    "servidor: suma el informe de costos de Anthropic (centavos, todas las páginas) desde el día del saldo",
+    usd === 2.5 &&
+      pedidos.length === 2 &&
+      pedidos[0].key === "adm" &&
+      /cost_report\?starting_at=2026-12-01T00%3A00%3A00.000Z/.test(pedidos[0].u) &&
+      /bucket_width=1d/.test(pedidos[0].u),
+    usd + " " + JSON.stringify(pedidos),
+  );
+  const rq = (h = {}) => new Request("https://x/api/creditos?desde=2026-12-01T15:00:00Z", { headers: h });
+  const sinAdmin = await (
+    await C.manejar(rq({ "x-kal-clave": "k" }), { env: { ANALISTA_CLAVE: "k" }, ahora })
+  ).json();
+  const malo = await C.manejar(rq({ "x-kal-clave": "x" }), { env: { ANALISTA_CLAVE: "k" }, ahora });
+  const real = await (
+    await C.manejar(rq({ "x-kal-clave": "k" }), {
+      env: { ANALISTA_CLAVE: "k", ANTHROPIC_ADMIN_KEY: "adm" },
+      fetchImpl: fx,
+      ahora,
+    })
+  ).json();
+  check(
+    "servidor: sin clave de administrador dice que no está disponible; con código malo no responde; con ella da el gasto",
+    sinAdmin.disponible === false && malo.status === 401 && real.disponible === true && real.usd === 2.5,
+    JSON.stringify({ sinAdmin, real }),
+  );
+
+  const { ctx, page } = await open(baseDb());
+  await page.evaluate(() => localStorage.setItem("kal_analista_v1", JSON.stringify({ clave: "secreto" })));
+  await page.reload();
+  await page.waitForTimeout(400);
+  await view(page, "analyst");
+  check(
+    "sin saldo escrito pregunta cuánto queda",
+    /¿Cuánto saldo te queda\?/.test(await page.$eval("#iaCredit", (e) => e.innerText)),
+  );
+  await page.fill("#crBase", "5");
+  await tap(page, "[data-cr-base]");
+  await page.waitForTimeout(150);
+  await page.evaluate(() => recordAnalystSpend(0.3));
+  const c1 = await page.$eval("#iaCredit", (e) => e.innerText.replace(/\s+/g, " "));
+  check(
+    "descuenta cada análisis: US$5 − 0.30 = US$4.70 (≈ L 122), estimado, y para cuántos análisis alcanza",
+    /US\$4\.70/.test(c1) && /L 122/.test(c1) && /estimado/.test(c1) && /Alcanza para ≈ 15 análisis/.test(c1),
+    c1,
+  );
+  await tap(page, "[data-cr-toggle]");
+  await page.fill("#crBuy", "10");
+  await tap(page, "[data-cr-buy]");
+  await page.waitForTimeout(100);
+  check(
+    "«Agregar compra» suma los créditos comprados",
+    /US\$14\.70/.test(await page.$eval("#iaCredit", (e) => e.innerText)),
+  );
+  await page.evaluate(() => recordAnalystSpend(14.6));
+  const c2 = await page.evaluate(() => ({
+    low: $("iaCredit").classList.contains("is-low"),
+    t: $("iaCredit").innerText.replace(/\s+/g, " "),
+  }));
+  check(
+    "con menos de US$1 avisa que queda poco",
+    c2.low && /Queda poco saldo/.test(c2.t),
+    JSON.stringify(c2),
+  );
+  const msgs = [];
+  page.on("dialog", (d) => msgs.push(d.message()));
+  await page.evaluate(() => confirmAnalysisCost("seleccion", 4));
+  check(
+    "antes de un análisis que no alcanza, pregunta",
+    msgs.some((m) => /saldo de créditos estimado es US\$0\.10/.test(m)),
+    msgs.join(" | "),
+  );
+  await page.reload();
+  await page.waitForTimeout(400);
+  await view(page, "analyst");
+  check(
+    "el saldo se guarda en el teléfono",
+    /US\$0\.10/.test(await page.$eval("#iaCredit", (e) => e.innerText)),
+  );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }
