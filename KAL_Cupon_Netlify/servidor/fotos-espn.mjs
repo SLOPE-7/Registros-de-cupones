@@ -66,7 +66,11 @@ async function wikiSearch(q, fetchImpl) {
     signal: AbortSignal.timeout(6000),
   });
   if (!r.ok) throw Error("Wikipedia respondió " + r.status);
-  return parseWikiSearch(await r.json());
+  const j = await r.json();
+  wikiSearch.last = Object.values(j?.query?.pages || {})
+    .slice(0, 4)
+    .map((p) => [p.title, p.description, p.thumbnail?.source]);
+  return parseWikiSearch(j);
 }
 
 export default async function fotosEspn(request, { fetchImpl = fetch } = {}) {
@@ -122,7 +126,7 @@ export default async function fotosEspn(request, { fetchImpl = fetch } = {}) {
   const data = {
     players,
     ...(players.length || !lastError ? {} : { error: lastError }),
-    ...(new URL(request.url).searchParams.get("diag") ? { diag: { found: ok.length, ok, wiki: wiki.length } } : {}),
+    ...(new URL(request.url).searchParams.get("diag") ? { diag: { found: ok.length, ok, wiki: wiki.length, raw: wikiSearch.last, err: lastError } } : {}),
   };
   if (players.length) {
     cache.set(key, { until: Date.now() + 6 * 3600000, data });
