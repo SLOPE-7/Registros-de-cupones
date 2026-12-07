@@ -244,13 +244,18 @@ async function cloudPull() {
     delete remote._kalImages;
     db = mergeDatabases(db, remote);
     db.coupons = sanitizeCoupons(db.coupons);
+    // Sin la copia del teléfono, lo de la nube es lo que hay: ya se puede guardar.
+    if (kalDbPending && db.coupons.length) {
+      kalDbPending = false;
+      if (typeof kalMigrate === "function") kalMigrate();
+    }
     writeDbLocal(true);
     renderAll();
   }
   await cloudPush();
 }
 async function cloudPush() {
-  if (!cloudSession) return;
+  if (!cloudSession || kalDbPending) return;
   const c = cloudCfg(),
     r = await cloudRequest(c.url + "/rest/v1/kal_user_data?on_conflict=user_id", {
       method: "POST",

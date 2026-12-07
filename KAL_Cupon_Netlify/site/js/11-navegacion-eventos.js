@@ -698,8 +698,13 @@ document.body.addEventListener("click", (e) => {
 var kalLoadedState = { found: false, savedAt: null };
 try {
   const saved = localStorage.getItem(KEY);
-  if (saved) {
-    const d = readDbStorage(saved);
+  const parsedSaved = saved ? readDbStorage(saved) : null;
+  if (parsedSaved?.enIdb) {
+    // Los datos están en el almacenamiento grande: se cargan en un momento (recoverFromMirror).
+    kalDbPending = true;
+    kalLoadedState = { found: false, savedAt: parsedSaved.savedAt || null };
+  } else if (saved) {
+    const d = parsedSaved;
     kalLoadedState = { found: true, savedAt: d.savedAt || null };
     db = {
       coupons: sanitizeCoupons(d.coupons),

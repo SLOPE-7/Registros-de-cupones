@@ -502,7 +502,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "47");
+        localStorage.setItem("kal_version_vista", "48");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9052,6 +9052,40 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     lz.plain > 1500000 && lz.lz && lz.stored < lz.plain / 4 && lz2.n === lz.n && lz2.last === "Grande 799",
     JSON.stringify({ ...lz, ...lz2 }),
   );
+  // V48 · Si ni comprimido cabe: los datos pasan al almacenamiento grande (IndexedDB) y al abrir se cargan de ahí
+  const big = await page.evaluate(async () => {
+    const orig = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k === "kal_coupon_organizer_v2" && String(v).length > 1000) throw new Error("QuotaExceededError");
+      return orig.call(this, k, v);
+    };
+    db.coupons[0].name = "En grande";
+    save();
+    await new Promise((r) => setTimeout(r, 2500));
+    const raw = localStorage.getItem("kal_coupon_organizer_v2");
+    const m = await idbGet("espejo");
+    return { raw, n: db.coupons.length, mirror: JSON.parse(m.data).coupons.length };
+  });
+  await page.reload();
+  await page.waitForTimeout(2000);
+  const big2 = await page.evaluate(() => ({
+    n: db.coupons.length,
+    name: db.coupons[0]?.name,
+    pending: kalDbPending,
+  }));
+  check(
+    "almacenamiento lleno: los datos pasan al almacenamiento grande y al volver a abrir están todos",
+    JSON.parse(big.raw).enIdb === true &&
+      big.mirror === big.n &&
+      big2.n === big.n &&
+      big2.name === "En grande" &&
+      big2.pending === false,
+    JSON.stringify({ raw: big.raw, ...big2, n0: big.n, mirror: big.mirror }),
+  );
+  await view(page, "settings");
+  await page.evaluate(() => renderSnapshotBox());
+  await page.waitForTimeout(300);
+  check("Ajustes: botón «Guardar respaldo en OneDrive / Archivos»", !!(await page.$("[data-backup-share]")));
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

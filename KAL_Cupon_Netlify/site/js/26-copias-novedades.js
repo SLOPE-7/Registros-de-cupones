@@ -56,6 +56,7 @@ function queueMirror() {
   mirrorTimer = setTimeout(() => mirrorNow().catch(() => {}), 1200);
 }
 async function mirrorNow() {
+  if (kalDbPending) return;
   await idbSet("espejo", { savedAt: db.savedAt || new Date().toISOString(), data: JSON.stringify(db) });
 }
 function normalizedDb(d) {
@@ -73,14 +74,31 @@ function normalizedDb(d) {
   };
 }
 // Al abrir: si el espejo es más nuevo que lo guardado (o no hay nada guardado), se recupera.
-async function recoverFromMirror() {
+async function recoverFromMirror(intento = 0) {
   let m;
   try {
     m = await idbGet("espejo");
   } catch {
+    // Con los datos en el almacenamiento grande no se sigue sin ellos: se reintenta.
+    if (kalDbPending && intento < 5) {
+      await new Promise((r) => setTimeout(r, 1500));
+      return recoverFromMirror(intento + 1);
+    }
     return false;
   }
+  if (kalDbPending && m?.data) {
+    try {
+      db = normalizedDb(JSON.parse(m.data));
+      db.coupons = sanitizeCoupons(db.coupons);
+      kalDbPending = false;
+      if (typeof kalMigrate === "function") kalMigrate();
+      renderAll();
+      return true;
+    } catch {}
+  }
   if (!m?.data) {
+    // Sin copia y sin nube no hay de dónde cargar: se deja guardar de nuevo. Con nube, la sincronización los trae.
+    if (kalDbPending && !cloudSession) kalDbPending = false;
     if (db.coupons.length) queueMirror();
     return false;
   }
@@ -173,10 +191,25 @@ async function restoreSnapshot(id) {
     }
   toast("Copia restaurada: " + db.coupons.length + " cupones en este teléfono" + nube + ".");
 }
+// Comparte el archivo (Guardar en Archivos → OneDrive, iCloud…) o, si el navegador no puede, lo descarga.
+function shareBackupFile(name, text) {
+  try {
+    const file = new File([text], name, { type: "application/json" });
+    if (navigator.canShare?.({ files: [file] }))
+      return navigator.share({ files: [file], title: "Respaldo KAL" }).catch((e) => {
+        if (e?.name !== "AbortError") download(name, text);
+      });
+  } catch {}
+  download(name, text);
+}
 async function downloadSnapshot(id) {
   const snap = (await snapshots()).find((s) => s.id === id);
-  if (snap) download("KAL-copia-" + snap.at.slice(0, 10) + ".json", snap.data);
+  if (snap) shareBackupFile("KAL-copia-" + snap.at.slice(0, 10) + ".json", snap.data);
 }
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-backup-share]")) return;
+  shareBackupFile("KAL-respaldo-" + localISODate() + ".json", JSON.stringify(backupPayload()));
+});
 async function renderSnapshotBox() {
   const el = $("snapshotBox");
   if (!el) return;
@@ -213,12 +246,23 @@ async function renderSnapshotBox() {
           .join("") +
         "</div>"
       : '<div class="empty small">Aún no hay copias.</div>') +
-    '<button type="button" class="btn" data-snap-now>🛟 Crear copia ahora</button>';
+    '<button type="button" class="btn" data-snap-now>🛟 Crear copia ahora</button>' +
+    '<button type="button" class="btn" data-backup-share>📤 Guardar respaldo en OneDrive / Archivos</button>' +
+    '<p class="small muted">En el menú de compartir elige «Guardar en Archivos» y luego la carpeta de OneDrive (o iCloud). Para volver a cargarlo: Ajustes → Importar respaldo.</p>';
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "47";
+const APP_VERSION = "48";
 const NOVEDADES = [
+  {
+    v: "48",
+    titulo: "📦 Más espacio y respaldo en OneDrive",
+    items: [
+      "Si el espacio normal (5 MB) se llena, tus datos pasan solos al almacenamiento grande del teléfono: ya no hay límite práctico.",
+      "Al abrir, la app carga primero tus datos del teléfono y después sincroniza con la nube (nunca sube una base vacía).",
+      "Ajustes → Copias: «📤 Guardar respaldo en OneDrive / Archivos» abre el menú de compartir. Elige «Guardar en Archivos» y la carpeta de OneDrive.",
+    ],
+  },
   {
     v: "47",
     titulo: "🗜️ Tus cupones ocupan mucho menos",

@@ -74,6 +74,10 @@ const validTeamLogo = (s) => {
 const LZ_MARK = "LZ1:",
   LZ_FROM = 1500000; // caracteres de JSON a partir de los que se comprime
 let dbLzTimer = null;
+// V48 · Si ni comprimidos caben, los datos viven en el almacenamiento grande del teléfono (IndexedDB) y aquí
+// solo queda una nota {"enIdb":true}. Mientras se cargan al abrir (kalDbPending) NO se guarda nada: así nunca se
+// escribe una base vacía encima de tus datos.
+var kalDbPending = false;
 function readDbStorage(raw) {
   if (!raw) return null;
   if (raw.startsWith(LZ_MARK)) return JSON.parse(LZString.decompressFromUTF16(raw.slice(LZ_MARK.length)));
@@ -82,22 +86,29 @@ function readDbStorage(raw) {
 function flushDbCompressed() {
   clearTimeout(dbLzTimer);
   dbLzTimer = null;
+  if (kalDbPending) return false;
   try {
     localStorage.setItem(KEY, LZ_MARK + LZString.compressToUTF16(JSON.stringify(db)));
     return true;
   } catch {
-    if (typeof mirrorNow === "function") mirrorNow().catch(() => {});
-    if (!save.warned) {
-      save.warned = true;
-      toast(
-        "Espacio principal lleno: tus datos quedaron en la copia del teléfono. Toca «Liberar espacio» en Ajustes.",
-      );
-    }
-    return false;
+    return useBigStorage();
   }
 }
 // now=true: escribe ya (al arrancar, restaurar, sincronizar); si no, la versión comprimida espera 700 ms.
+function useBigStorage() {
+  if (typeof mirrorNow !== "function") return false;
+  mirrorNow().catch(() => {});
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ enIdb: true, savedAt: db.savedAt || null }));
+  } catch {}
+  if (!useBigStorage.told) {
+    useBigStorage.told = true;
+    toast("📦 Tus datos ahora se guardan en el almacenamiento grande del teléfono (sin límite de 5 MB).");
+  }
+  return true;
+}
 function writeDbLocal(now = false) {
+  if (kalDbPending) return false;
   const s = JSON.stringify(db);
   if (s.length < LZ_FROM) {
     try {
@@ -116,6 +127,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden" && dbLzTimer) flushDbCompressed();
 });
 function save() {
+  if (kalDbPending) return false; // aún cargando del almacenamiento grande
   db.savedAt = new Date().toISOString();
   if (typeof queueMirror === "function") queueMirror();
   if (!writeDbLocal()) {

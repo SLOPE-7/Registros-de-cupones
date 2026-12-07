@@ -26,6 +26,7 @@ const fmtSize = (b) =>
 
 // Devuelve cuántos bytes liberó. Con deep=true también vacía la caché de búsquedas.
 function compactData(deep = false) {
+  if (kalDbPending) return 0;
   const before = storageUsage().bytes;
   const keep = new Set(db.coupons.slice(0, KEEP_RAW).map((c) => c.id));
   db.coupons.forEach((c) => {

@@ -723,3 +723,12 @@ VERSIÓN 47 — DATOS COMPRIMIDOS (site/js/00-lz-string.js, 01-nucleo.js)
   compressToUTF16. writeDbLocal(now): la versión comprimida se escribe 700 ms después del último cambio, al ocultar
   la app (visibilitychange/pagehide) o al momento (now=true: arranque, nube, restaurar, limpieza).
   readDbStorage() lee los dos formatos. El espejo de IndexedDB y la nube siguen en JSON normal.
+
+VERSIÓN 48 — ALMACENAMIENTO GRANDE Y RESPALDO A ONEDRIVE (01-nucleo.js, 11, 26, 09, 99)
+- Si ni la versión comprimida cabe en localStorage, useBigStorage(): los datos quedan en el espejo de IndexedDB
+  ("kal-copias"/"kv"/"espejo") y en localStorage solo queda {"enIdb":true,"savedAt":…}.
+- Al abrir con esa nota: kalDbPending = true → save/writeDbLocal/mirrorNow/compactData/cloudPush no hacen nada hasta
+  que recoverFromMirror() carga el espejo (reintenta si IndexedDB falla) o cloudPull trae cupones. Luego kalMigrate().
+- 99-arranque: cloudPull espera a recoverFromMirror (kalReady), así nunca se mezcla una base a medio cargar.
+- Ajustes → Copias: [data-backup-share] comparte KAL-respaldo-AAAA-MM-DD.json con navigator.share (iOS: Guardar en
+  Archivos → OneDrive/iCloud); si no se puede, lo descarga. Las copias ⬇ usan lo mismo. Se recupera con Importar respaldo.

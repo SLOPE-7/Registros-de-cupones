@@ -13,25 +13,30 @@ syncAlerts().catch(() => {});
 }
 $("raw").value = localStorage.getItem(DRAFT) || "";
 cleanSavedPlayerNames();
-if (migrateEarlyPayout()) save();
-if (migrateInlineImages()) save();
-if (migrateProgressToStats()) save();
-if (migrateCompetitionNames()) save();
-if (unifyFixtureTimes()) save();
-if (recheckOfficialPlayers()) save();
+// Arreglos de datos al abrir (también se corren cuando los datos llegan del almacenamiento grande).
+function kalMigrate() {
+  if (migrateEarlyPayout()) save();
+  if (migrateInlineImages()) save();
+  if (migrateProgressToStats()) save();
+  if (migrateCompetitionNames()) save();
+  if (unifyFixtureTimes()) save();
+  if (recheckOfficialPlayers()) save();
+}
+if (!kalDbPending) kalMigrate();
 indexSavedCrests();
 autoCompact();
 renderAll();
 if (!importarDeFavorito()) restoreDraftState();
 resumeAnalystJob();
 hideSplash();
-recoverFromMirror()
-  .then(() => autoSnapshot())
-  .catch(() => {});
+// Primero los datos del teléfono; después la nube (así nunca se mezcla ni se sube una base a medio cargar).
+const kalReady = recoverFromMirror().catch(() => false);
+kalReady.then(() => autoSnapshot()).catch(() => {});
 setTimeout(maybeShowNews, 1200);
 initCrestImageCache();
 if (cloudSession) {
-  cloudPull()
+  kalReady
+    .then(() => cloudPull())
     .then(() => cloudMsg("Cuenta sincronizada: " + (cloudSession.user.email || "")))
     .catch((e) => cloudMsg("No se pudo sincronizar: " + e.message));
   setInterval(() => cloudPull().catch(() => {}), 60000);
