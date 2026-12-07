@@ -502,7 +502,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "48");
+        localStorage.setItem("kal_version_vista", "49");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9085,6 +9085,16 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
   await view(page, "settings");
   await page.evaluate(() => renderSnapshotBox());
   await page.waitForTimeout(300);
+  const srch = await page.evaluate(() =>
+    playerPhotoSearchLink({ name: "Vinícius Júnior", club: "Real Madrid" }),
+  );
+  check(
+    "Logos: «🔎 Buscar foto» abre Google Imágenes con nombre y club",
+    /tbm=isch/.test(srch) &&
+      /Vin%C3%ADcius%20J%C3%BAnior%20Real%20Madrid/.test(srch) &&
+      /target="_blank"/.test(srch),
+    srch,
+  );
   check("Ajustes: botón «Guardar respaldo en OneDrive / Archivos»", !!(await page.$("[data-backup-share]")));
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

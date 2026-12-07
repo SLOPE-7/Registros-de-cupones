@@ -1073,6 +1073,16 @@ function leagueCard(x, index) {
     options: '<div class="logo-options" id="league-options-' + index + '"></div>',
   });
 }
+// V49 · Abre Google Imágenes con el nombre (y club) ya escrito; luego «Guardar en Fotos» y «📷 Subir foto».
+function playerPhotoSearchLink(item) {
+  const club = /^Equipo \(/.test(item.club || "") ? "" : item.club || "";
+  const q = [item.name, club, "futbolista"].filter(Boolean).join(" ");
+  return (
+    '<a class="btn sm" data-player-search target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?tbm=isch&q=' +
+    esc(encodeURIComponent(q)) +
+    '" title="Buscar foto en Google Imágenes">🔎 Buscar foto</a>'
+  );
+}
 function playerCard(item) {
   const has = !!item.photo,
     open = 'data-pp-open="' + esc(item.id) + '"';
@@ -1103,6 +1113,7 @@ function playerCard(item) {
         'data-player-upload="' + esc(item.id) + '" title="Subir foto del teléfono"',
         "📷 Subir foto",
       ) +
+      playerPhotoSearchLink(item) +
       (has && item.savedKey
         ? lgBtn("", 'data-player-photo-remove="' + esc(item.savedKey) + '"', "Quitar foto")
         : "") +

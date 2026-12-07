@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "48";
+const APP_VERSION = "49";
 const NOVEDADES = [
+  {
+    v: "49",
+    titulo: "🔎 Buscar fotos de jugadores",
+    items: [
+      "En Logos, cada jugador tiene «🔎 Buscar foto»: abre Google Imágenes con su nombre y club ya escritos.",
+      "Mantén el dedo sobre la foto → «Guardar en Fotos», vuelve a la app y toca «📷 Subir foto». La app la recorta en cuadrado y la deja ligera.",
+    ],
+  },
   {
     v: "48",
     titulo: "📦 Más espacio y respaldo en OneDrive",

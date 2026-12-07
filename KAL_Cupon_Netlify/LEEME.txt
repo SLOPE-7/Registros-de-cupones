@@ -732,3 +732,7 @@ VERSIÓN 48 — ALMACENAMIENTO GRANDE Y RESPALDO A ONEDRIVE (01-nucleo.js, 11, 2
 - 99-arranque: cloudPull espera a recoverFromMirror (kalReady), así nunca se mezcla una base a medio cargar.
 - Ajustes → Copias: [data-backup-share] comparte KAL-respaldo-AAAA-MM-DD.json con navigator.share (iOS: Guardar en
   Archivos → OneDrive/iCloud); si no se puede, lo descarga. Las copias ⬇ usan lo mismo. Se recupera con Importar respaldo.
+
+VERSIÓN 49 — BUSCAR FOTO DE JUGADOR (07-logos-jugadores.js)
+- playerPhotoSearchLink(item): enlace [data-player-search] a Google Imágenes (nombre + club + "futbolista") en cada
+  tarjeta de jugador de Logos, junto a «📷 Subir foto».
