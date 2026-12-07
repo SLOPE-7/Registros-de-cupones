@@ -235,7 +235,8 @@ function statsPlayers(fk) {
     out.set(k, e);
   };
   (st?.tracked || []).forEach((t) => follow(t.name, t.side, true));
-  (st?.scorers || []).forEach((s) => follow(s.name, s.side, false));
+  // Goleadores de ESPN no son jugadores tuyos: solo los que anotaste a mano.
+  if (!st?.oficial) (st?.scorers || []).forEach((s) => follow(s.name, s.side, false));
   return out;
 }
 // Equipo de un jugador en este partido: el que anotaste, el que sale del código del mercado "(FRA)" o null.

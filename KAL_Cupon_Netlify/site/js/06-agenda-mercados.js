@@ -115,6 +115,7 @@ function agendaInRange(g, range, date) {
   const t = isoDay(today),
     tm = isoDay(new Date(today.getTime() + 86400000)),
     wk = isoDay(new Date(today.getTime() + 6 * 86400000));
+  if (range === "yesterday") return iso === isoDay(new Date(today.getTime() - 86400000));
   if (range === "today") return iso === t;
   if (range === "tomorrow") return iso === tm;
   if (range === "week") return iso >= t && iso <= wk;
@@ -190,6 +191,8 @@ function renderCalendar() {
   let shown = inRange
     .filter((g) => {
       // V44: lo de hoy que ya terminó se queda a la vista con su resultado, aunque el filtro sea «Solo pendientes».
+      // «Ayer» siempre muestra todo (ya se jugó).
+      if (agendaRange === "yesterday" && !date) return true;
       if (
         filter === "pending" &&
         g.allDone &&

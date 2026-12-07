@@ -205,8 +205,19 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "44";
+const APP_VERSION = "45";
 const NOVEDADES = [
+  {
+    v: "45",
+    titulo: "📸 Fotos de jugadores y estadísticas de ayer",
+    items: [
+      "En 🏁 Final cada jugador sale con su foto (de ESPN). Tus jugadores sin foto en Logos la toman sola.",
+      "«Más jugadores (ESPN)» ya no se cierra solo mientras lo ves.",
+      "En Logos, Marcador y tus registros solo salen tus jugadores (los de tus mercados y los que sigues), no todos los goleadores de ESPN. Lo mismo con los clubes: los de tus cupones y los que sigues en ⭐ Seguimiento.",
+      "Agenda: nuevo botón «Ayer» con los resultados y datos de los partidos de ayer.",
+      "Las estadísticas oficiales llegan más rápido: hasta 8 partidos por vuelta y, si faltan más, otra vuelta al minuto.",
+    ],
+  },
   {
     v: "44",
     titulo: "💡 Lectura automática y resultados en la Agenda",

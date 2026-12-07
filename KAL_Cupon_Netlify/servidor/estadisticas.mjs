@@ -105,6 +105,9 @@ export function resumir(d) {
       jugadores.push({
         nombre: p.athlete?.displayName || "",
         lado,
+        ...(/^https:\/\/a\.espncdn\.com\//.test(p.athlete?.headshot?.href || "")
+          ? { foto: p.athlete.headshot.href }
+          : {}),
         ...(p.starter ? { titular: true } : {}),
         ...(p.subbedIn ? { entro: true } : {}),
         ...(p.subbedOut ? { salio: true } : {}),
@@ -184,7 +187,7 @@ export async function estadisticas(request, { store, fetchImpl = fetch } = {}) {
         estado: ev.estado,
         motivo: ev.estado === "in" ? "El partido todavía se está jugando." : "El partido aún no termina.",
       });
-    const clave = "est:" + ev.id;
+    const clave = "est2:" + ev.id; // est2: con fotos de los jugadores
     let r = memoria.get(clave)?.v;
     if (!r && store) r = await store.get(clave).catch(() => null);
     if (!r) {

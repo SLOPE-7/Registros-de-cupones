@@ -26,8 +26,12 @@ function collectLogoTeams() {
   };
   db.coupons.forEach((c) => (c.fixtures || []).forEach(addFixture));
   draftSelections.forEach(addFixture);
+  // Escudos guardados sin cupón: solo los clubes que sigues en ⭐ Seguimiento.
+  const followed = new Set(
+    (db.seguimiento?.equipos || []).map((n) => savedCrestKey("team", String(n?.name || n))),
+  );
   Object.entries(dir).forEach(([key, item]) => {
-    if (key.startsWith("team:")) add(item?.name, item?.country, item?.url);
+    if (key.startsWith("team:") && followed.has(key)) add(item?.name, item?.country, item?.url);
   });
   return [...teams.values()].sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
@@ -779,7 +783,8 @@ function collectPlayerBets() {
     if (!info) return;
     [
       ...(Array.isArray(st?.tracked) ? st.tracked : []),
-      ...(Array.isArray(st?.scorers) ? st.scorers : []),
+      // Goleadores: solo los que anotaste tú. Los de ESPN no son jugadores que sigues.
+      ...(Array.isArray(st?.scorers) && !st?.oficial ? st.scorers : []),
     ].forEach((t) => {
       if (!t?.name || !(t.side === "home" || t.side === "away")) return;
       const club = info.f[t.side] || "",
@@ -811,8 +816,17 @@ function collectPlayerBets() {
       };
     });
   });
+  // Guardados sin cupón: solo si los sigues en ⭐ Seguimiento.
+  const followedPlayers = db.seguimiento?.jugadores || [];
   Object.entries(dir)
-    .filter(([key, item]) => key.startsWith("player:") && item?.name)
+    .filter(
+      ([key, item]) =>
+        key.startsWith("player:") &&
+        item?.name &&
+        followedPlayers.some((n) =>
+          [item.name, ...(item.aliases || [])].some((a) => samePlayerName(String(n?.name || n), a)),
+        ),
+    )
     .sort(
       (a, b) =>
         Number(!!(b[1].photo || b[1].url)) - Number(!!(a[1].photo || a[1].url)) ||

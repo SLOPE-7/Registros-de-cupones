@@ -11,6 +11,7 @@
 const OF_KEY = "kal_oficial_intentos"; // { fk: { n, at, motivo } } solo en este teléfono
 const OF_ESPERA = 115 * 60000; // se pide 1 h 55 min después del inicio
 const OF_DIAS = 7; // partidos de hasta 7 días atrás
+const OF_POR_VUELTA = 8; // partidos pedidos por vuelta
 let ofBusy = false;
 
 const ofTries = () => {
@@ -168,6 +169,7 @@ function ofBuildStats(base, o, players) {
     p: ofNum(j.aPuerta),
     am: ofNum(j.amarillas),
     r: ofNum(j.rojas),
+    ...(/^https:\/\/a\.espncdn\.com\//.test(j.foto || "") ? { f: j.foto } : {}),
   }));
   st.oficial = {
     fuente: o.fuente || "ESPN",
@@ -182,7 +184,7 @@ function ofBuildStats(base, o, players) {
     tiros: { home: ofNum(o.local?.tiros), away: ofNum(o.visitante?.tiros) },
     aPuerta: { home: ofNum(o.local?.aPuerta), away: ofNum(o.visitante?.aPuerta) },
     posesion: { home: ofNum(o.local?.posesion), away: ofNum(o.visitante?.posesion) },
-    v: 2,
+    v: 3,
     at: new Date().toISOString(),
   };
   st.updatedAt = st.oficial.at;
@@ -359,7 +361,9 @@ async function ofFetch(fk, f, { auto = true } = {}) {
   save();
   const n = ofSettle(fk);
   if (!n) renderAll();
+  ofSavePhotos(fk, f);
   const score = f.home + " " + o.local.goles + "–" + o.visitante.goles + " " + f.away;
+  if (auto && !n && !missing.length) return { ok: true, n, missing, auto };
   toast(
     "📊 Estadísticas oficiales: " +
       score +
@@ -367,6 +371,71 @@ async function ofFetch(fk, f, { auto = true } = {}) {
       (missing.length ? " · no encontré a " + missing.slice(0, 2).join(", ") : ""),
   );
   return { ok: true, n, missing, auto };
+}
+
+// Fotos de ESPN: tus jugadores (mercados y los que sigues) sin foto en Logos la toman sola, si la imagen existe.
+async function ofSavePhotos(fk, f) {
+  const of = db.stats?.[fk]?.oficial;
+  if (!of?.jugadores?.some((j) => j.f) || typeof setPlayerPhoto !== "function") return 0;
+  const list = of.jugadores.map((j) => ({ ...j, nombre: j.n, lado: j.l })),
+    dir = readCrestDirectory();
+  let n = 0;
+  for (const [, pl] of statsPlayers(fk)) {
+    if (!pl.lines && !pl.tracked) continue;
+    const j = ofFindPlayer(list, pl.name);
+    if (!j?.f) continue;
+    const club = f[j.l === "away" ? "away" : "home"] || "",
+      saved = findSavedPlayer(pl.name, club, dir) || findSavedPlayer(j.n, club, dir);
+    if (saved && (saved[1].photo || saved[1].url)) continue;
+    try {
+      if (!(await loadCrestImage(j.f))) continue;
+    } catch {
+      continue;
+    }
+    setPlayerPhoto({ name: pl.name, club, photo: j.f, aliases: [j.n] });
+    n++;
+  }
+  if (n) renderAll();
+  return n;
+}
+// Partidos que ya tenían datos oficiales sin fotos (antes de la V45): se piden una vez más solo por las fotos.
+async function ofPhotoRefresh(max = 4) {
+  const now = Date.now();
+  let i = 0;
+  for (const c of db.coupons)
+    for (const f of c.fixtures) {
+      const fk = fixtureKey(f),
+        of = db.stats?.[fk]?.oficial;
+      if (!of || of.v >= 3 || i >= max) continue;
+      const k = kickoffDate(f);
+      if (k && now - k.getTime() > OF_DIAS * 864e5) {
+        of.v = 3;
+        continue;
+      }
+      i++;
+      try {
+        const r = await fetch(
+          "/api/estadisticas?" + new URLSearchParams({ home: f.home, away: f.away, date: scheduleISO(f) }),
+          { cache: "no-store" },
+        );
+        const o = await r.json();
+        if (!o.disponible) {
+          of.v = 3;
+          continue;
+        }
+        const fotos = new Map(
+          (o.jugadores || []).filter((j) => j.foto).map((j) => [crestNorm(j.nombre), j.foto]),
+        );
+        of.jugadores.forEach((j) => {
+          const u = fotos.get(crestNorm(j.n));
+          if (u && /^https:\/\/a\.espncdn\.com\//.test(u)) j.f = u;
+        });
+        of.v = 3;
+        save();
+        await ofSavePhotos(fk, f);
+      } catch {}
+    }
+  if (i) renderAll();
 }
 
 // Revisa los partidos terminados (al abrir la app y cada 10 min). Como mucho 3 por vuelta.
@@ -380,10 +449,14 @@ async function ofSweep() {
       ofSaveTries(tries);
     };
     let i = 0;
-    for (const [fk, f] of ofCandidates()) {
-      if (i++ >= 3) break;
+    const cands = ofCandidates();
+    for (const [fk, f] of cands) {
+      if (i++ >= OF_POR_VUELTA) break;
       await ofFetch(fk, f).catch(() => fail(fk));
     }
+    // Quedan más (ayer y hoy, con muchos partidos): otra vuelta en 1 minuto, no en 10.
+    if (cands.size > OF_POR_VUELTA) setTimeout(ofSweep, 60000);
+    await ofPhotoRefresh();
     i = 0;
     for (const [gk, g] of ofPickGroups()) {
       if (i++ >= 3) break;
@@ -420,6 +493,33 @@ const fsFixture = () => {
     : null;
 };
 
+// Foto del jugador (ESPN o la guardada en Logos); sin foto, sus iniciales.
+let fsMoreOpen = false;
+document.addEventListener(
+  "toggle",
+  (e) => {
+    if (e.target?.matches?.("[data-fs-more]")) fsMoreOpen = e.target.open;
+  },
+  true,
+);
+function fsAvatar(url, name) {
+  const ini = esc(
+    String(name || "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join("")
+      .toUpperCase(),
+  );
+  return (
+    '<span class="fs-ava" aria-hidden="true"><b>' +
+    ini +
+    "</b>" +
+    (url ? '<img src="' + esc(url) + '" alt="" loading="lazy" onerror="this.remove()">' : "") +
+    "</span>"
+  );
+}
 function finalStatsHtml(f) {
   const fk = fixtureKey(f),
     st = db.stats?.[fk],
@@ -536,9 +636,12 @@ function finalStatsHtml(f) {
       if (ofp) taken.add(crestNorm(ofp.n));
       return (
         '<div class="fs-prow"><span class="fs-pname">' +
+        fsAvatar(ofp?.f || resolveImage(pl.photo || ""), pl.name) +
+        '<span class="fs-pinfo"><span>' +
         esc(pl.name) +
-        (of && miss.includes(pk) ? ' <small class="fs-nf">no encontrado</small>' : "") +
         "</span>" +
+        (of && miss.includes(pk) ? '<small class="fs-nf">no encontrado</small>' : "") +
+        "</span></span>" +
         '<span class="fs-v is-ro">' +
         (unknown && !goals ? "—" : goals) +
         "</span>" +
@@ -562,14 +665,16 @@ function finalStatsHtml(f) {
     .map(
       (j) =>
         '<div class="fs-prow is-ro"><span class="fs-pname">' +
+        fsAvatar(j.f, j.n) +
+        '<span class="fs-pinfo"><span>' +
         esc(j.n) +
         " <small>" +
         esc(j.l === "away" ? f.away : f.home) +
-        '</small><button type="button" class="fs-follow" data-fs-follow="' +
+        '</small></span><button type="button" class="fs-follow" data-fs-follow="' +
         esc(fk) +
         '" data-fs-name="' +
         esc(j.n) +
-        '">＋ Seguir</button></span>' +
+        '">＋ Seguir</button></span></span>' +
         ["g", "ti", "p"].map((x) => '<span class="fs-v is-ro">' + (j[x] ?? "—") + "</span>").join("") +
         '<span class="fs-v is-ro">' +
         (j.am == null && j.r == null ? "—" : (j.am || 0) + (j.r || 0)) +
@@ -599,7 +704,9 @@ function finalStatsHtml(f) {
       ? '<h4 class="fs-h">Tus jugadores</h4><div class="fs-players">' + phead + myRows + "</div>"
       : "") +
     (others
-      ? '<details class="fs-more"><summary>Más jugadores (' +
+      ? '<details class="fs-more" data-fs-more' +
+        (fsMoreOpen ? " open" : "") +
+        "><summary>Más jugadores (" +
         esc(of.fuente || "ESPN") +
         ')</summary><div class="fs-players">' +
         phead +
@@ -743,7 +850,7 @@ document.addEventListener("click", async (e) => {
 }
 
 setTimeout(ofSweep, 4000);
-setInterval(ofSweep, 10 * 60000);
+setInterval(ofSweep, 5 * 60000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") setTimeout(ofSweep, 1500);
 });

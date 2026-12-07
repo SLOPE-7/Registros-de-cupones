@@ -94,10 +94,12 @@ function buildRecords() {
       const k = crestNorm(t.name);
       if (k) inMatch.set(k, { name: t.name, side: t.side, tracked: true });
     });
-    scorers.forEach((s) => {
-      const k = crestNorm(s.name);
-      if (k && !inMatch.has(k)) inMatch.set(k, { name: s.name, side: s.side });
-    });
+    // Goleadores anotados a mano; los de ESPN solo cuentan para tus jugadores (no crean fichas nuevas).
+    if (!st.oficial)
+      scorers.forEach((s) => {
+        const k = crestNorm(s.name);
+        if (k && !inMatch.has(k)) inMatch.set(k, { name: s.name, side: s.side });
+      });
     for (const [k, info] of inMatch) {
       const p = st.players?.[k];
       const shots = p ? shotsOf(p) : 0,

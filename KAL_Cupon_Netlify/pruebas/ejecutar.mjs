@@ -268,6 +268,7 @@ const server = http.createServer((req, res) => {
         {
           nombre: "Jonathan David",
           lado: "home",
+          foto: "https://a.espncdn.com/i/headshots/soccer/players/full/123.png",
           titular: true,
           goles: 1,
           tiros: 2,
@@ -500,7 +501,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "44");
+        localStorage.setItem("kal_version_vista", "45");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -8508,7 +8509,10 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
         roster: [
           {
             starter: true,
-            athlete: { displayName: "Jonathan David" },
+            athlete: {
+              displayName: "Jonathan David",
+              headshot: { href: "https://a.espncdn.com/i/headshots/soccer/players/full/123.png" },
+            },
             stats: [
               { name: "appearances", value: 1 },
               { name: "totalShots", value: 2 },
@@ -8565,7 +8569,9 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       r1.jugadores.find((j) => j.nombre === "Jonathan David").lado === "away" &&
       r1.goles.length === 2 &&
       r1.goles[1].propia === true &&
-      guardado.has("est:77"),
+      r1.jugadores.find((j) => j.nombre === "Jonathan David").foto ===
+        "https://a.espncdn.com/i/headshots/soccer/players/full/123.png" &&
+      guardado.has("est2:77"),
     JSON.stringify(r1).slice(0, 400),
   );
   const r2 = await (
@@ -8837,6 +8843,52 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     ),
   );
   check("«Morgan Rogers» ya no toma los datos de «Morgan Gibbs-White»", mr === null, JSON.stringify(mr));
+  // V45 · fotos, «Más jugadores» abierto, solo tus jugadores y «Ayer»
+  await page.evaluate(() => openMatchDetails({ couponId: "E", fixtureIndex: 0 }));
+  await page.waitForTimeout(150);
+  await tap(page, '[data-match-tab="final"]');
+  await page.waitForTimeout(150);
+  const foto = await page.$$eval(".fs-prow .fs-ava img", (xs) => xs.map((x) => x.getAttribute("src")));
+  await page.evaluate(() => {
+    const d = document.querySelector("[data-fs-more]");
+    d.open = true;
+  });
+  await page.waitForTimeout(100);
+  await page.evaluate(() => renderAll());
+  await page.waitForTimeout(150);
+  const abierto = await page.evaluate(() => !!document.querySelector("[data-fs-more]")?.open);
+  check(
+    "🏁 Final: foto de ESPN del jugador y «Más jugadores» sigue abierto aunque la app se actualice",
+    foto.includes("https://a.espncdn.com/i/headshots/soccer/players/full/123.png") && abierto,
+    JSON.stringify({ foto, abierto }),
+  );
+  await page.evaluate(() => closeMatchDetails());
+  const solo = await page.evaluate(() => {
+    const f = db.coupons.find((c) => c.id === "E").fixtures[0];
+    return {
+      logos: collectPlayerBets().map((x) => x.name),
+      marcador: [...statsPlayers(fixtureKey(f)).values()].map((x) => x.name),
+      registros: [...buildRecords().players.values()].map((x) => x.name),
+    };
+  });
+  check(
+    "los goleadores de ESPN (Marc Pubill) no entran a Logos, Marcador ni registros; los que sigues sí",
+    !solo.logos.includes("Marc Pubill") &&
+      !solo.marcador.includes("Marc Pubill") &&
+      !solo.registros.includes("Marc Pubill") &&
+      solo.marcador.includes("Cucho Hernández") &&
+      solo.logos.includes("Cucho Hernández"),
+    JSON.stringify(solo),
+  );
+  const ayer = await page.evaluate(() => {
+    const d = new Date(Date.now() - 86400000),
+      iso = isoDay(d);
+    return (
+      agendaInRange({ f: { dateISO: iso, time: "10:00" } }, "yesterday") &&
+      !!document.querySelector('[data-agenda-range="yesterday"]')
+    );
+  });
+  check("Agenda: botón «Ayer» con los partidos de ayer", ayer);
 
   // Partido con datos incompletos: no inventa, cierra solo lo que se sabe y lo demás se anota a mano.
   await page.evaluate(

@@ -695,3 +695,14 @@ VERSIÓN 44 — LECTURA AUTOMÁTICA, AGENDA Y DUPLICADOS (site/js/51-lectura.js)
 - 📊 Resumen → 💡 Lectura automática: racha (G/E/P) y promedios de cada equipo, cómo vienen los jugadores de tus
   mercados y cuántas veces se habría cumplido cada línea en los últimos 5 registrados (sin contar este partido).
 - Rediseño de las tarjetas de registros (cabecera con botón Ficha a la derecha, cuadros de promedios).
+
+VERSIÓN 45 — FOTOS, AYER Y SOLO TUS JUGADORES
+- /api/estadisticas: cada jugador trae "foto" (a.espncdn.com/i/headshots/...). Caché del almacén: est2:<id>.
+  /api/logo acepta esas fotos.
+- oficial.jugadores[].f = foto; oficial.v = 3. ofPhotoRefresh() vuelve a pedir una vez los partidos con datos
+  oficiales sin fotos (hasta 7 días). ofSavePhotos() guarda en Logos la foto de tus jugadores sin foto (si carga).
+- 🏁 Final: avatar con foto o iniciales; «Más jugadores» recuerda si está abierto (fsMoreOpen).
+- Los goleadores de ESPN ya no entran a Logos, al Marcador ni a los registros (solo los anotados a mano en
+  partidos sin datos oficiales). Logos: guardados sin cupón solo si están en ⭐ Seguimiento (jugadores y clubes).
+- Agenda: chip «Ayer» (muestra todo lo de ayer). ofSweep: 8 partidos por vuelta, otra vuelta al minuto si quedan,
+  y cada 5 min.
