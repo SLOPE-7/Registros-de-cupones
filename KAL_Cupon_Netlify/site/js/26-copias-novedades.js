@@ -211,6 +211,7 @@ const NOVEDADES = [
     v: "45",
     titulo: "📸 Fotos de jugadores y estadísticas de ayer",
     items: [
+      "«＋ Seguir» pasa al jugador a «Tus jugadores» y además queda ⭐ en Seguimiento y en Logos.",
       "En 🏁 Final cada jugador sale con su foto (de ESPN). Tus jugadores sin foto en Logos la toman sola.",
       "«Más jugadores (ESPN)» ya no se cierra solo mientras lo ves.",
       "En Logos, Marcador y tus registros solo salen tus jugadores (los de tus mercados y los que sigues), no todos los goleadores de ESPN. Lo mismo con los clubes: los de tus cupones y los que sigues en ⭐ Seguimiento.",

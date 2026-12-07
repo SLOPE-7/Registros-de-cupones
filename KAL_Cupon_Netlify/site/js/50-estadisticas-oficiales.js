@@ -791,9 +791,10 @@ function fsFollow(fk, name) {
   if (j.p != null) p.onTarget = j.p;
   if (j.am != null || j.r != null) p.cards = (j.am || 0) + (j.r || 0);
   st.updatedAt = new Date().toISOString();
+  followInSeguimiento(j.n);
   save();
   renderAll();
-  toast("Siguiendo a " + j.n + ". Ya está en «Tus jugadores».");
+  toast("⭐ Siguiendo a " + j.n + ". Ya está en «Tus jugadores», en Logos y en Seguimiento.");
 }
 function fsAfterEdit(fk) {
   const st = db.stats[fk];

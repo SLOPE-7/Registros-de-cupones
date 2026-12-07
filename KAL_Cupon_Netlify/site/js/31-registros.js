@@ -424,6 +424,12 @@ function trackPlayer(fk, side) {
   });
 }
 // Empieza a seguir a un jugador en este partido, ligado al equipo (club o selección) del lado elegido.
+// Un jugador que sigues en un partido también queda ⭐ en Seguimiento (y en Logos para su foto).
+function followInSeguimiento(name) {
+  if (typeof segState !== "function" || !name) return;
+  const st = segState();
+  if (!isFollowed(st.jugadores, name)) st.jugadores.push(String(name).slice(0, 60));
+}
 function applyTrack(fk, side, rawName) {
   const name = String(rawName || "").trim();
   if (name.length < 3) return toast("Escribe al menos 3 letras.");
@@ -436,9 +442,10 @@ function applyTrack(fk, side, rawName) {
   st.players = st.players || {};
   st.players[k] = st.players[k] || { onTarget: 0, shots: 0 };
   st.updatedAt = new Date().toISOString();
+  followInSeguimiento(name);
   save();
   renderAll();
-  toast("Siguiendo a " + name + ". Anota sus remates y goles en el marcador.");
+  toast("⭐ Siguiendo a " + name + ". Anota sus remates y goles en el marcador.");
 }
 function untrackPlayer(fk, pk) {
   const st = db.stats?.[fk];

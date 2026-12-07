@@ -706,3 +706,4 @@ VERSIÓN 45 — FOTOS, AYER Y SOLO TUS JUGADORES
   partidos sin datos oficiales). Logos: guardados sin cupón solo si están en ⭐ Seguimiento (jugadores y clubes).
 - Agenda: chip «Ayer» (muestra todo lo de ayer). ofSweep: 8 partidos por vuelta, otra vuelta al minuto si quedan,
   y cada 5 min.
+- «＋ Seguir» (Final o marcador) también marca ⭐ al jugador en Seguimiento (followInSeguimiento).

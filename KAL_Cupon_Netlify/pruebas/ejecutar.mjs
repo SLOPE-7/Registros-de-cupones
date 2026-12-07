@@ -8869,15 +8869,17 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       logos: collectPlayerBets().map((x) => x.name),
       marcador: [...statsPlayers(fixtureKey(f)).values()].map((x) => x.name),
       registros: [...buildRecords().players.values()].map((x) => x.name),
+      seg: isFollowed(segState().jugadores, "Cucho Hernández"),
     };
   });
   check(
-    "los goleadores de ESPN (Marc Pubill) no entran a Logos, Marcador ni registros; los que sigues sí",
+    "los goleadores de ESPN (Marc Pubill) no entran a Logos, Marcador ni registros; el que sigues sí (y queda ⭐ en Seguimiento)",
     !solo.logos.includes("Marc Pubill") &&
       !solo.marcador.includes("Marc Pubill") &&
       !solo.registros.includes("Marc Pubill") &&
       solo.marcador.includes("Cucho Hernández") &&
-      solo.logos.includes("Cucho Hernández"),
+      solo.logos.includes("Cucho Hernández") &&
+      solo.seg,
     JSON.stringify(solo),
   );
   const ayer = await page.evaluate(() => {
