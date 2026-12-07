@@ -1,41 +1,31 @@
 // V50 · Buscar fotos de jugadores en ESPN (gratis, sin clave ni límite por minuto).
-// GET /api/fotos-espn?q=Nuamah → { players: [{ id, name, team, photo }] }
+// GET /api/fotos-espn?q=Nuamah → { players: [{ id, name, team, country, photo }] }
 // Solo devuelve fotos de a.espncdn.com (la misma ruta que ya permite /api/logo).
 const cache = globalThis.__kalEspnPhotoCache || (globalThis.__kalEspnPhotoCache = new Map());
-const HEAD = /^https:\/\/a\.espncdn\.com\/i\/headshots\/soccer\/players\/full\/(\d+)\.png/;
 
 export function espnPhotoUrl(id) {
   return "https://a.espncdn.com/i/headshots/soccer/players/full/" + id + ".png";
 }
 
-// La respuesta de ESPN cambia según el buscador: se recorre entera y se toma todo objeto que parezca un jugador
-// de fútbol con foto (headshot o image con la ruta de fotos de fútbol).
+// Buscador de ESPN (search/v2): results[type=player].contents[] con uid "s:600~a:<id>" (600 = fútbol) y el club
+// en subtitle. No trae foto: se arma la URL del headshot y luego se comprueba que exista.
 export function parseEspnSearch(json) {
   const out = [],
     seen = new Set();
-  const walk = (o, depth) => {
-    if (!o || typeof o !== "object" || depth > 8) return;
-    if (Array.isArray(o)) return o.forEach((x) => walk(x, depth + 1));
-    const name = o.displayName || o.fullName || o.name;
-    const img =
-      (typeof o.headshot === "string" ? o.headshot : o.headshot?.href) ||
-      (typeof o.image === "string" ? o.image : o.image?.default || o.image?.href) ||
-      "";
-    const m = String(img).match(HEAD);
-    if (typeof name === "string" && m && !seen.has(m[1])) {
+  for (const group of json?.results || [])
+    for (const c of group?.contents || []) {
+      const m = String(c?.uid || "").match(/^s:600~a:(\d+)$/);
+      if (!m || seen.has(m[1]) || typeof c.displayName !== "string") continue;
       seen.add(m[1]);
-      const team =
-        o.team?.displayName ||
-        o.team?.name ||
-        (typeof o.subtitle === "string" ? o.subtitle : "") ||
-        o.description ||
-        "";
-      out.push({ id: "espn-" + m[1], name, team: String(team).slice(0, 60), photo: espnPhotoUrl(m[1]) });
+      out.push({
+        id: "espn-" + m[1],
+        name: c.displayName.slice(0, 80),
+        team: String(c.subtitle || "").slice(0, 60),
+        country: String(c.description || "").slice(0, 40),
+        photo: espnPhotoUrl(m[1]),
+      });
     }
-    for (const v of Object.values(o)) if (v && typeof v === "object") walk(v, depth + 1);
-  };
-  walk(json, 0);
-  return out.slice(0, 12);
+  return out.slice(0, 8);
 }
 
 export default async function fotosEspn(request, { fetchImpl = fetch } = {}) {
@@ -57,29 +47,27 @@ export default async function fotosEspn(request, { fetchImpl = fetch } = {}) {
   const key = q.toLowerCase();
   const hit = cache.get(key);
   if (hit && hit.until > Date.now()) return reply(200, hit.data);
-  const urls = [
-    "https://site.web.api.espn.com/apis/common/v3/search?" +
-      new URLSearchParams({ query: q, limit: "20", type: "player", sport: "soccer" }),
-    "https://site.web.api.espn.com/apis/search/v2?" + new URLSearchParams({ query: q, limit: "20" }),
-  ];
   let players = [],
     lastError = "";
-  for (const u of urls) {
-    try {
-      const r = await fetchImpl(u, {
-        headers: { accept: "application/json", "user-agent": "Mozilla/5.0" },
-        signal: AbortSignal.timeout(6000),
-      });
-      if (!r.ok) {
-        lastError = "ESPN respondió " + r.status;
-        continue;
-      }
-      players = parseEspnSearch(await r.json());
-      if (players.length) break;
-    } catch (e) {
-      lastError = e?.name === "TimeoutError" ? "ESPN tardó demasiado" : "ESPN no respondió";
-    }
+  try {
+    const r = await fetchImpl(
+      "https://site.api.espn.com/apis/search/v2?" + new URLSearchParams({ query: q, limit: "10" }),
+      { headers: { accept: "application/json" }, signal: AbortSignal.timeout(6000) },
+    );
+    if (r.ok) players = parseEspnSearch(await r.json());
+    else lastError = "ESPN respondió " + r.status;
+  } catch (e) {
+    lastError = e?.name === "TimeoutError" ? "ESPN tardó demasiado" : "ESPN no respondió";
   }
+  // Solo los que tienen foto de verdad.
+  const ok = await Promise.all(
+    players.map((p) =>
+      fetchImpl(p.photo, { method: "HEAD", signal: AbortSignal.timeout(3500) })
+        .then((r) => r.ok && /image/.test(r.headers.get("content-type") || "image"))
+        .catch(() => false),
+    ),
+  );
+  players = players.filter((_, i) => ok[i]);
   const data = { players, ...(players.length || !lastError ? {} : { error: lastError }) };
   if (players.length) {
     cache.set(key, { until: Date.now() + 6 * 3600000, data });
