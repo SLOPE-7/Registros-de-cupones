@@ -716,3 +716,4 @@ VERSIÓN 46 — ESPACIO (site/js/21-espacio.js)
   una vez sola (kal_espacio_v46).
 - save(): si localStorage no alcanza, guarda en el espejo de IndexedDB al momento (mirrorNow) y avisa una sola vez;
   recoverFromMirror() recupera al abrir.
+- restoreSnapshot(): libera espacio, guarda y hace cloudPush() al momento (la nube tenía las marcas de borrado del «Nuevo comienzo»).

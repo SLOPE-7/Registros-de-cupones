@@ -157,9 +157,21 @@ async function restoreSnapshot(id) {
   db.deleted = {};
   if (obj.logos) mergeLogoStores(obj.logos);
   indexSavedCrests();
+  // Que quepa en el teléfono (imágenes a 112 px, ESPN recortado) antes de guardar.
+  if (typeof freeSpaceNow === "function") await freeSpaceNow().catch(() => null);
   save();
   renderAll();
-  toast("Copia restaurada.");
+  // La nube se reemplaza YA con lo restaurado: si no, sus marcas de «borrado» volverían a quitar los cupones.
+  let nube = "";
+  if (cloudSession)
+    try {
+      clearTimeout(cloudSyncTimer);
+      await cloudPush();
+      nube = " y en la nube";
+    } catch {
+      nube = " (la nube se actualizará al sincronizar)";
+    }
+  toast("Copia restaurada: " + db.coupons.length + " cupones en este teléfono" + nube + ".");
 }
 async function downloadSnapshot(id) {
   const snap = (await snapshots()).find((s) => s.id === id);
@@ -215,6 +227,7 @@ const NOVEDADES = [
       "De las estadísticas de ESPN solo se guardan los jugadores que hicieron algo (tiros, goles, tarjetas) y los tuyos.",
       "En Ajustes → Espacio verás qué ocupa más (imágenes, cupones, estadísticas) y «Liberar espacio» ahora sí libera.",
       "Si el espacio principal se llena, tus datos quedan guardados en la copia del teléfono y se recuperan al abrir: no se pierde nada.",
+      "Restaurar una copia ahora también la sube a la nube al momento (así la nube no vuelve a borrar lo restaurado).",
     ],
   },
   {
