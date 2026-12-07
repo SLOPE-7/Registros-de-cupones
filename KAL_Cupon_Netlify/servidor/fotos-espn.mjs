@@ -62,13 +62,20 @@ export default async function fotosEspn(request, { fetchImpl = fetch } = {}) {
   // Solo los que tienen foto de verdad.
   const ok = await Promise.all(
     players.map((p) =>
-      fetchImpl(p.photo, { method: "HEAD", signal: AbortSignal.timeout(3500) })
-        .then((r) => r.ok && /image/.test(r.headers.get("content-type") || "image"))
+      fetchImpl(p.photo, { signal: AbortSignal.timeout(3500) })
+        .then((r) => {
+          r.body?.cancel?.().catch?.(() => {});
+          return r.ok;
+        })
         .catch(() => false),
     ),
   );
   players = players.filter((_, i) => ok[i]);
-  const data = { players, ...(players.length || !lastError ? {} : { error: lastError }) };
+  const data = {
+    players,
+    ...(players.length || !lastError ? {} : { error: lastError }),
+    ...(new URL(request.url).searchParams.get("diag") ? { diag: { found: ok.length, ok } } : {}),
+  };
   if (players.length) {
     cache.set(key, { until: Date.now() + 6 * 3600000, data });
     if (cache.size > 300) cache.delete(cache.keys().next().value);
