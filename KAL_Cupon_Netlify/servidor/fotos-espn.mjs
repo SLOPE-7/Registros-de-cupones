@@ -28,49 +28,47 @@ export function parseEspnSearch(json) {
   return out.slice(0, 8);
 }
 
-// Wikipedia (inglés): búsqueda "<nombre> footballer" con la imagen principal de cada página. Solo se aceptan
-// páginas cuya descripción habla de fútbol y fotos de upload.wikimedia.org/wikipedia/commons (libres).
+// Wikipedia (inglés): primero la página con ese nombre exacto y luego la búsqueda "<nombre> footballer", con la
+// imagen principal de cada página. Solo páginas cuya descripción habla de fútbol y fotos de Wikimedia Commons.
+const WIKI_IMG = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/[^?#]+/;
 export function parseWikiSearch(json) {
   const pages = Object.values(json?.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
   return pages
-    .filter(
-      (p) =>
-        /football|soccer|futbol/i.test(p.description || "") &&
-        /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\//.test(p.thumbnail?.source || ""),
-    )
-    .slice(0, 6)
+    .filter((p) => /football|soccer|futbol/i.test(p.description || "") && WIKI_IMG.test(p.thumbnail?.source || ""))
     .map((p) => ({
       id: "wiki-" + p.pageid,
       name: String(p.title || "").replace(/\s*\(.*\)$/, ""),
       team: String(p.description || "").slice(0, 60),
-      photo: p.thumbnail.source,
+      photo: p.thumbnail.source.match(WIKI_IMG)[0],
       source: "Wikipedia",
     }));
 }
-async function wikiSearch(q, fetchImpl) {
+async function wikiQuery(params, fetchImpl) {
   const u =
     "https://en.wikipedia.org/w/api.php?" +
     new URLSearchParams({
       action: "query",
       format: "json",
-      generator: "search",
-      gsrsearch: q + " footballer",
-      gsrlimit: "8",
+      redirects: "1",
       prop: "pageimages|description",
       piprop: "thumbnail",
       pithumbsize: "240",
-      pilicense: "free",
+      ...params,
     });
   const r = await fetchImpl(u, {
     headers: { accept: "application/json", "user-agent": "KAL-Cupones/1.0 (app personal de cupones)" },
-    signal: AbortSignal.timeout(6000),
+    signal: AbortSignal.timeout(5000),
   });
   if (!r.ok) throw Error("Wikipedia respondió " + r.status);
-  const j = await r.json();
-  wikiSearch.last = Object.values(j?.query?.pages || {})
-    .slice(0, 4)
-    .map((p) => [p.title, p.description, p.thumbnail?.source]);
-  return parseWikiSearch(j);
+  return parseWikiSearch(await r.json());
+}
+async function wikiSearch(q, fetchImpl) {
+  const [exact, found] = await Promise.all([
+    wikiQuery({ titles: q }, fetchImpl).catch(() => []),
+    wikiQuery({ generator: "search", gsrsearch: q + " footballer", gsrlimit: "6" }, fetchImpl),
+  ]);
+  const seen = new Set();
+  return [...exact, ...found].filter((p) => !seen.has(p.id) && seen.add(p.id)).slice(0, 6);
 }
 
 export default async function fotosEspn(request, { fetchImpl = fetch } = {}) {
@@ -126,7 +124,6 @@ export default async function fotosEspn(request, { fetchImpl = fetch } = {}) {
   const data = {
     players,
     ...(players.length || !lastError ? {} : { error: lastError }),
-    ...(new URL(request.url).searchParams.get("diag") ? { diag: { found: ok.length, ok, wiki: wiki.length, raw: wikiSearch.last, err: lastError } } : {}),
   };
   if (players.length) {
     cache.set(key, { until: Date.now() + 6 * 3600000, data });

@@ -4,7 +4,8 @@ export function isExtraLogoSource(u) {
   if (u.hostname === "crests.football-data.org") return /^\/[\w.-]+\.(?:png|svg)$/i.test(u.pathname);
   if (u.hostname === "flagcdn.com") return /^\/w\d{2,4}\/[a-z]{2}(?:-[a-z]{2,3})?\.png$/i.test(u.pathname);
   if (u.hostname === "commons.wikimedia.org") return /^\/wiki\/Special:FilePath\/[^/]+$/.test(u.pathname);
-  if (u.hostname === "upload.wikimedia.org") return /^\/wikipedia\/commons\//.test(u.pathname);
+  if (u.hostname === "upload.wikimedia.org" || u.hostname === "thumb.wikimedia.org")
+    return /^\/wikipedia\/commons\//.test(u.pathname);
   // Fotos de jugadores de ESPN (estadísticas oficiales)
   if (u.hostname === "a.espncdn.com")
     return /^\/i\/headshots\/soccer\/players\/full\/\d+\.png$/.test(u.pathname);
