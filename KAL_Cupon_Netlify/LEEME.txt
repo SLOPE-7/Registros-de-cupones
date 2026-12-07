@@ -671,3 +671,13 @@ VERSIÓN 42 — ESTADÍSTICAS OFICIALES (servidor/estadisticas.mjs, site/js/50-e
   ahora también recibe misRegistros de los partidos elegidos.
 - Interruptor Económico / Experto (antes «Profundo») junto a los botones de analizar.
 - Un gol de un jugador seguido (o de su suplente) suma un remate a puerta; al quitar el gol se resta.
+
+VERSIÓN 43 — PESTAÑA 🏁 FINAL (site/js/50-estadisticas-oficiales.js)
+- /api/estadisticas devuelve null (no 0) en lo que ESPN no trae.
+- db.stats[fk].oficial guarda equipos (goles, posesión, tiros, a puerta, córners, faltas, fueras, amarillas, rojas,
+  paradas), jugadores (compactos), faltan (contadores sin dato) y noEncontrados (tus jugadores que no aparecen).
+- Ficha del partido → 🏁 Final: tabla de los dos equipos, goles, tus jugadores y «Más jugadores». «—» = sin dato;
+  al tocar se anota a mano en st.manual (equipos) o st.players (tus jugadores). Valor mostrado: manual > oficial >
+  tu marcador. Goles/córners/tarjetas anotados mueven el marcador y cierran las líneas pendientes.
+- Las líneas sin dato (oficial ni manual) ya no se cierran solas; tampoco los picks de la IA.
+

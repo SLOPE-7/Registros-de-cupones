@@ -205,8 +205,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "42";
+const APP_VERSION = "43";
 const NOVEDADES = [
+  {
+    v: "43",
+    titulo: "🏁 Estadística final en cada partido",
+    items: [
+      "En la ficha de cada partido hay una pestaña nueva, 🏁 Final: marcador, posesión, tiros, tiros a puerta, córners, faltas, fueras de juego, tarjetas y paradas de los dos equipos, los goles y tus jugadores.",
+      "Si ESPN no tiene un dato, sale «—»: la app no inventa nada. Tócalo y lo anotas a mano.",
+      "Lo que anotes a mano también cierra tus mercados pendientes (por ejemplo, córners) y queda en tus registros para la IA.",
+      "Si los datos aún no llegan, el botón «Traer datos» los pide al momento.",
+    ],
+  },
   {
     v: "42",
     titulo: "📊 Estadísticas oficiales gratis y modo Experto",

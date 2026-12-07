@@ -81,40 +81,68 @@ function ofFindPlayer(list, name, side) {
   return best && !tie ? best : null;
 }
 
-// Guarda en el marcador los datos oficiales. Devuelve los jugadores que no se encontraron.
+// Campos de la estadística final de cada equipo (en el orden de la pestaña 🏁 Final).
+const FS_ROWS = [
+  ["goles", "Goles"],
+  ["posesion", "Posesión %"],
+  ["tiros", "Tiros"],
+  ["aPuerta", "Tiros a puerta"],
+  ["corners", "Córners"],
+  ["faltas", "Faltas"],
+  ["fueras", "Fueras de juego"],
+  ["amarillas", "Amarillas"],
+  ["rojas", "Rojas"],
+  ["paradas", "Paradas"],
+];
+const ofNum = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+
 // Marcador armado con los datos oficiales, a partir de «base» (lo que ya había). players: Map(clave → {name}).
+// Lo que ESPN no trae NO se inventa: se deja lo que había (o nada) y se anota en «faltan».
+// Devuelve { st, missing (jugadores no encontrados), faltan (contadores de equipo sin dato) }.
 function ofBuildStats(base, o, players) {
   const st = JSON.parse(JSON.stringify(base || { goals: 0, corners: 0, cards: 0, players: {}, auto: {} }));
   st.players = st.players || {};
   st.auto = st.auto || {};
-  const team = (t) => ({
-    goals: Number(t.goles) || 0,
-    corners: Number(t.corners) || 0,
-    cards: (Number(t.amarillas) || 0) + (Number(t.rojas) || 0),
-  });
-  st.teams = { home: team(o.local), away: team(o.visitante) };
-  for (const k of ["goals", "corners", "cards"]) st[k] = st.teams.home[k] + st.teams.away[k];
+  const prev = st.teams || emptyTeams(),
+    faltan = [];
+  const team = (t, side) => {
+    const am = ofNum(t?.amarillas),
+      ro = ofNum(t?.rojas),
+      out = { ...prev[side] };
+    if (ofNum(t?.goles) != null) out.goals = ofNum(t.goles);
+    else faltan.push("goals");
+    if (ofNum(t?.corners) != null) out.corners = ofNum(t.corners);
+    else faltan.push("corners");
+    if (am != null || ro != null) out.cards = (am || 0) + (ro || 0);
+    else faltan.push("cards");
+    return out;
+  };
+  st.teams = { home: team(o.local, "home"), away: team(o.visitante, "away") };
+  for (const k of ["goals", "corners", "cards"]) st[k] = teamStat(st, "home", k) + teamStat(st, "away", k);
   // Goleadores oficiales (los autogoles no son del jugador).
   st.scorers = (o.goles || [])
     .filter((g) => g.jugador && !g.propia && (g.lado === "home" || g.lado === "away"))
     .map((g) => ({
       name: String(g.jugador).slice(0, 60),
       side: g.lado,
+      ...(g.min ? { min: String(g.min).slice(0, 10) } : {}),
       ...(g.penal ? { penal: true } : {}),
     }));
   st.sides = st.sides || {};
   const missing = [];
   const fill = (obj, name, side) => {
     const p = ofFindPlayer(o.jugadores, name, side) || (side ? null : ofFindPlayer(o.jugadores, name));
-    if (!p) {
+    // No está en la lista oficial, o está pero sin tiros: no se inventa, queda para anotarlo a mano.
+    if (!p || (ofNum(p.tiros) == null && ofNum(p.aPuerta) == null)) {
       missing.push(name);
-      return null;
+      return p || null;
     }
     delete obj.off;
-    obj.onTarget = Number(p.aPuerta) || 0;
-    obj.shots = Math.max(obj.onTarget, Number(p.tiros) || 0);
-    obj.cards = (Number(p.amarillas) || 0) + (Number(p.rojas) || 0);
-    if (p.paradas != null) obj.saves = Number(p.paradas) || 0;
+    obj.onTarget = ofNum(p.aPuerta) ?? 0;
+    obj.shots = Math.max(obj.onTarget, ofNum(p.tiros) ?? obj.onTarget);
+    if (ofNum(p.amarillas) != null || ofNum(p.rojas) != null)
+      obj.cards = (ofNum(p.amarillas) || 0) + (ofNum(p.rojas) || 0);
+    if (ofNum(p.paradas) != null) obj.saves = ofNum(p.paradas);
     return p;
   };
   const keys = new Set([...players.keys(), ...Object.keys(st.players)]);
@@ -126,18 +154,35 @@ function ofBuildStats(base, o, players) {
     if (obj.sub?.name) fill(obj.sub, obj.sub.name, p?.lado || st.sides[pk] || "");
   });
   st.final = true;
+  const eq = (t) => Object.fromEntries(FS_ROWS.map(([k]) => [k, ofNum(t?.[k])]));
+  const jug = (o.jugadores || []).slice(0, 60).map((j) => ({
+    n: String(j.nombre || "").slice(0, 50),
+    l: j.lado === "away" ? "away" : "home",
+    ...(j.titular ? { t: 1 } : {}),
+    g: ofNum(j.goles),
+    a: ofNum(j.asist),
+    ti: ofNum(j.tiros),
+    p: ofNum(j.aPuerta),
+    am: ofNum(j.amarillas),
+    r: ofNum(j.rojas),
+  }));
   st.oficial = {
     fuente: o.fuente || "ESPN",
     id: o.id || "",
     liga: o.liga || "",
     nombres: [o.local?.nombre || "", o.visitante?.nombre || ""],
-    tiros: { home: Number(o.local?.tiros) || 0, away: Number(o.visitante?.tiros) || 0 },
-    aPuerta: { home: Number(o.local?.aPuerta) || 0, away: Number(o.visitante?.aPuerta) || 0 },
-    posesion: { home: Number(o.local?.posesion) || 0, away: Number(o.visitante?.posesion) || 0 },
+    equipos: { home: eq(o.local), away: eq(o.visitante) },
+    jugadores: jug,
+    faltan: [...new Set(faltan)],
+    noEncontrados: [...new Set(missing)],
+    // Compatibilidad (registros y la IA)
+    tiros: { home: ofNum(o.local?.tiros), away: ofNum(o.visitante?.tiros) },
+    aPuerta: { home: ofNum(o.local?.aPuerta), away: ofNum(o.visitante?.aPuerta) },
+    posesion: { home: ofNum(o.local?.posesion), away: ofNum(o.visitante?.posesion) },
     at: new Date().toISOString(),
   };
   st.updatedAt = st.oficial.at;
-  return { st, missing };
+  return { st, missing, faltan: st.oficial.faltan };
 }
 function ofApplyStats(fk, o) {
   db.stats = db.stats || {};
@@ -146,19 +191,38 @@ function ofApplyStats(fk, o) {
   db.stats[fk] = st;
   return missing;
 }
+// ¿Se puede cerrar esta línea con lo que se sabe? (sin dato oficial ni manual, no)
+function ofKnown(st, kind) {
+  if (!st?.oficial) return true;
+  if (kind.type === "player") {
+    const miss = (st.oficial.noEncontrados || []).map(crestNorm);
+    return !!st.players?.[kind.playerKey] && !miss.includes(kind.playerKey);
+  }
+  const manual = st.manual || {};
+  const sides = kind.side ? [kind.side] : ["home", "away"];
+  const field = { goals: "goles", corners: "corners", cards: "amarillas" }[kind.type];
+  return (
+    !(st.oficial.faltan || []).includes(kind.type) ||
+    sides.every((sd) => manual[sd]?.[field] != null || (kind.type === "cards" && manual[sd]?.rojas != null))
+  );
+}
 
 // Resultado de un pick de la IA con los datos oficiales: "won" | "lost" | "void" | null (no se puede saber).
 function ofPickResult(pick, o) {
   const f = { home: pick.home, away: pick.away, markets: [] },
     m = { market: pick.mercado, pick: pick.seleccion || "" };
   const spec = outcomeSpec(m, f);
-  if (spec) return outcomeResult(spec, Number(o.local.goles) || 0, Number(o.visitante.goles) || 0);
+  if (spec) {
+    const gh = ofNum(o.local?.goles),
+      ga = ofNum(o.visitante?.goles);
+    return gh == null || ga == null ? null : outcomeResult(spec, gh, ga);
+  }
   const info = parseLine(m, f),
     kind = info && statKind(m, f, info);
   if (!kind) return null;
   const names = new Map(kind.type === "player" ? [[kind.playerKey, { name: kind.player.name }]] : []);
-  const { st, missing } = ofBuildStats(null, o, names);
-  if (missing.length) return null;
+  const { st, missing, faltan } = ofBuildStats(null, o, names);
+  if (missing.length || (kind.type !== "player" && faltan.includes(kind.type))) return null;
   const total = lineValueFromStats(st, kind);
   return (info.dir === "over") === total >= info.goal ? "won" : "lost";
 }
@@ -242,10 +306,12 @@ function ofSettle(fk) {
         if ((m.settlement || "pending") !== "pending") return;
         const key = marketKey(f, m),
           spec = outcomeSpec(m, f);
-        if (spec) return by[outcomeResult(spec, gh, ga)]?.add(key);
+        if (spec)
+          return ofKnown(st, { type: "goals" }) ? by[outcomeResult(spec, gh, ga)]?.add(key) : undefined;
         const info = parseLine(m, f);
         // Solo líneas que lee el marcador (un mercado con contador propio no se toca).
-        if (!info || !statKind(m, f, info)) return;
+        const kind = info && statKind(m, f, info);
+        if (!kind || !ofKnown(st, kind)) return;
         const total = lineValue(f, m, key),
           over = info.dir === "over";
         by[over === total >= info.goal ? "won" : "lost"].add(key);
@@ -324,43 +390,289 @@ async function ofSweep() {
   }
 }
 
-// En la ficha del partido: aviso de datos oficiales o botón para traerlos.
-function oficialNoteHtml(f) {
-  if (!f || currentMatchRef?.draft) return "";
-  const fk = fixtureKey(f),
-    st = db.stats?.[fk];
-  if (st?.oficial) {
-    const o = st.oficial;
-    return (
-      '<div class="of-note"><span>📊 Datos oficiales (' +
-      esc(o.fuente) +
-      ")</span><small>Tiros " +
-      o.tiros.home +
-      "–" +
-      o.tiros.away +
-      " · a puerta " +
-      o.aPuerta.home +
-      "–" +
-      o.aPuerta.away +
-      (o.posesion.home
-        ? " · posesión " + Math.round(o.posesion.home) + "–" + Math.round(o.posesion.away) + " %"
-        : "") +
-      "</small></div>"
-    );
+// ---------- Pestaña 🏁 Final de la ficha del partido ----------
+// Valor de una estadística de equipo: lo que anotaste a mano > dato oficial > tu marcador (si cerraste el partido).
+// null = no se sabe (se muestra «—» y se puede anotar). Nunca se inventa un 0.
+function fsValue(st, side, k) {
+  if (!st) return null;
+  const man = ofNum(st.manual?.[side]?.[k]);
+  if (man != null) return man;
+  const of = st.oficial;
+  if (of?.equipos) {
+    const v = ofNum(of.equipos[side]?.[k]);
+    if (v != null) return v;
+  } else if (of && of[k]) {
+    const v = ofNum(of[k][side]);
+    if (v != null) return v;
   }
-  const k = kickoffDate(f);
-  if (!k || Date.now() < k.getTime() + 100 * 60000) return "";
-  const t = ofTries()[fk];
-  return (
-    '<div class="of-note is-ask"><span>📊 ' +
-    esc(t?.motivo || "¿Ya terminó? Trae las estadísticas oficiales gratis.") +
-    '</span><button type="button" class="btn sm" data-of-fetch="' +
+  const marc = { goles: "goals", corners: "corners" }[k];
+  if (marc && (st.final || of) && !(of?.faltan || []).includes(marc)) return teamStat(st, side, marc);
+  return null;
+}
+const fsFixture = () => {
+  const ref = currentMatchRef;
+  return ref && !ref.draft
+    ? db.coupons.find((c) => c.id === ref.couponId)?.fixtures?.[Number(ref.fixtureIndex)] || null
+    : null;
+};
+
+function finalStatsHtml(f) {
+  const fk = fixtureKey(f),
+    st = db.stats?.[fk],
+    of = st?.oficial,
+    k = kickoffDate(f),
+    started = !k || Date.now() >= k.getTime(),
+    over = !k || Date.now() >= k.getTime() + 100 * 60000;
+  if (!started && !st?.final)
+    return '<div class="fs-empty">🏁 Aquí verás la estadística final cuando termine el partido.</div>';
+  const gh = fsValue(st, "home", "goles"),
+    ga = fsValue(st, "away", "goles");
+  const cell = (side, key, v) =>
+    '<button type="button" class="fs-v' +
+    (v == null ? " is-miss" : "") +
+    (st?.manual?.[side]?.[key] != null ? " is-man" : "") +
+    '" data-fs-edit="' +
+    side +
+    "|" +
+    key +
+    '" data-fs-fk="' +
     esc(fk) +
-    '">Traer datos</button></div>'
+    '" aria-label="Anotar ' +
+    esc(key) +
+    '">' +
+    (v == null ? "—" : key === "posesion" ? Math.round(v) + "%" : v) +
+    "</button>";
+  const rows = FS_ROWS.map(([key, label]) => {
+    const h = fsValue(st, "home", key),
+      a = fsValue(st, "away", key),
+      tot = (h || 0) + (a || 0),
+      bar =
+        h != null && a != null && tot > 0
+          ? '<div class="fs-bar"><i style="width:' +
+            Math.round((h / tot) * 100) +
+            '%"></i><b style="width:' +
+            Math.round((a / tot) * 100) +
+            '%"></b></div>'
+          : "";
+    return (
+      '<div class="fs-row">' +
+      cell("home", key, h) +
+      '<div class="fs-mid"><span>' +
+      label +
+      "</span>" +
+      bar +
+      "</div>" +
+      cell("away", key, a) +
+      "</div>"
+    );
+  }).join("");
+  const anyMiss = FS_ROWS.some(
+    ([key]) => fsValue(st, "home", key) == null || fsValue(st, "away", key) == null,
+  );
+  const src = of
+    ? '<span class="fs-src is-of">📊 Oficial · ' + esc(of.fuente || "ESPN") + "</span>"
+    : st?.manual || st?.final
+      ? '<span class="fs-src">✍️ Anotado por ti</span>'
+      : "";
+  const t = ofTries()[fk];
+  const fetchBtn =
+    !of && over
+      ? '<div class="fs-ask"><span>' +
+        esc(t?.motivo || "Trae las estadísticas oficiales gratis (ESPN).") +
+        '</span><button type="button" class="btn sm" data-of-fetch="' +
+        esc(fk) +
+        '">Traer datos</button></div>'
+      : "";
+  // Goles (oficiales o los que anotaste)
+  const scorers = (st?.scorers || [])
+    .map(
+      (s) =>
+        "<li>⚽ " +
+        (s.min ? "<small>" + esc(s.min) + "</small> " : "") +
+        esc(s.name) +
+        (s.penal ? " <small>(pen.)</small>" : "") +
+        " <em>" +
+        esc(s.side === "away" ? f.away : f.home) +
+        "</em></li>",
+    )
+    .join("");
+  // Tus jugadores: los de tus mercados y los que sigues.
+  // Solo los de tus mercados y los que sigues (los goleadores de otros van en «Más jugadores»).
+  const mine = new Map(
+      [...(typeof statsPlayers === "function" ? statsPlayers(fk) : new Map())].filter(
+        ([, e]) => e.lines || e.tracked,
+      ),
+    ),
+    miss = (of?.noEncontrados || []).map(crestNorm);
+  const pcell = (pk, key, v, unknown) =>
+    '<button type="button" class="fs-v' +
+    (unknown ? " is-miss" : "") +
+    '" data-fs-player="' +
+    esc(pk) +
+    "|" +
+    key +
+    '" data-fs-fk="' +
+    esc(fk) +
+    '">' +
+    (unknown ? "—" : v) +
+    "</button>";
+  const myRows = [...mine.entries()]
+    .map(([pk, pl]) => {
+      const p = st?.players?.[pk],
+        unknown = !p || (of && miss.includes(pk)) || (!of && !st?.final && !p),
+        ofp =
+          of && !miss.includes(pk)
+            ? ofFindPlayer(
+                of.jugadores?.map((j) => ({ ...j, nombre: j.n, lado: j.l })),
+                pl.name,
+              )
+            : null,
+        goals = ofp?.g ?? (st?.scorers || []).filter((s) => crestNorm(s.name) === pk).length;
+      return (
+        '<div class="fs-prow"><span class="fs-pname">' +
+        esc(pl.name) +
+        (of && miss.includes(pk) ? ' <small class="fs-nf">no encontrado</small>' : "") +
+        "</span>" +
+        '<span class="fs-v is-ro">' +
+        (unknown && !goals ? "—" : goals) +
+        "</span>" +
+        pcell(pk, "shots", p ? shotsOf(p) : 0, unknown) +
+        pcell(pk, "onTarget", Number(p?.onTarget) || 0, unknown) +
+        pcell(pk, "cards", Number(p?.cards) || 0, unknown || p?.cards == null) +
+        "</div>"
+      );
+    })
+    .join("");
+  // Destacados oficiales (los que más tiraron o marcaron) que no son tuyos.
+  const others = (of?.jugadores || [])
+    .filter((j) => !mine.has(crestNorm(j.n)) && ((j.g || 0) > 0 || (j.ti || 0) >= 2 || (j.r || 0) > 0))
+    .sort((x, y) => (y.g || 0) - (x.g || 0) || (y.ti || 0) - (x.ti || 0))
+    .slice(0, 10)
+    .map(
+      (j) =>
+        '<div class="fs-prow is-ro"><span class="fs-pname">' +
+        esc(j.n) +
+        " <small>" +
+        esc(j.l === "away" ? f.away : f.home) +
+        "</small></span>" +
+        ["g", "ti", "p"].map((x) => '<span class="fs-v is-ro">' + (j[x] ?? "—") + "</span>").join("") +
+        '<span class="fs-v is-ro">' +
+        (j.am == null && j.r == null ? "—" : (j.am || 0) + (j.r || 0)) +
+        "</span></div>",
+    )
+    .join("");
+  const phead =
+    '<div class="fs-prow fs-phead"><span class="fs-pname"></span><span>Goles</span><span>Tiros</span><span>A puerta</span><span>Tarj.</span></div>';
+  return (
+    '<section class="fs">' +
+    '<div class="fs-meta">' +
+    (gh != null && ga != null ? "<b>Final " + gh + " – " + ga + "</b>" : "") +
+    src +
+    (of?.liga ? "<small>" + esc(of.liga) + "</small>" : "") +
+    "</div>" +
+    fetchBtn +
+    '<div class="fs-table">' +
+    rows +
+    "</div>" +
+    (anyMiss
+      ? '<p class="fs-hint">«—» = no hay dato' +
+        (of ? " en " + esc(of.fuente || "ESPN") : "") +
+        ". No se inventa: tócalo para anotarlo a mano.</p>"
+      : '<p class="fs-hint">Toca cualquier número para corregirlo.</p>') +
+    (scorers ? '<h4 class="fs-h">Goles</h4><ul class="fs-goals">' + scorers + "</ul>" : "") +
+    (myRows
+      ? '<h4 class="fs-h">Tus jugadores</h4><div class="fs-players">' + phead + myRows + "</div>"
+      : "") +
+    (others
+      ? '<details class="fs-more"><summary>Más jugadores (' +
+        esc(of.fuente || "ESPN") +
+        ')</summary><div class="fs-players">' +
+        phead +
+        others +
+        "</div></details>"
+      : "") +
+    "</section>"
   );
 }
 
+// Anotar a mano un dato de equipo.
+function fsEditTeam(fk, side, key) {
+  const f = fixtureByKey(fk);
+  if (!f) return;
+  db.stats = db.stats || {};
+  const st = (db.stats[fk] = db.stats[fk] || { goals: 0, corners: 0, cards: 0, players: {}, auto: {} });
+  const label = (FS_ROWS.find((r) => r[0] === key) || [key, key])[1],
+    cur = fsValue(st, side, key);
+  const a = prompt(
+    label + " de " + (side === "home" ? f.home : f.away) + " (deja vacío para borrar):",
+    cur == null ? "" : String(cur),
+  );
+  if (a === null) return;
+  const v = a.trim() === "" ? null : Number(a.replace(",", "."));
+  if (v != null && !(Number.isFinite(v) && v >= 0 && v <= (key === "posesion" ? 100 : 99)))
+    return toast("Escribe un número válido.");
+  st.manual = st.manual || {};
+  st.manual[side] = { ...(st.manual[side] || {}) };
+  if (v == null) delete st.manual[side][key];
+  else st.manual[side][key] = v;
+  // Goles, córners y tarjetas también mueven el marcador (y las líneas de tus cupones).
+  st.teams = st.teams || emptyTeams();
+  if (key === "goles" && v != null) st.teams[side] = { ...st.teams[side], goals: v };
+  if (key === "corners" && v != null) st.teams[side] = { ...st.teams[side], corners: v };
+  if (key === "amarillas" || key === "rojas") {
+    const am = fsValue(st, side, "amarillas"),
+      ro = fsValue(st, side, "rojas");
+    if (am != null || ro != null) st.teams[side] = { ...st.teams[side], cards: (am || 0) + (ro || 0) };
+  }
+  for (const k of ["goals", "corners", "cards"]) st[k] = teamStat(st, "home", k) + teamStat(st, "away", k);
+  st.updatedAt = new Date().toISOString();
+  fsAfterEdit(fk);
+}
+// Anotar a mano un dato de uno de tus jugadores.
+function fsEditPlayer(fk, pk, key) {
+  db.stats = db.stats || {};
+  const st = (db.stats[fk] = db.stats[fk] || { goals: 0, corners: 0, cards: 0, players: {}, auto: {} });
+  st.players = st.players || {};
+  const name = statsPlayers(fk).get(pk)?.name || pk,
+    p = (st.players[pk] = st.players[pk] || { onTarget: 0, shots: 0 });
+  const label = { shots: "Tiros (remates totales)", onTarget: "Tiros a puerta", cards: "Tarjetas" }[key];
+  const cur = key === "shots" ? shotsOf(p) : Number(p[key]) || 0;
+  const a = prompt(label + " de " + name + ":", String(cur));
+  if (a === null) return;
+  const v = Number(a.trim().replace(",", "."));
+  if (!(Number.isInteger(v) && v >= 0 && v <= 30)) return toast("Escribe un número entero.");
+  delete p.off;
+  if (key === "onTarget") {
+    p.onTarget = v;
+    p.shots = Math.max(v, shotsOf(p));
+  } else if (key === "shots") p.shots = Math.max(v, Number(p.onTarget) || 0);
+  else p.cards = v;
+  // Ya no falta: lo anotaste tú.
+  if (st.oficial?.noEncontrados)
+    st.oficial.noEncontrados = st.oficial.noEncontrados.filter((n) => crestNorm(n) !== pk);
+  st.updatedAt = new Date().toISOString();
+  fsAfterEdit(fk);
+}
+function fsAfterEdit(fk) {
+  const st = db.stats[fk];
+  // Con el partido cerrado (datos oficiales o «Terminó el partido»), lo anotado cierra las líneas que faltaban.
+  if (st.final || st.oficial) {
+    save();
+    if (!ofSettle(fk)) renderAll();
+  } else applyStatsToLines(fk);
+}
+
 document.addEventListener("click", async (e) => {
+  const ed = e.target.closest("[data-fs-edit]");
+  if (ed) {
+    const [side, key] = ed.dataset.fsEdit.split("|");
+    return fsEditTeam(ed.dataset.fsFk, side, key);
+  }
+  const ep = e.target.closest("[data-fs-player]");
+  if (ep) {
+    const [pk, key] = ep.dataset.fsPlayer.split("|");
+    return fsEditPlayer(ep.dataset.fsFk, pk, key);
+  }
   const b = e.target.closest("[data-of-fetch]");
   if (!b) return;
   const fk = b.dataset.ofFetch,
@@ -370,7 +682,10 @@ document.addEventListener("click", async (e) => {
   b.textContent = "Buscando…";
   try {
     const r = await ofFetch(fk, f, { auto: false });
-    if (!r.ok) toast(r.motivo || "Aún no hay datos.");
+    if (!r.ok) {
+      toast(r.motivo || "Aún no hay datos.");
+      if (currentMatchRef) renderMatchDetail();
+    }
   } catch (err) {
     toast(err.message);
   } finally {
@@ -381,30 +696,12 @@ document.addEventListener("click", async (e) => {
   }
 });
 
-// La nota va arriba del marcador en la ficha del partido.
-if (typeof renderMatchDetail === "function") {
-  const prevDetail = renderMatchDetail;
-  renderMatchDetail = function (...a) {
-    const r = prevDetail.apply(this, a);
-    try {
-      const ref = currentMatchRef,
-        f =
-          ref && !ref.draft
-            ? db.coupons.find((c) => c.id === ref.couponId)?.fixtures?.[Number(ref.fixtureIndex)]
-            : null,
-        box = document.getElementById("matchModalContent"),
-        html = f ? oficialNoteHtml(f) : "";
-      document.getElementById("ofNote")?.remove();
-      if (html && box) {
-        const div = document.createElement("div");
-        div.id = "ofNote";
-        div.innerHTML = html;
-        const tabs = box.querySelector(".match-tabs");
-        if (tabs) tabs.after(div);
-        else box.prepend(div);
-      }
-    } catch {}
-    return r;
+// La pestaña 🏁 Final usa el panel de la ficha.
+{
+  const prevPanel = renderMatchDataPanel;
+  renderMatchDataPanel = function (tab, f, merged) {
+    if (tab === "final") return finalStatsHtml(f);
+    return prevPanel.apply(this, arguments);
   };
 }
 

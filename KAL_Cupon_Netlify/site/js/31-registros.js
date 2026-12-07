@@ -75,15 +75,13 @@ function buildRecords() {
           ...(cornersKnown ? { cf: v(side, "corners"), cc: v(other, "corners") } : {}),
           ...(cardsKnown ? { tf: v(side, "cards"), tc: v(other, "cards") } : {}),
           // Datos oficiales (ESPN): tiros y tiros a puerta del equipo y del rival.
-          ...(st.oficial
-            ? {
-                sf: st.oficial.tiros[side],
-                sc: st.oficial.tiros[other],
-                pf: st.oficial.aPuerta[side],
-                pc: st.oficial.aPuerta[other],
-                oficial: true,
-              }
+          ...(st.oficial && st.oficial.tiros?.[side] != null && st.oficial.tiros?.[other] != null
+            ? { sf: st.oficial.tiros[side], sc: st.oficial.tiros[other] }
             : {}),
+          ...(st.oficial && st.oficial.aPuerta?.[side] != null && st.oficial.aPuerta?.[other] != null
+            ? { pf: st.oficial.aPuerta[side], pc: st.oficial.aPuerta[other] }
+            : {}),
+          ...(st.oficial ? { oficial: true } : {}),
         });
       }
     // Jugadores: remates del marcador y goles anotados.

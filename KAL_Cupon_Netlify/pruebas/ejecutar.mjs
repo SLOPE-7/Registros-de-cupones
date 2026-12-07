@@ -201,6 +201,36 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/api/estadisticas") {
     const h = url.searchParams.get("home");
     seen.push("estadisticas:" + h + "|" + url.searchParams.get("away") + "|" + url.searchParams.get("date"));
+    if (h === "Olimpia")
+      return sendJson({
+        disponible: true,
+        fuente: "ESPN",
+        id: "9",
+        liga: "Liga Nacional",
+        final: true,
+        local: {
+          nombre: "Olimpia",
+          goles: 2,
+          corners: null,
+          amarillas: null,
+          rojas: null,
+          tiros: null,
+          aPuerta: null,
+          posesion: null,
+        },
+        visitante: {
+          nombre: "Motagua",
+          goles: 1,
+          corners: null,
+          amarillas: null,
+          rojas: null,
+          tiros: null,
+          aPuerta: null,
+          posesion: null,
+        },
+        goles: [],
+        jugadores: [],
+      });
     if (h !== "Atletico Madrid")
       return sendJson({ disponible: false, motivo: "ESPN no tiene este partido." });
     return sendJson({
@@ -470,7 +500,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "42");
+        localStorage.setItem("kal_version_vista", "43");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -4807,8 +4837,12 @@ section("34. Pestañas del partido y nombres de equipos");
   await page.waitForSelector(".match-tabs");
   const tabs = await page.$$eval(".match-tabs .match-tab", (e) => e.map((x) => x.textContent.trim()));
   check(
-    "la ficha tiene solo Mercados, Resumen y Cupones",
-    tabs.length === 3 && /Mercados/.test(tabs[0]) && /Resumen/.test(tabs[1]) && /Cupones/.test(tabs[2]),
+    "la ficha tiene Mercados, Resumen, Cupones y 🏁 Final",
+    tabs.length === 4 &&
+      /Mercados/.test(tabs[0]) &&
+      /Resumen/.test(tabs[1]) &&
+      /Cupones/.test(tabs[2]) &&
+      /Final/.test(tabs[3]),
     tabs.join(" | "),
   );
   check("abre en Mercados", await page.$eval(".match-tab.active", (e) => /Mercados/.test(e.textContent)));
@@ -8532,13 +8566,15 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
   ).json();
   const r4 = await E.estadisticas(rqE({ home: "A", date: "x" }), { fetchImpl: fxE });
   check(
-    "servidor: partido en juego = pendiente; desconocido = no disponible; datos malos = 400",
+    "servidor: partido en juego = pendiente; desconocido = no disponible; datos malos = 400; lo que ESPN no trae es null (no 0)",
     r2.disponible === false &&
       r2.pendiente === true &&
       r3.disponible === false &&
       !r3.pendiente &&
-      r4.status === 400,
-    JSON.stringify({ r2, r3 }),
+      r4.status === 400 &&
+      r1.local.faltas === null &&
+      r1.local.amarillas === 2,
+    JSON.stringify({ r2, r3, l: r1.local }),
   );
 
   const now = Date.now();
@@ -8666,14 +8702,107 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       (await page.evaluate(() => db.coupons.find((c) => c.id === "A").fixtures[0].markets[0].settlement)) ===
         "pending",
   );
-  // Ficha del partido: nota de datos oficiales
+  // Ficha del partido: pestaña 🏁 Final
   await page.evaluate(() => openMatchDetails({ couponId: "E", fixtureIndex: 0 }));
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(150);
+  await tap(page, '[data-match-tab="final"]');
+  await page.waitForTimeout(150);
+  const fin = await page.$eval(".fs", (e) => e.innerText.replace(/\s+/g, " "));
   check(
-    "la ficha del partido dice que son datos oficiales, con tiros y posesión",
-    /Datos oficiales \(ESPN\)[\s\S]*Tiros 15–13[\s\S]*a puerta 7–9/.test(
-      await page.$eval("#ofNote", (e) => e.innerText),
-    ),
+    "pestaña 🏁 Final: marcador, «Oficial · ESPN», tabla (tiros 15–13, a puerta 7–9, córners 8–3, posesión), goles y tus jugadores",
+    /Final 5 – 6/.test(fin) &&
+      /Oficial · ESPN/.test(fin) &&
+      /15 Tiros 13/.test(fin) &&
+      /7 Tiros a puerta 9/.test(fin) &&
+      /8 Córners 3/.test(fin) &&
+      /61% Posesión % 39%/.test(fin) &&
+      /Marc Pubill/.test(fin) &&
+      /Tus jugadores[\s\S]*Jonathan David 1 2 1/.test(fin),
+    fin.slice(0, 600),
+  );
+  const missF = await page.$$eval(".fs-table .fs-v.is-miss", (b) => b.map((x) => x.dataset.fsEdit));
+  check(
+    "lo que ESPN no trae (faltas, fueras, paradas…) sale «—», no un 0 inventado",
+    missF.includes("home|faltas") && missF.includes("away|paradas") && /No se inventa/.test(fin),
+    missF.join(),
+  );
+  page.promptAnswer = "14";
+  await tap(page, '[data-fs-edit="home|faltas"]');
+  await page.waitForTimeout(150);
+  check(
+    "tocar «—» lo anota a mano",
+    (await page.evaluate(() => {
+      const f = db.coupons.find((c) => c.id === "E").fixtures[0];
+      return fsValue(db.stats[fixtureKey(f)], "home", "faltas");
+    })) === 14 && /14 Faltas/.test(await page.$eval(".fs", (e) => e.innerText.replace(/\s+/g, " "))),
+  );
+  await page.evaluate(() => closeMatchDetails());
+
+  // Partido con datos incompletos: no inventa, cierra solo lo que se sabe y lo demás se anota a mano.
+  await page.evaluate(
+    ([dISO, hh]) => {
+      db.coupons.push({
+        id: "H",
+        name: "Liga Nacional",
+        created: new Date().toISOString(),
+        houseId: "h1",
+        type: "parlay",
+        stake: 10,
+        odds: 3,
+        payout: 30,
+        fixtures: [
+          {
+            id: "h1",
+            home: "Olimpia",
+            away: "Motagua",
+            competition: "Liga Nacional",
+            dateISO: dISO,
+            time: hh,
+            markets: [
+              { market: "1x2", pick: "1", odd: "1.8", settlement: "pending" },
+              { market: "Total de córners", pick: "Más de 8.5", odd: "1.8", settlement: "pending" },
+            ],
+          },
+        ],
+      });
+      save();
+    },
+    [dISO, hh],
+  );
+  await page.evaluate(() => ofSweep());
+  await page.waitForTimeout(300);
+  const h1 = await page.evaluate(() =>
+    db.coupons
+      .find((c) => c.id === "H")
+      .fixtures[0].markets.map((m) => m.settlement)
+      .join(),
+  );
+  check(
+    "datos incompletos: el 1x2 se cierra (2–1) pero los córners sin dato quedan pendientes",
+    h1 === "won,pending",
+    h1,
+  );
+  await page.evaluate(() => openMatchDetails({ couponId: "H", fixtureIndex: 0 }));
+  await page.waitForTimeout(150);
+  await tap(page, '[data-match-tab="final"]');
+  await page.waitForTimeout(150);
+  const finH = await page.$eval(".fs", (e) => e.innerText.replace(/\s+/g, " "));
+  page.promptAnswer = "6";
+  await tap(page, '[data-fs-edit="home|corners"]');
+  await page.waitForTimeout(150);
+  const h2 = await page.evaluate(
+    () => db.coupons.find((c) => c.id === "H").fixtures[0].markets[1].settlement,
+  );
+  page.promptAnswer = "4";
+  await tap(page, '[data-fs-edit="away|corners"]');
+  await page.waitForTimeout(250);
+  const h3 = await page.evaluate(
+    () => db.coupons.find((c) => c.id === "H").fixtures[0].markets[1].settlement,
+  );
+  check(
+    "córners sin dato salen «—»; al anotarlos a mano (6 + 4 = 10) se cierra «Más de 8.5» como ganado",
+    /— Córners —/.test(finH) && h2 === "pending" && h3 === "won",
+    finH.slice(0, 200) + " | " + h2 + " " + h3,
   );
   await page.evaluate(() => closeMatchDetails());
 

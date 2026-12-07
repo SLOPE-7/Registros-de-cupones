@@ -13,6 +13,8 @@ const reply = (status, body) => new Response(JSON.stringify(body), { status, hea
 const memoria = globalThis.__kalEstadisticas || (globalThis.__kalEstadisticas = new Map());
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+// Dato que puede faltar: si ESPN no lo trae, null (nunca un 0 inventado).
+const dato = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 const ymd = (iso, n) => {
   const d = new Date(iso + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() + n);
@@ -69,16 +71,16 @@ export function resumir(d) {
     (box.statistics || []).forEach((x) => (s[x.name] = x.displayValue));
     return {
       nombre: c.team?.displayName || "",
-      goles: num(c.score),
-      corners: num(s.wonCorners),
-      amarillas: num(s.yellowCards),
-      rojas: num(s.redCards),
-      tiros: num(s.totalShots),
-      aPuerta: num(s.shotsOnTarget),
-      faltas: num(s.foulsCommitted),
-      fueras: num(s.offsides),
-      paradas: num(s.saves),
-      posesion: num(s.possessionPct),
+      goles: dato(c.score),
+      corners: dato(s.wonCorners),
+      amarillas: dato(s.yellowCards),
+      rojas: dato(s.redCards),
+      tiros: dato(s.totalShots),
+      aPuerta: dato(s.shotsOnTarget),
+      faltas: dato(s.foulsCommitted),
+      fueras: dato(s.offsides),
+      paradas: dato(s.saves),
+      posesion: dato(s.possessionPct),
     };
   };
   const goles = (d.keyEvents || [])
@@ -106,14 +108,14 @@ export function resumir(d) {
         ...(p.starter ? { titular: true } : {}),
         ...(p.subbedIn ? { entro: true } : {}),
         ...(p.subbedOut ? { salio: true } : {}),
-        goles: num(s.totalGoals),
-        asist: num(s.goalAssists),
-        tiros: num(s.totalShots),
-        aPuerta: num(s.shotsOnTarget),
-        amarillas: num(s.yellowCards),
-        rojas: num(s.redCards),
-        faltas: num(s.foulsCommitted),
-        ...(s.saves != null ? { paradas: num(s.saves) } : {}),
+        goles: dato(s.totalGoals),
+        asist: dato(s.goalAssists),
+        tiros: dato(s.totalShots),
+        aPuerta: dato(s.shotsOnTarget),
+        amarillas: dato(s.yellowCards),
+        rojas: dato(s.redCards),
+        faltas: dato(s.foulsCommitted),
+        ...(s.saves != null ? { paradas: dato(s.saves) } : {}),
       });
     });
   });

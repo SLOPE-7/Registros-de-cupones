@@ -537,24 +537,192 @@ body.ia-picker-open {
   box-shadow: 0 0 14px color-mix(in srgb, var(--purple) 30%, transparent);
 }
 
-/* ---------- V42: datos oficiales en la ficha del partido ---------- */
-.of-note {
+/* ---------- V43: pestaña 🏁 Final (estadística final) ---------- */
+.fs {
+  display: grid;
+  gap: 10px;
+  padding: 4px 0 12px;
+}
+.fs-empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--muted);
+}
+.fs-score {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  font-weight: 700;
+}
+.fs-score span:first-child {
+  text-align: right;
+}
+.fs-score b {
+  font-size: 28px;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.fs-meta {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.fs-src {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-weight: 700;
+}
+.fs-src.is-of {
+  color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 45%, var(--line));
+  background: color-mix(in srgb, var(--green) 10%, transparent);
+}
+.fs-ask {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin: 8px 0;
-  padding: 8px 12px;
+  gap: 10px;
+  padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line));
-  background: color-mix(in srgb, var(--green) 8%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--blue) 40%, var(--line));
+  background: color-mix(in srgb, var(--blue) 8%, var(--panel));
   font-size: 13px;
 }
-.of-note small {
+.fs-table {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.fs-row {
+  display: grid;
+  grid-template-columns: 52px 1fr 52px;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.fs-mid {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  font-size: 13px;
   color: var(--muted);
 }
-.of-note.is-ask {
-  border-color: color-mix(in srgb, var(--blue) 40%, var(--line));
-  background: color-mix(in srgb, var(--blue) 8%, var(--panel));
+.fs-bar {
+  display: flex;
+  gap: 3px;
+  height: 4px;
+}
+.fs-bar i,
+.fs-bar b {
+  display: block;
+  border-radius: 4px;
+}
+.fs-bar i {
+  margin-left: auto;
+  background: var(--gold);
+}
+.fs-bar b {
+  background: var(--blue);
+}
+.fs-v {
+  min-width: 44px;
+  min-height: 34px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 800;
+  font-size: 15px;
+  text-align: center;
+  cursor: pointer;
+}
+.fs-v.is-miss {
+  border: 1px dashed color-mix(in srgb, var(--gold) 60%, var(--line));
+  color: var(--gold);
+  font-weight: 600;
+}
+.fs-v.is-man {
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--purple) 70%, transparent);
+}
+.fs-v.is-ro {
+  cursor: default;
+  font-weight: 600;
+  font-size: 14px;
+}
+.fs-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.fs-h {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+.fs-goals {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.fs-goals em {
+  color: var(--muted);
+  font-style: normal;
+}
+.fs-players {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.fs-prow {
+  display: grid;
+  grid-template-columns: 1fr repeat(4, 50px);
+  align-items: center;
+  gap: 2px;
+  min-height: 38px;
+  font-size: 13px;
+}
+.fs-phead {
+  min-height: 22px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+.fs-pname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+.fs-pname small {
+  color: var(--muted);
+  font-weight: 500;
+}
+.fs-nf {
+  color: var(--gold) !important;
+}
+.fs-more summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 6px 0;
 }
