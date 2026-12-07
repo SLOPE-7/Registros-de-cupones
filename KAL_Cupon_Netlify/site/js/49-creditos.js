@@ -57,7 +57,10 @@ function creditBalance() {
     gastado = real ?? estimado,
     compras = s.compras.filter((c) => new Date(c.fecha).getTime() >= t0).reduce((a, c) => a + c.usd, 0),
     all = credLog(),
-    promedio = all.length ? all.reduce((a, [, u]) => a + u, 0) / all.length : 0.2;
+    // Con pocos análisis el promedio engaña (uno barato daba "≈ 92 análisis"): hasta tener 5, se asume
+    // al menos US$0.20 por análisis, que es lo típico con búsquedas.
+    media = all.length ? all.reduce((a, [, u]) => a + u, 0) / all.length : 0,
+    promedio = all.length >= 5 ? Math.max(media, 0.02) : Math.max(media, 0.2);
   return {
     saldo: Math.round((s.base + compras - gastado) * 1000) / 1000,
     gastado,

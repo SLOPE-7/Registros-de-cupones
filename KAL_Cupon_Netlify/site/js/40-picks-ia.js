@@ -61,7 +61,9 @@ function addPicksFromText(text) {
         crestNorm(x.mercado + " " + x.seleccion) === crestNorm(pick.mercado + " " + pick.seleccion) &&
         String(x.created).slice(0, 10) === now.slice(0, 10),
     );
-    if (!dup) added.push(pick);
+    // Un partido, un pick: si la IA repite partido (Más de 1.5 y Más de 2.5), vale el primero (el más sólido).
+    const sameMatch = added.some((x) => crestNorm(x.partido) === crestNorm(pick.partido));
+    if (!dup && !sameMatch) added.push(pick);
   });
   aiPicksList().push(...added);
   return { added, sinApuesta: !!v?.sinApuesta && !added.length, parsed: !!v };

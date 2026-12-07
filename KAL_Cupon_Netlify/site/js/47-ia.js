@@ -664,7 +664,9 @@ function iaSelHtml() {
     when = new Date(last.fecha);
   const partidos = Array.isArray(v.partidos) ? v.partidos : [],
     combos = Array.isArray(v.combinaciones) ? v.combinaciones : [],
-    picks = Array.isArray(v.picks) ? v.picks : [];
+    picks = (Array.isArray(v.picks) ? v.picks : []).filter(
+      (x, i, a) => a.findIndex((y) => crestNorm(y.partido || "") === crestNorm(x.partido || "")) === i,
+    );
   const leg = (x, cls, right) =>
     '<div class="seg-combo-leg' +
     (cls ? " " + cls : "") +

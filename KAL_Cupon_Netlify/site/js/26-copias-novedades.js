@@ -205,8 +205,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "40";
+const APP_VERSION = "41";
 const NOVEDADES = [
+  {
+    v: "41",
+    titulo: "🔧 Ajustes tras tu primera prueba",
+    items: [
+      "El costo de cada análisis ahora incluye la parte en caché, así el saldo de la app cuadra con el de Anthropic.",
+      "«Alcanza para ≈ N análisis» ya no exagera: con pocos análisis calcula con US$0.20 cada uno.",
+      "Los mejores picks son siempre de partidos distintos (nada de Más de 1.5 y Más de 2.5 del mismo).",
+      "Las pestañas de la IA ya no tapan el contenido al bajar.",
+    ],
+  },
   {
     v: "40",
     titulo: "💳 Saldo de créditos de la IA",

@@ -21,7 +21,11 @@ export const PRECIOS = {
 export function costoUsd(uso, modelo) {
   const p = PRECIOS[modelo] || PRECIOS[MODELO];
   return (
-    ((uso?.entrada || 0) * p.entrada + (uso?.salida || 0) * p.salida) / 1e6 +
+    ((uso?.entrada || 0) * p.entrada +
+      (uso?.cacheEscritura || 0) * p.entrada * 1.25 +
+      (uso?.cacheLectura || 0) * p.entrada * 0.1 +
+      (uso?.salida || 0) * p.salida) /
+      1e6 +
     (uso?.busquedas || 0) * PRECIOS.busqueda
   );
 }
@@ -152,7 +156,7 @@ ${METODO}
 Reglas:
 - Para cada partido elige el mercado con mejor relación entre probabilidad y cuota (no el más llamativo). Si un partido no tiene un pick con sentido, márcalo "Descartar" y di por qué.
 - Combinaciones: entre 1 y 3, cortas (de 2 a la cantidad máxima de selecciones que indique la app; si no la indica, máximo 4). Solo selecciones con probabilidad de 70 % o más; nada de "relleno" con cuota menor que 1.15. Prefiere juntar partidos que se juegan a horas cercanas (la persona los quiere combinar por franja horaria). Un partido no se repite en dos combinaciones.
-- Mejores picks: hasta 3 apuestas simples, las más sólidas de la lista, con confianza Alta o Media. Si la persona dio la cuota de esa selección, el pick solo vale si p × cuota − 1 ≥ 0.05; si no la dio, calcula la "cuotaMinima" = 1.05 / p (redondeada hacia arriba a dos decimales). Si nada tiene valor, no inventes picks.
+- Mejores picks: hasta 3 apuestas simples, cada una de un partido distinto (nunca dos líneas del mismo partido, como Más de 1.5 y Más de 2.5), las más sólidas de la lista, con confianza Alta o Media. Si la persona dio la cuota de esa selección, el pick solo vale si p × cuota − 1 ≥ 0.05; si no la dio, calcula la "cuotaMinima" = 1.05 / p (redondeada hacia arriba a dos decimales). Si nada tiene valor, no inventes picks.
 - Mercados de jugador: solo con titularidad razonablemente confirmada.
 - Montos en unidades (½, 1, 1½ o 2) según la probabilidad; si la app te da el valor de la unidad, conviértelo a lempiras. En racha de pérdidas, como mucho 1 unidad.
 
@@ -502,7 +506,7 @@ export function mensajeDeError(e) {
 // Ejecuta el análisis y escribe los eventos con `enviar`. Maneja pause_turn (búsquedas largas) y rechazos.
 export async function analizar(client, peticion, enviar) {
   const messages = [...peticion.messages];
-  const uso = { entrada: 0, salida: 0, busquedas: 0 };
+  const uso = { entrada: 0, salida: 0, busquedas: 0, cacheEscritura: 0, cacheLectura: 0 };
   for (let vuelta = 0; vuelta <= MAX_CONTINUACIONES; vuelta++) {
     const conCache =
       typeof peticion.system === "string"
@@ -524,6 +528,9 @@ export async function analizar(client, peticion, enviar) {
     const msg = await stream.finalMessage();
     uso.entrada += msg.usage?.input_tokens || 0;
     uso.salida += msg.usage?.output_tokens || 0;
+    // Los tokens en caché se cobran aparte (escritura ×1.25, lectura ×0.1); sin ellos el costo salía bajo.
+    uso.cacheEscritura += msg.usage?.cache_creation_input_tokens || 0;
+    uso.cacheLectura += msg.usage?.cache_read_input_tokens || 0;
     uso.busquedas += msg.usage?.server_tool_use?.web_search_requests || 0;
     if (msg.stop_reason === "refusal") {
       enviar({ t: "error", v: "Claude no quiso responder a esta petición. Prueba a reformular el cupón." });

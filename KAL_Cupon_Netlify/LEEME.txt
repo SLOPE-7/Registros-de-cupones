@@ -653,3 +653,10 @@ VERSIÓN 40 — SALDO DE CRÉDITOS DE LA IA (site/js/49-creditos.js, servidor/cr
   Analista, suma el cost_report de la Admin API. Sin la clave responde { disponible: false }.
 - Aviso con saldo menor a US$1 y confirmación antes de un análisis que cuesta más que lo que queda.
 
+VERSIÓN 41 — AJUSTES TRAS LA PRIMERA PRUEBA REAL
+- Costo por análisis incluye tokens en caché (escritura ×1.25, lectura ×0.1).
+- "Alcanza para" usa mínimo US$0.20 por análisis hasta tener 5 registrados.
+- Picks: uno por partido (regla en el prompt y filtro en la app).
+- Pestañas de la IA ya no son fijas (tapaban el contenido).
+
+

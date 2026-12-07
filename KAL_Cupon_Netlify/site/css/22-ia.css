@@ -34,18 +34,15 @@
   gap: 12px;
 }
 .ia-tabs {
-  position: sticky;
-  top: calc(env(safe-area-inset-top) + 70px);
-  z-index: 4;
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: 16px;
   border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--panel) 92%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--panel);
 }
 .ia-tab {
   display: grid;
