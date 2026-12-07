@@ -502,7 +502,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "46");
+        localStorage.setItem("kal_version_vista", "47");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9024,6 +9024,34 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
   await tap(page, '.ia-mode [data-analyst-quality="economico"]');
   await page.waitForTimeout(100);
   check("y vuelve a Económico", (await page.evaluate(() => analystQuality())) === "economico");
+  // V47 · Datos grandes: se guardan comprimidos y se leen igual al volver a abrir
+  const lz = await page.evaluate(async () => {
+    const base = JSON.parse(JSON.stringify(db.coupons[0]));
+    const n0 = db.coupons.length;
+    for (let i = 0; i < 800; i++)
+      db.coupons.push({
+        ...JSON.parse(JSON.stringify(base)),
+        id: "lz" + i,
+        name: "Grande " + i,
+        raw: "Cupón de prueba con texto largo ".repeat(40) + i,
+      });
+    save();
+    const plain = JSON.stringify(db).length;
+    await new Promise((r) => setTimeout(r, 1500));
+    const raw = localStorage.getItem("kal_coupon_organizer_v2");
+    return { n: db.coupons.length, n0, plain, stored: raw.length, lz: raw.startsWith("LZ1:") };
+  });
+  await page.reload();
+  await page.waitForTimeout(1500);
+  const lz2 = await page.evaluate(() => ({
+    n: db.coupons.length,
+    last: db.coupons.find((c) => c.id === "lz799")?.name,
+  }));
+  check(
+    "muchos cupones: se guardan comprimidos (mucho menos espacio) y al volver a abrir están todos",
+    lz.plain > 1500000 && lz.lz && lz.stored < lz.plain / 4 && lz2.n === lz.n && lz2.last === "Grande 799",
+    JSON.stringify({ ...lz, ...lz2 }),
+  );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

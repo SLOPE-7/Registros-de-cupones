@@ -244,7 +244,7 @@ async function cloudPull() {
     delete remote._kalImages;
     db = mergeDatabases(db, remote);
     db.coupons = sanitizeCoupons(db.coupons);
-    localStorage.setItem(KEY, JSON.stringify(db));
+    writeDbLocal(true);
     renderAll();
   }
   await cloudPush();

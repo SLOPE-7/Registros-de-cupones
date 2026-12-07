@@ -699,7 +699,7 @@ var kalLoadedState = { found: false, savedAt: null };
 try {
   const saved = localStorage.getItem(KEY);
   if (saved) {
-    const d = JSON.parse(saved);
+    const d = readDbStorage(saved);
     kalLoadedState = { found: true, savedAt: d.savedAt || null };
     db = {
       coupons: sanitizeCoupons(d.coupons),

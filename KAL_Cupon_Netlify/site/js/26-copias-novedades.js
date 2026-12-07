@@ -98,7 +98,7 @@ async function recoverFromMirror() {
   if (!d.coupons.length && db.coupons.length) return false;
   db = d;
   try {
-    localStorage.setItem(KEY, JSON.stringify(db));
+    writeDbLocal(true);
   } catch {}
   renderAll();
   toast("Recuperé tus datos de la copia interna del teléfono.");
@@ -217,8 +217,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "46";
+const APP_VERSION = "47";
 const NOVEDADES = [
+  {
+    v: "47",
+    titulo: "🗜️ Tus cupones ocupan mucho menos",
+    items: [
+      "Con muchos cupones, la app los guarda comprimidos en el teléfono: ocupan varias veces menos y ya no se llena el espacio.",
+      "En Ajustes → Espacio verás «Cupones y estadísticas (comprimidos)».",
+      "Tus 170 cupones se recuperaron de la copia «Antes de nuevo comienzo» y la nube quedó al día.",
+    ],
+  },
   {
     v: "46",
     titulo: "🧹 Liberar espacio de verdad",

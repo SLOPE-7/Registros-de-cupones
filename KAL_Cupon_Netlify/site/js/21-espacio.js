@@ -76,7 +76,7 @@ function compactData(deep = false) {
     } catch {}
   }
   try {
-    localStorage.setItem(KEY, JSON.stringify(db));
+    writeDbLocal(true);
   } catch {}
   return Math.max(0, before - storageUsage().bytes);
 }
@@ -152,11 +152,13 @@ function storageParts() {
       return 0;
     }
   };
-  const part = (v) => JSON.stringify(v || "").length * 2;
   return [
     ["🖼️ Imágenes subidas", len(IMG_STORE)],
-    ["🎟️ Cupones", part(db.coupons)],
-    ["📊 Estadísticas", part(db.stats)],
+    [
+      "🎟️ Cupones y estadísticas" +
+        (String(localStorage.getItem(KEY) || "").startsWith(LZ_MARK) ? " (comprimidos)" : ""),
+      len(KEY),
+    ],
     ["🛡️ Escudos y fotos", typeof CREST_DIR !== "undefined" ? len(CREST_DIR) : 0],
   ].filter(([, b]) => b > 20000);
 }

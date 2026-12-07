@@ -67,28 +67,60 @@ const validTeamLogo = (s) => {
     !!t && !/^(?:logo|competitor|competitor logo|vs\.?|v)$/i.test(t) && !/^[0-9]+(?:[.,][0-9]+)?$/.test(t)
   );
 };
+// ---------- Guardado en el teléfono (V47: comprimido cuando los datos son grandes) ----------
+// El navegador da ~5 MB. Con muchos cupones, los datos se guardan comprimidos (LZ, ~5-10 veces menos).
+// Comprimir tarda unos cientos de ms: se hace un momento después del último cambio y al salir de la app; mientras,
+// los datos ya están en la copia del teléfono (IndexedDB) que se guarda en cada cambio.
+const LZ_MARK = "LZ1:",
+  LZ_FROM = 1500000; // caracteres de JSON a partir de los que se comprime
+let dbLzTimer = null;
+function readDbStorage(raw) {
+  if (!raw) return null;
+  if (raw.startsWith(LZ_MARK)) return JSON.parse(LZString.decompressFromUTF16(raw.slice(LZ_MARK.length)));
+  return JSON.parse(raw);
+}
+function flushDbCompressed() {
+  clearTimeout(dbLzTimer);
+  dbLzTimer = null;
+  try {
+    localStorage.setItem(KEY, LZ_MARK + LZString.compressToUTF16(JSON.stringify(db)));
+    return true;
+  } catch {
+    if (typeof mirrorNow === "function") mirrorNow().catch(() => {});
+    if (!save.warned) {
+      save.warned = true;
+      toast(
+        "Espacio principal lleno: tus datos quedaron en la copia del teléfono. Toca «Liberar espacio» en Ajustes.",
+      );
+    }
+    return false;
+  }
+}
+// now=true: escribe ya (al arrancar, restaurar, sincronizar); si no, la versión comprimida espera 700 ms.
+function writeDbLocal(now = false) {
+  const s = JSON.stringify(db);
+  if (s.length < LZ_FROM) {
+    try {
+      localStorage.setItem(KEY, s);
+      clearTimeout(dbLzTimer);
+      return true;
+    } catch {}
+  }
+  if (now) return flushDbCompressed();
+  clearTimeout(dbLzTimer);
+  dbLzTimer = setTimeout(flushDbCompressed, 700);
+  return true;
+}
+addEventListener("pagehide", () => dbLzTimer && flushDbCompressed());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden" && dbLzTimer) flushDbCompressed();
+});
 function save() {
   db.savedAt = new Date().toISOString();
   if (typeof queueMirror === "function") queueMirror();
-  try {
-    localStorage.setItem(KEY, JSON.stringify(db));
-  } catch (e) {
-    // Sin espacio: se limpia lo que no se usa y se intenta de nuevo.
-    try {
-      compactData(true);
-      localStorage.setItem(KEY, JSON.stringify(db));
-    } catch (e2) {
-      // Queda guardado en la copia del teléfono (IndexedDB, mucho más grande) y se recupera al abrir.
-      if (typeof mirrorNow === "function") mirrorNow().catch(() => {});
-      if (cloudSession) queueCloudSync();
-      if (!save.warned) {
-        save.warned = true;
-        toast(
-          "Espacio principal lleno: tus datos quedaron en la copia del teléfono. Toca «Liberar espacio» en Ajustes.",
-        );
-      }
-      return false;
-    }
+  if (!writeDbLocal()) {
+    if (cloudSession) queueCloudSync();
+    return false;
   }
   try {
     localStorage.setItem(DRAFT, $("raw").value);

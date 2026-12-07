@@ -717,3 +717,9 @@ VERSIÓN 46 — ESPACIO (site/js/21-espacio.js)
 - save(): si localStorage no alcanza, guarda en el espejo de IndexedDB al momento (mirrorNow) y avisa una sola vez;
   recoverFromMirror() recupera al abrir.
 - restoreSnapshot(): libera espacio, guarda y hace cloudPush() al momento (la nube tenía las marcas de borrado del «Nuevo comienzo»).
+
+VERSIÓN 47 — DATOS COMPRIMIDOS (site/js/00-lz-string.js, 01-nucleo.js)
+- lz-string 1.5.0 (MIT). Si el JSON de db pasa de 1.5 M caracteres (o no cabe), se guarda como "LZ1:" +
+  compressToUTF16. writeDbLocal(now): la versión comprimida se escribe 700 ms después del último cambio, al ocultar
+  la app (visibilitychange/pagehide) o al momento (now=true: arranque, nube, restaurar, limpieza).
+  readDbStorage() lee los dos formatos. El espejo de IndexedDB y la nube siguen en JSON normal.
