@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "50";
+const APP_VERSION = "51";
 const NOVEDADES = [
+  {
+    v: "51",
+    titulo: "🧠 La IA aprende de sí misma",
+    items: [
+      "Cada pick de la IA se compara con lo que pasó (con los datos oficiales al terminar el partido): por tipo de mercado, por probabilidad y con el dato real.",
+      "De ahí saca lecciones («en córners acertaste 1 de 4 dando 75 %: baja ahí») y se las recuerda en cada análisis, también al analizar cupones y partidos en vivo.",
+      "En 🤖 IA → Resultados: «🧠 Lo que la IA aprendió». En la pestaña 🏁 Final de cada partido: «🤖 La IA dijo · pasó».",
+      "Diseño: marcador grande en dorado y la tabla Final con barras más claras, como en tu idea.",
+    ],
+  },
   {
     v: "50",
     titulo: "📷 Fotos de jugadores que sí aparecen",

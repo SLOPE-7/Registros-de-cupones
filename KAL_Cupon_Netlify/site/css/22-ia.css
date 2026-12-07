@@ -1027,3 +1027,177 @@ body.ia-picker-open {
   background: var(--panel2);
   border: 1px solid var(--line);
 }
+
+/* ---------- V51: marcador grande y pestaña 🏁 Final más vistosa (idea de la persona) ---------- */
+.match-stadium .hero-vs.hero-score,
+.match-stadium.themed .hero-vs.hero-score {
+  font-size: clamp(38px, 12vw, 56px) !important;
+  line-height: 1;
+  font-weight: 900;
+  background: linear-gradient(180deg, #ffe38a 0%, var(--gold) 55%, #c98a12 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none !important;
+  filter: drop-shadow(0 2px 10px color-mix(in srgb, var(--gold) 35%, transparent));
+}
+.fs-table {
+  gap: 6px;
+  padding: 14px 10px;
+  border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line));
+  background:
+    radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--gold) 7%, transparent), transparent 70%),
+    var(--panel);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--gold) 10%, transparent) inset,
+    0 10px 30px rgba(0, 0, 0, 0.25),
+    0 0 22px color-mix(in srgb, var(--gold) 12%, transparent);
+}
+.fs-row {
+  grid-template-columns: 60px 1fr 60px;
+  min-height: 50px;
+}
+.fs-v {
+  font-size: 21px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.fs-mid {
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.fs-bar {
+  height: 7px;
+  gap: 5px;
+}
+.fs-bar i,
+.fs-bar b {
+  border-radius: 99px;
+  min-width: 4px;
+}
+.fs-bar i {
+  background: linear-gradient(90deg, #ffd766, var(--gold));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--gold) 45%, transparent);
+}
+.fs-bar b {
+  background: linear-gradient(90deg, var(--blue), #6aa8ff);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--blue) 45%, transparent);
+}
+.fs-bar.is-zero i,
+.fs-bar.is-zero b {
+  width: 50% !important;
+  background: color-mix(in srgb, var(--muted) 22%, transparent);
+  box-shadow: none;
+}
+.fs-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-style: italic;
+}
+.fs-hint::before,
+.fs-hint::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line));
+}
+.fs-hint::after {
+  background: linear-gradient(90deg, var(--line), transparent);
+}
+
+/* 🤖 La IA dijo · pasó (pestaña Final) */
+.apr-match {
+  display: grid;
+  gap: 6px;
+}
+.apr-mrow {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.apr-mrow b {
+  display: block;
+  font-size: 14px;
+}
+.apr-mrow small {
+  color: var(--muted);
+}
+.apr-ic {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-weight: 900;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+}
+.apr-mrow.st-won {
+  border-color: color-mix(in srgb, var(--green) 45%, var(--line));
+}
+.apr-mrow.st-won .apr-ic {
+  background: color-mix(in srgb, var(--green) 22%, transparent);
+  color: var(--green);
+}
+.apr-mrow.st-lost {
+  border-color: color-mix(in srgb, var(--red) 45%, var(--line));
+}
+.apr-mrow.st-lost .apr-ic {
+  background: color-mix(in srgb, var(--red) 22%, transparent);
+  color: var(--red);
+}
+
+/* 🧠 Lo que la IA aprendió (IA → Resultados) */
+.apr-lessons {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.apr-table {
+  display: grid;
+  gap: 8px;
+}
+.apr-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  font-size: 13px;
+}
+.apr-row small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+.apr-bar {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 8px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+}
+.apr-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ffd766, var(--gold));
+}
+.apr-bar em {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 14px;
+  background: var(--text);
+  border-radius: 2px;
+}
+.apr-legend {
+  margin: 8px 0 0;
+}

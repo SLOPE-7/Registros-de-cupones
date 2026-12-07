@@ -544,6 +544,8 @@ async function runAnalyst(modo, opts = {}) {
       datos.registros = recordsPayload(fxs);
     } catch {}
     datos.precisionAnalista = aiPrecisionPayload();
+    datos.picksAnteriores = picksPayload();
+    datos.picksAnteriores = picksPayload();
     if (bankrollAmount()) datos.banca = { unidad: unitStake(), maxSelecciones: bankrollCfg().maxSel };
   }
   const nPartidos =

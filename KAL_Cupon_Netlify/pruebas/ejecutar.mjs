@@ -529,7 +529,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "50");
+        localStorage.setItem("kal_version_vista", "51");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -8829,6 +8829,11 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
   await tap(page, '[data-match-tab="final"]');
   await page.waitForTimeout(150);
   const fin = await page.$eval(".fs", (e) => e.innerText.replace(/\s+/g, " "));
+  if (process.env.SHOT) {
+    await page.screenshot({ path: process.env.SHOT + "/final-top.png" });
+    await page.$eval(".fs", (e) => e.scrollIntoView());
+    await page.screenshot({ path: process.env.SHOT + "/final-fs.png" });
+  }
   check(
     "pestaña 🏁 Final: marcador, «Oficial · ESPN», tabla (tiros 15–13, a puerta 7–9, córners 8–3, posesión), goles y tus jugadores",
     /Final 5 – 6/.test(fin) &&
@@ -8841,6 +8846,61 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       /Tus jugadores[\s\S]*Jonathan David 1 2 1/.test(fin),
     fin.slice(0, 600),
   );
+  // V51 · La IA aprende de sí misma: lo que dijo frente a lo que pasó
+  const aprF = await page.$eval(
+    ".fs",
+    (e) => e.querySelector(".apr-match")?.innerText.replace(/\s+/g, " ") || "",
+  );
+  check(
+    "🏁 Final: «🤖 La IA dijo · pasó» con cada pick, su probabilidad y el dato real (hubo 11 goles)",
+    /La IA dijo/.test(aprF) &&
+      /Ambos equipos marcan/.test(aprF) &&
+      /Menos de 3.5/.test(aprF) &&
+      /hubo 11/.test(aprF) &&
+      /Dijo 70 %/.test(aprF),
+    aprF,
+  );
+  const apr = await page.evaluate(() => {
+    const base = aiPicksList().length;
+    for (let i = 0; i < 4; i++)
+      aiPicksList().push({
+        id: "cx" + i,
+        partido: "A" + i + " vs B" + i,
+        home: "A" + i,
+        away: "B" + i,
+        mercado: "Total de córners",
+        seleccion: "Más de 9.5",
+        p: 0.75,
+        unidades: 1,
+        cuota: 1.8,
+        result: i === 0 ? "won" : "lost",
+        valorReal: 9,
+        resolvedAt: new Date().toISOString(),
+      });
+    const pay = picksPayload();
+    return { base, pay, html: aprendizajeHtml() };
+  });
+  const lec = apr.pay?.aprendizaje?.lecciones || [];
+  check(
+    "la IA recibe su aprendizaje: por tipo de mercado, calibración, últimos comparados y lecciones",
+    apr.pay?.aprendizaje?.resueltos === 6 &&
+      apr.pay.aprendizaje.porTipoDeMercado.some(
+        (e) => e.tipo === "Córners" && e.resueltos === 4 && e.acertados === 1,
+      ) &&
+      apr.pay.aprendizaje.ultimosComparados.some((u) => u.datoReal === 11) &&
+      lec.some((l) => /En Córners acertaste 1 de 4/.test(l)) &&
+      lec.some((l) => /por un solo punto/.test(l)),
+    JSON.stringify(apr.pay?.aprendizaje).slice(0, 700),
+  );
+  check(
+    "🤖 IA → Resultados muestra «🧠 Lo que la IA aprendió» con sus lecciones",
+    /Lo que la IA aprendió/.test(apr.html) &&
+      /En Córners acertaste/.test(apr.html) &&
+      /apr-bar/.test(apr.html),
+  );
+  await page.evaluate(() => {
+    db.aiPicks = aiPicksList().filter((p) => !/^cx/.test(p.id));
+  });
   const missF = await page.$$eval(".fs-table .fs-v.is-miss", (b) => b.map((x) => x.dataset.fsEdit));
   check(
     "lo que ESPN no trae (faltas, fueras, paradas…) sale «—», no un 0 inventado",

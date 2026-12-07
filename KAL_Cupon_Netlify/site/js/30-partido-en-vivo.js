@@ -307,6 +307,7 @@ async function analyzeMatch(fk) {
       lines.join("\n"),
     partidos: analystFixtureList([f]),
     precisionAnalista: aiPrecisionPayload(),
+    picksAnteriores: picksPayload(),
     registros: recordsPayload(db.coupons.flatMap((c) => c.fixtures.filter((g) => fixtureKey(g) === fk))),
   };
   const h = analystShortHistory();

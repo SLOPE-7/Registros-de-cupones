@@ -743,3 +743,11 @@ VERSIÓN 50 — FOTOS DE JUGADORES SIN LÍMITE (servidor/fotos-espn.mjs, 38-busc
   Caché 6 h. /api/logo acepta thumb.wikimedia.org.
 - El buscador de jugador consulta a la vez esto, API-Football y TheSportsDB; si API-Football da 429 lo dice claro.
   La ventana tiene «🔎 Google» (Google Imágenes con nombre y club).
+
+VERSIÓN 51 — LA IA APRENDE DE SÍ MISMA (site/js/52-aprendizaje.js)
+- aprendizajeIA(): picks resueltos agrupados por tipo de mercado (aprTipo) y por rango de probabilidad; últimos 10
+  comparados (con datoReal = valorReal guardado al cerrar con ESPN: ofPickResult.total) y "lecciones" en texto.
+- picksPayload() lo añade como picksAnteriores.aprendizaje; ahora va también en analizar cupón, borrador y en vivo.
+  El servidor (analista.mjs) pide aplicarlo y decir qué lección aplicó.
+- Pantalla: «🧠 Lo que la IA aprendió» (IA → Resultados) y «🤖 La IA dijo · pasó» al final de la pestaña 🏁 Final.
+- CSS (22-ia.css): marcador grande dorado (.hero-score) y tabla Final con barras gruesas; 0–0 con barra neutra.

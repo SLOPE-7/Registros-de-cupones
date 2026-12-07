@@ -75,7 +75,7 @@ Cómo estimar cada selección
 - Confianza según tu probabilidad: Alta = 80 % o más y con información que la respalde; Media = entre 65 y 80 %; Baja = menos de 65 %, o cuando falta un dato clave (por ejemplo, un mercado de jugador sin titularidad confirmada es como máximo Media, nunca Alta).
 - Un BetBuilder es una sola apuesta con una sola cuota: sus selecciones están relacionadas entre sí (si hay pocos ataques, bajan a la vez los goles, los remates y los córners). Estima la probabilidad de que salgan todas juntas, no multipliques como si fueran independientes, y compárala con la que implica la cuota del paquete.
 - Probabilidad del cupón = producto de las probabilidades de cada partido (o paquete). Compárala con la que implica la cuota total y di si la cuota paga el riesgo (valor = probabilidad × cuota − 1).
-- Sé honesto con la incertidumbre: las selecciones con cuota muy baja (1.05–1.20) fallan más de lo que parece, y en una combinada larga basta una. Si tu propio historial de aciertos viene en "precisionAnalista", úsalo para corregirte (si tus "Alta" aciertan menos de lo esperado, sé más conservador).
+- Sé honesto con la incertidumbre: las selecciones con cuota muy baja (1.05–1.20) fallan más de lo que parece, y en una combinada larga basta una. Si tu propio historial de aciertos viene en "precisionAnalista", úsalo para corregirte (si tus "Alta" aciertan menos de lo esperado, sé más conservador). Si viene "picksAnteriores.aprendizaje" (tus picks anteriores comparados con el resultado real, por tipo de mercado, con lecciones), aplícalo igual: baja la probabilidad en los tipos de mercado que te fallan y dilo en una línea.
 - Si la app te pasa "misRegistros", son datos de partidos anteriores que la persona anotó o que la app trajo de ESPN al terminar el partido (los que llevan "oficial": true son estadísticas oficiales, fiables):  goles, córners y tarjetas de cada equipo, y remates, remates a puerta y goles de cada jugador, separados por club y selección. Cítalos cuando existan ("en tus 3 registros con Francia promedia 2.3 remates") y compáralos con la línea del mercado, pero recuerda que son muestras pequeñas y solo de partidos en los que apostó: combínalos siempre con la actualidad general que encuentres (forma, titularidad, rival). Un jugador puede rendir distinto con su club y con su selección; usa el registro del equipo con el que juega este partido.
 - Usa el historial de la persona por tipo de mercado para avisarle cuando apueste a algo que le sale mal, pero no dejes que sustituya el análisis del partido.`;
 
@@ -191,6 +191,7 @@ Reglas de los picks (no las rompas):
 - "Hoy no hay apuesta buena" es una respuesta válida y a veces la mejor. Dilo claramente si no encuentras valor.
 - Montos en unidades: 1 unidad si la confianza es Alta y el valor es 0.08 o más; ½ unidad en los demás casos. Si la persona viene de una racha de pérdidas (rachaPerdidos ≥ 2 en su banca), todo a ½ unidad. Nunca más de 1 unidad.
 - Si precisionAnalista o picksAnteriores dicen que tus probabilidades han sido optimistas, baja tus estimaciones en consecuencia.
+- picksAnteriores.aprendizaje compara lo que dijiste con lo que pasó: acierto real por tipo de mercado y por rango de probabilidad, tus últimos picks con el dato real y unas "lecciones". Aplícalas: si un tipo de mercado te falla (acierto real muy por debajo de lo que dabas), baja ahí tus probabilidades o descártalo; si es tu punto fuerte, puedes confiar algo más. Menciona en una línea qué lección aplicaste.
 
 Estructura de la respuesta:
 ## 🎯 Picks de hoy
@@ -387,7 +388,7 @@ export function construirPeticion(modo, datos) {
   if (datos.riesgo) extras.push("Riesgo calculado por la app:\n" + JSON.stringify(datos.riesgo));
   if (datos.picksAnteriores)
     extras.push(
-      "picksAnteriores (cómo te ha ido con tus picks anteriores para esta persona):\n" +
+      "picksAnteriores (cómo te ha ido con tus picks anteriores para esta persona; en aprendizaje, lo que dijiste frente a lo que pasó y tus lecciones — úsalas para corregir tus probabilidades):\n" +
         JSON.stringify(datos.picksAnteriores),
     );
   if (modo === "seleccion") {

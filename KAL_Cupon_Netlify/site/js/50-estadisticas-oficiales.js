@@ -240,6 +240,7 @@ function ofPickResult(pick, o) {
   const { st, missing, faltan } = ofBuildStats(null, o, names);
   if (missing.length || (kind.type !== "player" && faltan.includes(kind.type))) return null;
   const total = lineValueFromStats(st, kind);
+  ofPickResult.total = total; // el dato real, para comparar con lo que dijo la IA
   return (info.dir === "over") === total >= info.goal ? "won" : "lost";
 }
 
@@ -278,7 +279,9 @@ async function ofSettlePicks(gk, g) {
   let n = 0;
   const now = new Date().toISOString();
   g.picks.forEach((p) => {
+    ofPickResult.total = null;
     const res = ofPickResult(p, o);
+    if (Number.isFinite(ofPickResult.total)) p.valorReal = ofPickResult.total;
     if (!res) return;
     p.result = res;
     p.resolvedAt = now;
@@ -567,7 +570,9 @@ function finalStatsHtml(f) {
             '%"></i><b style="width:' +
             Math.round((a / tot) * 100) +
             '%"></b></div>'
-          : "";
+          : h != null && a != null
+            ? '<div class="fs-bar is-zero"><i></i><b></b></div>'
+            : "";
     return (
       '<div class="fs-row">' +
       cell("home", key, h) +
