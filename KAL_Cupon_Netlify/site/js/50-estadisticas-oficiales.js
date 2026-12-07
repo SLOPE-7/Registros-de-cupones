@@ -159,18 +159,27 @@ function ofBuildStats(base, o, players) {
   });
   st.final = true;
   const eq = (t) => Object.fromEntries(FS_ROWS.map(([k]) => [k, ofNum(t?.[k])]));
-  const jug = (o.jugadores || []).slice(0, 60).map((j) => ({
-    n: String(j.nombre || "").slice(0, 50),
-    l: j.lado === "away" ? "away" : "home",
-    ...(j.titular ? { t: 1 } : {}),
-    g: ofNum(j.goles),
-    a: ofNum(j.asist),
-    ti: ofNum(j.tiros),
-    p: ofNum(j.aPuerta),
-    am: ofNum(j.amarillas),
-    r: ofNum(j.rojas),
-    ...(/^https:\/\/a\.espncdn\.com\//.test(j.foto || "") ? { f: j.foto } : {}),
-  }));
+  // Solo los que hicieron algo (tiros, gol, asistencia, tarjeta) y los tuyos: ahorra espacio en el teléfono.
+  const mineOf = new Set(
+    [...players.values()].map((e) => ofFindPlayer(o.jugadores, e.name)?.nombre).filter(Boolean),
+  );
+  const active = (j) =>
+    mineOf.has(j.nombre) ||
+    ["goles", "asist", "tiros", "aPuerta", "amarillas", "rojas"].some((x) => (ofNum(j[x]) || 0) > 0);
+  const jug = (o.jugadores || [])
+    .filter(active)
+    .slice(0, 40)
+    .map((j) => ({
+      n: String(j.nombre || "").slice(0, 50),
+      l: j.lado === "away" ? "away" : "home",
+      g: ofNum(j.goles),
+      a: ofNum(j.asist),
+      ti: ofNum(j.tiros),
+      p: ofNum(j.aPuerta),
+      am: ofNum(j.amarillas),
+      r: ofNum(j.rojas),
+      ...(/^https:\/\/a\.espncdn\.com\//.test(j.foto || "") ? { f: j.foto } : {}),
+    }));
   st.oficial = {
     fuente: o.fuente || "ESPN",
     id: o.id || "",
@@ -185,6 +194,7 @@ function ofBuildStats(base, o, players) {
     aPuerta: { home: ofNum(o.local?.aPuerta), away: ofNum(o.visitante?.aPuerta) },
     posesion: { home: ofNum(o.local?.posesion), away: ofNum(o.visitante?.posesion) },
     v: 3,
+    recortado: 1,
     at: new Date().toISOString(),
   };
   st.updatedAt = st.oficial.at;

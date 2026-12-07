@@ -78,9 +78,15 @@ function save() {
       compactData(true);
       localStorage.setItem(KEY, JSON.stringify(db));
     } catch (e2) {
-      toast(
-        "No queda espacio para guardar. Descarga un respaldo y libera espacio en Ajustes; tus datos no se borraron.",
-      );
+      // Queda guardado en la copia del teléfono (IndexedDB, mucho más grande) y se recupera al abrir.
+      if (typeof mirrorNow === "function") mirrorNow().catch(() => {});
+      if (cloudSession) queueCloudSync();
+      if (!save.warned) {
+        save.warned = true;
+        toast(
+          "Espacio principal lleno: tus datos quedaron en la copia del teléfono. Toca «Liberar espacio» en Ajustes.",
+        );
+      }
       return false;
     }
   }

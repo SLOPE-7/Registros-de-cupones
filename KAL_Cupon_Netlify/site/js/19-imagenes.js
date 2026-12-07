@@ -29,8 +29,9 @@ async function logoSearch(tipo, q, pais = "") {
   return Array.isArray(d.options) ? d.options : [];
 }
 
-// --- Imagen del teléfono → cuadrado de 192 px (WebP o PNG, conserva la transparencia) ---
-const UPLOAD_SIZE = 192;
+// --- Imagen del teléfono → cuadrado de 112 px (WebP o PNG, conserva la transparencia) ---
+// (192 px en PNG —iPhone no crea WebP— ocupaba ~85 KB por imagen y llenaba el espacio del teléfono.)
+const UPLOAD_SIZE = 112;
 async function imageFileToDataUrl(file) {
   if (!file || !/^image\//i.test(file.type)) throw Error("Elige una imagen.");
   if (file.size > 15e6) throw Error("La imagen es demasiado grande.");

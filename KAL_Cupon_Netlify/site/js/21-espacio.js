@@ -81,6 +81,94 @@ function compactData(deep = false) {
   return Math.max(0, before - storageUsage().bytes);
 }
 
+// ---------- V46 · Liberar espacio de verdad ----------
+// Imágenes subidas antes a 192 px: se vuelven a guardar a 112 px (se ven igual en la app, ocupan ~3 veces menos).
+async function shrinkStoredImages(max = 112) {
+  const map = { ...localImages() };
+  let changed = 0;
+  for (const [id, url] of Object.entries(map)) {
+    if (typeof url !== "string" || !url.startsWith("data:image/") || url.length < 14000) continue;
+    try {
+      const img = await new Promise((ok, ko) => {
+        const i = new Image();
+        i.onload = () => ok(i);
+        i.onerror = ko;
+        i.src = url;
+      });
+      const big = Math.max(img.naturalWidth, img.naturalHeight);
+      if (!big || big <= max) continue;
+      const k = max / big,
+        w = Math.max(1, Math.round(img.naturalWidth * k)),
+        h = Math.max(1, Math.round(img.naturalHeight * k)),
+        cv = document.createElement("canvas");
+      cv.width = w;
+      cv.height = h;
+      cv.getContext("2d").drawImage(img, 0, 0, w, h);
+      const webp = cv.toDataURL("image/webp", 0.86),
+        out = webp.startsWith("data:image/webp") ? webp : cv.toDataURL("image/png");
+      if (out.length < url.length * 0.9) {
+        map[id] = out;
+        changed++;
+      }
+    } catch {}
+  }
+  if (changed) {
+    try {
+      localStorage.setItem(IMG_STORE, JSON.stringify(map));
+    } catch {
+      return 0;
+    }
+  }
+  return changed;
+}
+// Lista de jugadores de ESPN de cada partido: se quedan solo los que hicieron algo (tiros, gol, asistencia,
+// tarjeta) y los tuyos. Los demás (0 en todo) no se muestran en ningún lado.
+function trimOfficialPlayers() {
+  let n = 0;
+  Object.entries(db.stats || {}).forEach(([fk, st]) => {
+    const of = st?.oficial;
+    if (!Array.isArray(of?.jugadores) || of.recortado) return;
+    let mine = [];
+    try {
+      mine = [...statsPlayers(fk).values()].filter((e) => e.lines || e.tracked).map((e) => e.name);
+    } catch {}
+    const list = of.jugadores.map((j) => ({ ...j, nombre: j.n, lado: j.l })),
+      keep = new Set(mine.map((name) => ofFindPlayer(list, name)?.n).filter(Boolean));
+    const before = of.jugadores.length;
+    of.jugadores = of.jugadores
+      .filter((j) => keep.has(j.n) || ["g", "a", "ti", "p", "am", "r"].some((x) => (j[x] || 0) > 0))
+      .map(({ t, ...j }) => j);
+    of.recortado = 1;
+    n += before - of.jugadores.length;
+  });
+  return n;
+}
+// Cuánto ocupa cada cosa (para mostrarlo en Ajustes).
+function storageParts() {
+  const len = (k) => {
+    try {
+      return (localStorage.getItem(k) || "").length * 2;
+    } catch {
+      return 0;
+    }
+  };
+  const part = (v) => JSON.stringify(v || "").length * 2;
+  return [
+    ["🖼️ Imágenes subidas", len(IMG_STORE)],
+    ["🎟️ Cupones", part(db.coupons)],
+    ["📊 Estadísticas", part(db.stats)],
+    ["🛡️ Escudos y fotos", typeof CREST_DIR !== "undefined" ? len(CREST_DIR) : 0],
+  ].filter(([, b]) => b > 20000);
+}
+async function freeSpaceNow() {
+  const before = storageUsage().bytes;
+  const img = await shrinkStoredImages();
+  const trimmed = trimOfficialPlayers();
+  compactData(true);
+  const freed = Math.max(0, before - storageUsage().bytes);
+  return { freed, img, trimmed };
+}
+
 function renderStorageBox() {
   const el = $("storageBox");
   if (!el) return;
@@ -108,16 +196,50 @@ function renderStorageBox() {
         ? "⚠️ Se está llenando. La app limpia sola lo que no se usa."
         : "⛔ Casi lleno: libera espacio y descarga un respaldo.") +
     " La limpieza no borra cupones, resultados, escudos ni fotos en uso.</p>" +
+    (level === "ok"
+      ? ""
+      : '<ul class="storage-parts">' +
+        storageParts()
+          .map(([n, b]) => "<li><span>" + n + "</span><b>" + fmtSize(b) + "</b></li>")
+          .join("") +
+        "</ul>") +
     '<button type="button" class="btn" data-compact>🧹 Liberar espacio ahora</button>';
 }
-document.addEventListener("click", (e) => {
-  if (!e.target.closest("[data-compact]")) return;
-  const freed = compactData(true);
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-compact]");
+  if (!b) return;
+  b.disabled = true;
+  b.textContent = "Liberando…";
+  const r = await freeSpaceNow();
   renderStorageBox();
-  toast(freed > 1024 ? "Liberé " + fmtSize(freed) + "." : "Ya estaba todo limpio.");
+  renderAll();
+  toast(
+    r.freed > 1024
+      ? "Liberé " +
+          fmtSize(r.freed) +
+          (r.img ? " · " + r.img + " imágenes más livianas" : "") +
+          (r.trimmed ? " · " + r.trimmed + " jugadores sin datos" : "") +
+          "."
+      : "Ya estaba todo limpio. Lo que queda son tus cupones e imágenes en uso.",
+  );
 });
 
 // Limpieza automática al abrir cuando hay muchos cupones o el espacio pasa del 60 %.
 function autoCompact() {
   if (db.coupons.length > KEEP_RAW + 10 || storageUsage().percent >= 60) compactData(false);
+  // Una vez (V46): imágenes a 112 px y listas de ESPN recortadas.
+  try {
+    if (localStorage.getItem("kal_espacio_v46")) return;
+  } catch {
+    return;
+  }
+  setTimeout(async () => {
+    const r = await freeSpaceNow().catch(() => null);
+    if (!r) return;
+    try {
+      localStorage.setItem("kal_espacio_v46", "1");
+    } catch {}
+    save();
+    renderStorageBox();
+  }, 2500);
 }

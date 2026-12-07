@@ -1009,3 +1009,21 @@ body.ia-picker-open {
   flex-wrap: nowrap;
   gap: 8px;
 }
+
+/* V46 · Desglose del espacio */
+.storage-parts {
+  list-style: none;
+  margin: 6px 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.storage-parts li {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+}

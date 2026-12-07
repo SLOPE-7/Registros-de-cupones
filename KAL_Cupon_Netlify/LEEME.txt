@@ -707,3 +707,12 @@ VERSIÓN 45 — FOTOS, AYER Y SOLO TUS JUGADORES
 - Agenda: chip «Ayer» (muestra todo lo de ayer). ofSweep: 8 partidos por vuelta, otra vuelta al minuto si quedan,
   y cada 5 min.
 - «＋ Seguir» (Final o marcador) también marca ⭐ al jugador en Seguimiento (followInSeguimiento).
+
+VERSIÓN 46 — ESPACIO (site/js/21-espacio.js)
+- Causa: 33 imágenes subidas en PNG de 192 px (iPhone no crea WebP) = ~2.8 MB de los ~5 MB de localStorage.
+- UPLOAD_SIZE = 112. shrinkStoredImages() re-guarda las imágenes grandes a 112 px; trimOfficialPlayers() deja en
+  oficial.jugadores solo los que tienen algún dato > 0 y los tuyos (ofBuildStats ya guarda así: recortado = 1).
+- «Liberar espacio» corre las dos cosas + compactData(true) y muestra el desglose (storageParts). Al abrir se hace
+  una vez sola (kal_espacio_v46).
+- save(): si localStorage no alcanza, guarda en el espejo de IndexedDB al momento (mirrorNow) y avisa una sola vez;
+  recoverFromMirror() recupera al abrir.

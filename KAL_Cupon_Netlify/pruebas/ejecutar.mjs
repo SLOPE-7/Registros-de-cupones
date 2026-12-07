@@ -500,8 +500,9 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       if (!localStorage.getItem("kal_coupon_organizer_v2") && d)
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
+      localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "45");
+        localStorage.setItem("kal_version_vista", "46");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -8891,6 +8892,46 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     );
   });
   check("Agenda: botón «Ayer» con los partidos de ayer", ayer);
+  // V46 · Liberar espacio de verdad
+  const esp = await page.evaluate(async () => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 192;
+    const g = cv.getContext("2d");
+    for (let i = 0; i < 192; i += 4) {
+      g.fillStyle = "hsl(" + i * 7 + ",80%," + (30 + (i % 40)) + "%)";
+      g.fillRect(i, 0, 4, 192);
+      g.fillRect(0, i, 192, 2);
+    }
+    const big = cv.toDataURL("image/png");
+    const ref = storeLocalImage(big);
+    const n = await shrinkStoredImages();
+    const small = resolveImage(ref);
+    const dim = await new Promise((ok) => {
+      const i = new Image();
+      i.onload = () => ok(i.naturalWidth);
+      i.src = small;
+    });
+    const f = db.coupons.find((c) => c.id === "E").fixtures[0],
+      of = db.stats[fixtureKey(f)].oficial;
+    of.jugadores.push({ n: "Suplente Sin Nada", l: "home", g: 0, a: 0, ti: 0, p: 0, am: 0, r: 0 });
+    delete of.recortado;
+    const trimmed = trimOfficialPlayers();
+    return {
+      n,
+      ratio: small.length / big.length,
+      dim,
+      trimmed,
+      sigue:
+        of.jugadores.some((j) => j.n === "Jonathan David") &&
+        of.jugadores.some((j) => j.n === "Cucho Hernández"),
+      partes: storageParts().length >= 0,
+    };
+  });
+  check(
+    "Liberar espacio: imágenes de 192 px pasan a 112 px (mucho más livianas) y se quitan jugadores de ESPN sin datos (no los tuyos)",
+    esp.n >= 1 && esp.ratio < 0.6 && esp.dim === 112 && esp.trimmed >= 1 && esp.sigue,
+    JSON.stringify(esp),
+  );
 
   // Partido con datos incompletos: no inventa, cierra solo lo que se sabe y lo demás se anota a mano.
   await page.evaluate(

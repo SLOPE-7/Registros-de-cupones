@@ -205,8 +205,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "45";
+const APP_VERSION = "46";
 const NOVEDADES = [
+  {
+    v: "46",
+    titulo: "🧹 Liberar espacio de verdad",
+    items: [
+      "Las imágenes que subiste desde el teléfono (escudos y fotos) se guardan ahora a 112 px: se ven igual y ocupan unas 3 veces menos. Las que ya tenías se achican solas una vez.",
+      "De las estadísticas de ESPN solo se guardan los jugadores que hicieron algo (tiros, goles, tarjetas) y los tuyos.",
+      "En Ajustes → Espacio verás qué ocupa más (imágenes, cupones, estadísticas) y «Liberar espacio» ahora sí libera.",
+      "Si el espacio principal se llena, tus datos quedan guardados en la copia del teléfono y se recuperan al abrir: no se pierde nada.",
+    ],
+  },
   {
     v: "45",
     titulo: "📸 Fotos de jugadores y estadísticas de ayer",
