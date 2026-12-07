@@ -11,6 +11,7 @@ import escudos from "../servidor/escudos.mjs";
 import logo from "../servidor/logo.mjs";
 import partido from "../servidor/partido.mjs";
 import jugadores from "../servidor/jugadores.mjs";
+import fotosEspn from "../servidor/fotos-espn.mjs";
 import catalogo from "../servidor/catalogo.mjs";
 import imagenes from "../servidor/imagenes.mjs";
 import { manejar as analista, ejecutar as ejecutarAnalisis } from "../servidor/analista.mjs";
@@ -155,7 +156,7 @@ function exponerVariables(env) {
     if (typeof env[k] === "string") process.env[k] = env[k];
 }
 
-const FUNCIONES = { escudos, logo, partido, jugadores, catalogo, imagenes };
+const FUNCIONES = { escudos, logo, partido, jugadores, catalogo, imagenes, "fotos-espn": fotosEspn };
 
 async function api(nombre, request, env) {
   if (FUNCIONES[nombre]) return FUNCIONES[nombre](request);
