@@ -37,6 +37,23 @@ async function ppTsdb(name, st) {
   const list = await tsdbSearch("jugador", name, st.club || "");
   return list.map((x) => ({ ...x, id: x.id ? "tsdb-" + x.id : "", source: "TheSportsDB" }));
 }
+// V50 · ESPN + Wikipedia (servidor): gratis y sin límite por minuto, con foto para casi todos los profesionales.
+async function ppFotos(name) {
+  const r = await fetch("/api/fotos-espn?" + new URLSearchParams({ q: name }), {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(14000),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Error(d.error || "No se pudo buscar la foto.");
+  return d.players || [];
+}
+// Mensaje claro cuando API-Football llegó a su límite por minuto.
+const ppErrText = (e) =>
+  e?.name === "TimeoutError"
+    ? "tardó demasiado"
+    : /too many requests|limit of requests/i.test(e?.message || "")
+      ? "API-Football llegó a su límite por minuto"
+      : e?.message || "error";
 function ppAdd(list) {
   const st = ppState;
   if (!st) return;
@@ -74,23 +91,28 @@ async function ppRun() {
   renderPicker();
   const variants = ppVariants(q),
     errors = [];
-  const guard = (p) =>
-    p
-      .then((l) => token === st.token && ppAdd(l))
-      .catch((e) => errors.push(e?.name === "TimeoutError" ? "tardó demasiado" : e?.message || "error"));
-  await Promise.allSettled([guard(ppApi(variants[0], st)), guard(ppTsdb(variants[0], st))]);
-  // Sin resultados: otras formas del nombre, solo en TheSportsDB (no gasta la cuota de API-Football).
+  const guard = (p) => p.then((l) => token === st.token && ppAdd(l)).catch((e) => errors.push(ppErrText(e)));
+  await Promise.allSettled([
+    guard(ppFotos(variants[0])),
+    guard(ppApi(variants[0], st)),
+    guard(ppTsdb(variants[0], st)),
+  ]);
+  // Sin resultados: otras formas del nombre, en las fuentes sin cuota (no gasta la de API-Football).
   for (const v of variants.slice(1)) {
     if (token !== st.token || st.results.length) break;
     st.status = "Probando con «" + v + "»…";
     renderPicker();
-    await guard(ppTsdb(v, st));
+    await Promise.allSettled([guard(ppFotos(v)), guard(ppTsdb(v, st))]);
   }
   if (token !== st.token) return;
   st.busy = false;
   st.status = st.results.length
     ? "Toca al jugador correcto:"
-    : "No encontré «" + st.query + "»" + (errors.length ? " (" + errors[0] + ")" : "") + ".";
+    : "No encontré «" +
+      st.query +
+      "»" +
+      (errors.length ? " (" + errors[0] + ")" : "") +
+      ". Prueba «🔎 Google».";
   renderPicker();
 }
 
@@ -151,7 +173,11 @@ function ppHtml() {
       ? '<button type="button" class="btn" data-pp-manual>Seguir a «' +
         esc(st.query || "…") +
         "» sin foto</button>"
-      : '<button type="button" class="btn" data-pp-upload>📷 Subir desde el teléfono</button>') +
+      : '<button type="button" class="btn" data-pp-upload>📷 Subir desde el teléfono</button>' +
+        playerPhotoSearchLink({ name: st.query || st.name, club: st.club }).replace(
+          "🔎 Buscar foto",
+          "🔎 Google",
+        )) +
     '<button type="button" class="btn" data-pp-close>Cerrar</button></div></div>'
   );
 }

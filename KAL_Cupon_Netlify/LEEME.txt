@@ -736,3 +736,10 @@ VERSIÓN 48 — ALMACENAMIENTO GRANDE Y RESPALDO A ONEDRIVE (01-nucleo.js, 11, 2
 VERSIÓN 49 — BUSCAR FOTO DE JUGADOR (07-logos-jugadores.js)
 - playerPhotoSearchLink(item): enlace [data-player-search] a Google Imágenes (nombre + club + "futbolista") en cada
   tarjeta de jugador de Logos, junto a «📷 Subir foto».
+
+VERSIÓN 50 — FOTOS DE JUGADORES SIN LÍMITE (servidor/fotos-espn.mjs, 38-buscar-jugador.js)
+- GET /api/fotos-espn?q=: ESPN search/v2 (uid s:600~a:<id>, se comprueba que exista el headshot) + Wikipedia en
+  inglés (página exacta y búsqueda "<nombre> footballer"; solo descripciones de fútbol y fotos de Commons, sin ?utm).
+  Caché 6 h. /api/logo acepta thumb.wikimedia.org.
+- El buscador de jugador consulta a la vez esto, API-Football y TheSportsDB; si API-Football da 429 lo dice claro.
+  La ventana tiene «🔎 Google» (Google Imágenes con nombre y club).

@@ -34,7 +34,9 @@ const WIKI_IMG = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/common
 export function parseWikiSearch(json) {
   const pages = Object.values(json?.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
   return pages
-    .filter((p) => /football|soccer|futbol/i.test(p.description || "") && WIKI_IMG.test(p.thumbnail?.source || ""))
+    .filter(
+      (p) => /football|soccer|futbol/i.test(p.description || "") && WIKI_IMG.test(p.thumbnail?.source || ""),
+    )
     .map((p) => ({
       id: "wiki-" + p.pageid,
       name: String(p.title || "").replace(/\s*\(.*\)$/, ""),

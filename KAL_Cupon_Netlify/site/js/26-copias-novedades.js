@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "49";
+const APP_VERSION = "50";
 const NOVEDADES = [
+  {
+    v: "50",
+    titulo: "📷 Fotos de jugadores que sí aparecen",
+    items: [
+      "«＋ Buscar» ahora busca también en Wikipedia y ESPN: gratis y sin el límite por minuto de API-Football.",
+      "Ya encuentra a Nuamah, Beier, Maddison, Dewsbury-Hall y casi cualquier profesional.",
+      "Si aun así no sale, en esa misma ventana está «🔎 Google» para buscarla y subirla con «📷 Subir desde el teléfono».",
+    ],
+  },
   {
     v: "49",
     titulo: "🔎 Buscar fotos de jugadores",

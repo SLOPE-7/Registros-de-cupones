@@ -64,9 +64,36 @@ const server = http.createServer((req, res) => {
       league: { options: [] },
     });
   }
+  if (url.pathname === "/api/fotos-espn") {
+    const q = url.searchParams.get("q") || "";
+    seen.push("fotos:" + q);
+    return sendJson({
+      players: /nuamah/i.test(q)
+        ? [
+            {
+              id: "wiki-70518627",
+              name: "Ernest Nuamah",
+              team: "Ghanaian footballer (born 2003)",
+              photo:
+                "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Ernest_Nuamah.jpg/250px-Ernest_Nuamah.jpg",
+              source: "Wikipedia",
+            },
+          ]
+        : [],
+    });
+  }
   if (url.pathname === "/api/jugadores") {
     const q = url.searchParams.get("search") || "";
     seen.push("jugadores:" + q);
+    if (/nuamah/i.test(q)) {
+      res.writeHead(429, { "content-type": "application/json" });
+      return res.end(
+        JSON.stringify({
+          error:
+            "Too many requests. You have exceeded the limit of requests per minute of your subscription.",
+        }),
+      );
+    }
     const P = (id, name, team, country) => ({
       id,
       name,
@@ -502,7 +529,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "49");
+        localStorage.setItem("kal_version_vista", "50");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -5740,10 +5767,87 @@ section("38. Seguir jugador y foto: búsqueda en ventana, equipo y selección");
     return card?.querySelector("img.pg-photo")?.getAttribute("src") || "";
   });
   check("la foto de Kang In Lee ya sale en su tarjeta del marcador", /players\/88/.test(kf), kf);
+  // V50 · API-Football en su límite por minuto: igual aparece la foto (ESPN/Wikipedia) y hay botón de Google
+  await page.evaluate(() => openPlayerPicker({ name: "Ernest Nuamah" }));
+  await page.waitForSelector(".pp-result", { timeout: 8000 });
+  const nua = await page.$eval(".pp-sheet", (e) => ({
+    r: e.querySelector(".pp-result").innerText.replace(/\s+/g, " "),
+    g: e.querySelector("[data-player-search]")?.getAttribute("href") || "",
+  }));
+  check(
+    "foto del jugador: con API-Football saturada la encuentra en Wikipedia y ofrece «🔎 Google»",
+    /Ernest Nuamah/.test(nua.r) && /Wikipedia/.test(nua.r) && /tbm=isch/.test(nua.g),
+    JSON.stringify(nua),
+  );
+  await tap(page, "[data-pp-close]");
   check("sin ningún cuadro de texto del navegador en todo el recorrido", dialogos === 0, String(dialogos));
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 
+  // --- V50 · servidor de fotos: ESPN (solo con foto real) + Wikipedia (solo futbolistas, fotos de Commons)
+  {
+    const F = await import(path.join(ROOT, "servidor/fotos-espn.mjs"));
+    const fake = async (u, o) => {
+      u = String(u);
+      const json = (b) => ({ ok: true, status: 200, json: async () => b, body: null });
+      if (u.includes("espn.com/apis/search"))
+        return json({
+          results: [
+            {
+              type: "player",
+              contents: [
+                { uid: "s:600~a:111", displayName: "Con Foto", subtitle: "Lyon" },
+                { uid: "s:600~a:222", displayName: "Sin Foto", subtitle: "Lyon" },
+                { uid: "s:20~l:23~a:9", displayName: "Otro Deporte" },
+              ],
+            },
+          ],
+        });
+      if (u.includes("espncdn")) return { ok: u.includes("/111.png"), status: 200, body: null };
+      if (u.includes("wikipedia.org"))
+        return json({
+          query: {
+            pages: {
+              1: {
+                pageid: 1,
+                index: 1,
+                title: "Ernest Nuamah",
+                description: "Ghanaian footballer (born 2003)",
+                thumbnail: {
+                  source: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/b/E.jpg/250px-E.jpg?utm=x",
+                },
+              },
+              2: {
+                pageid: 2,
+                index: 2,
+                title: "Accra",
+                description: "Capital of Ghana",
+                thumbnail: { source: "https://thumb.wikimedia.org/wikipedia/commons/x.jpg" },
+              },
+            },
+          },
+        });
+      return { ok: false, status: 404 };
+    };
+    const r = await F.default(new Request("https://x/api/fotos-espn?q=Nuamah"), { fetchImpl: fake });
+    const d = await r.json();
+    check(
+      "servidor de fotos: ESPN solo con foto real y de fútbol, Wikipedia solo futbolistas (sin ?utm)",
+      d.players.length === 2 &&
+        d.players[0].name === "Con Foto" &&
+        d.players[0].photo.endsWith("/111.png") &&
+        d.players[1].source === "Wikipedia" &&
+        !d.players[1].photo.includes("?"),
+      JSON.stringify(d),
+    );
+    const L = await import(path.join(ROOT, "servidor/logo.mjs"));
+    check(
+      "el proxy de imágenes acepta fotos de thumb.wikimedia.org",
+      L.isExtraLogoSource(
+        new URL("https://thumb.wikimedia.org/wikipedia/commons/thumb/a/b/E.jpg/250px-E.jpg"),
+      ),
+    );
+  }
   // --- el servidor ya no se queda esperando: tiempo máximo
   const J = (await import(path.join(ROOT, "servidor/jugadores.mjs"))).default;
   const realFetch = globalThis.fetch;
