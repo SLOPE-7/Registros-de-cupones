@@ -198,6 +198,86 @@ const server = http.createServer((req, res) => {
       ],
     });
   }
+  if (url.pathname === "/api/estadisticas") {
+    const h = url.searchParams.get("home");
+    seen.push("estadisticas:" + h + "|" + url.searchParams.get("away") + "|" + url.searchParams.get("date"));
+    if (h !== "Atletico Madrid")
+      return sendJson({ disponible: false, motivo: "ESPN no tiene este partido." });
+    return sendJson({
+      disponible: true,
+      fuente: "ESPN",
+      id: "401882784",
+      liga: "Spanish LALIGA",
+      final: true,
+      local: {
+        nombre: "Atlético Madrid",
+        goles: 5,
+        corners: 8,
+        amarillas: 0,
+        rojas: 0,
+        tiros: 15,
+        aPuerta: 7,
+        posesion: 60.6,
+      },
+      visitante: {
+        nombre: "Real Betis",
+        goles: 6,
+        corners: 3,
+        amarillas: 2,
+        rojas: 0,
+        tiros: 13,
+        aPuerta: 9,
+        posesion: 39.4,
+      },
+      goles: [
+        { min: "6'", jugador: "Marc Pubill", lado: "home" },
+        { min: "67'", jugador: "Jonathan David", lado: "home" },
+        { min: "51'", jugador: "Cucho Hernández", lado: "away" },
+      ],
+      jugadores: [
+        {
+          nombre: "Jonathan David",
+          lado: "home",
+          titular: true,
+          goles: 1,
+          tiros: 2,
+          aPuerta: 1,
+          amarillas: 0,
+          rojas: 0,
+        },
+        {
+          nombre: "Lee Kang-In",
+          lado: "home",
+          titular: true,
+          goles: 0,
+          tiros: 0,
+          aPuerta: 0,
+          amarillas: 0,
+          rojas: 0,
+        },
+        {
+          nombre: "Cucho Hernández",
+          lado: "away",
+          titular: true,
+          goles: 1,
+          tiros: 2,
+          aPuerta: 1,
+          amarillas: 0,
+          rojas: 0,
+        },
+        {
+          nombre: "Troy Parrott",
+          lado: "away",
+          entro: true,
+          goles: 1,
+          tiros: 1,
+          aPuerta: 1,
+          amarillas: 0,
+          rojas: 0,
+        },
+      ],
+    });
+  }
   if (url.pathname === "/api/datos-partido") {
     seen.push("datos:" + url.searchParams.get("home") + "|" + url.searchParams.get("date"));
     seen.push("datosq:" + url.search);
@@ -390,7 +470,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "41");
+        localStorage.setItem("kal_version_vista", "42");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -3738,26 +3818,30 @@ section("27. Registros propios de equipos y jugadores (promedios y goleadores)")
     };
   }, yk);
   check(
-    "＋ gol en el jugador: anota al goleador y también sube el marcador de su equipo (Barcelona 1)",
+    "＋ gol en el jugador: anota al goleador, sube el marcador de su equipo (Barcelona 1) y suma un remate a puerta (1 + 1)",
     g.away === 1 &&
       g.total === g.sum &&
       g.scorers.length === 1 &&
       g.scorers[0].name === "Lamine Yamal" &&
       g.scorers[0].side === "away" &&
       g.scorers[0].add === true &&
-      g.p.onTarget === 1 &&
-      g.p.shots === 1,
+      g.p.onTarget === 2 &&
+      g.p.shots === 2,
     JSON.stringify(g),
   );
   await tap(page, `.live-board button[data-player-goal="-1"][data-st-pk="${yk}"]`);
   await page.waitForTimeout(250);
   const g2 = await page.evaluate(() => {
     const st = Object.values(db.stats).find((x) => x.tracked?.length);
-    return { away: st.teams.away.goals, scorers: st.scorers.length };
+    return {
+      away: st.teams.away.goals,
+      scorers: st.scorers.length,
+      p: st.players[crestNorm("Lamine Yamal")],
+    };
   });
   check(
-    "− gol: lo quita del jugador y del marcador del equipo",
-    g2.away === 0 && g2.scorers === 0,
+    "− gol: lo quita del jugador, del marcador del equipo y le resta el remate a puerta del gol",
+    g2.away === 0 && g2.scorers === 0 && g2.p.onTarget === 1 && g2.p.shots === 1,
     JSON.stringify(g2),
   );
   // Mercado existente (Mbappé, código RMD): si no se sabe su equipo, lo pregunta una vez
@@ -8274,6 +8358,348 @@ section("52. Saldo de créditos de la IA");
     "el saldo se guarda en el teléfono",
     /US\$0\.10/.test(await page.$eval("#iaCredit", (e) => e.innerText)),
   );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puerta");
+{
+  const E = await import(path.join(ROOT, "servidor/estadisticas.mjs"));
+  const pedidosE = [];
+  const sb = {
+    events: [
+      {
+        id: "77",
+        date: "2026-12-06T20:00Z",
+        competitions: [
+          {
+            status: { type: { state: "post", completed: true } },
+            competitors: [
+              {
+                homeAway: "home",
+                team: { displayName: "Atlético Madrid", shortDisplayName: "Atlético", abbreviation: "ATM" },
+              },
+              {
+                homeAway: "away",
+                team: { displayName: "Real Betis", shortDisplayName: "Betis", abbreviation: "BET" },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "78",
+        date: "2026-12-06T22:00Z",
+        competitions: [
+          {
+            status: { type: { state: "in", completed: false } },
+            competitors: [
+              { homeAway: "home", team: { displayName: "Barcelona", abbreviation: "BAR" } },
+              {
+                homeAway: "away",
+                team: { displayName: "Manchester City", shortDisplayName: "Man City", abbreviation: "MNC" },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const resumen = {
+    header: {
+      id: "77",
+      league: { name: "Spanish LALIGA" },
+      competitions: [
+        {
+          date: "2026-12-06T20:00Z",
+          status: { type: { state: "post", completed: true, shortDetail: "FT" } },
+          competitors: [
+            { homeAway: "home", score: "5", team: { id: "1", displayName: "Atlético Madrid" } },
+            { homeAway: "away", score: "6", team: { id: "2", displayName: "Real Betis" } },
+          ],
+        },
+      ],
+    },
+    boxscore: {
+      teams: [
+        {
+          team: { id: "1" },
+          statistics: [
+            { name: "wonCorners", displayValue: "8" },
+            { name: "shotsOnTarget", displayValue: "7" },
+            { name: "totalShots", displayValue: "15" },
+            { name: "yellowCards", displayValue: "0" },
+          ],
+        },
+        {
+          team: { id: "2" },
+          statistics: [
+            { name: "wonCorners", displayValue: "3" },
+            { name: "shotsOnTarget", displayValue: "9" },
+            { name: "totalShots", displayValue: "13" },
+            { name: "yellowCards", displayValue: "2" },
+          ],
+        },
+      ],
+    },
+    keyEvents: [
+      {
+        scoringPlay: true,
+        type: { text: "Goal" },
+        clock: { displayValue: "6'" },
+        team: { id: "1" },
+        participants: [{ athlete: { displayName: "Marc Pubill" } }],
+      },
+      {
+        scoringPlay: true,
+        type: { text: "Own Goal" },
+        clock: { displayValue: "9'" },
+        team: { id: "2" },
+        participants: [{ athlete: { displayName: "X" } }],
+      },
+    ],
+    rosters: [
+      {
+        team: { id: "1" },
+        roster: [
+          {
+            starter: true,
+            athlete: { displayName: "Jonathan David" },
+            stats: [
+              { name: "appearances", value: 1 },
+              { name: "totalShots", value: 2 },
+              { name: "shotsOnTarget", value: 1 },
+              { name: "totalGoals", value: 1 },
+            ],
+          },
+          {
+            starter: false,
+            athlete: { displayName: "Banquillo" },
+            stats: [{ name: "appearances", value: 0 }],
+          },
+        ],
+      },
+      {
+        team: { id: "2" },
+        roster: [
+          {
+            starter: true,
+            athlete: { displayName: "Isco" },
+            stats: [
+              { name: "appearances", value: 1 },
+              { name: "yellowCards", value: 1 },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const fxE = async (u) => {
+    pedidosE.push(String(u));
+    return new Response(
+      JSON.stringify(/summary/.test(String(u)) ? resumen : /20261206/.test(String(u)) ? sb : { events: [] }),
+    );
+  };
+  const guardado = new Map();
+  const store = { get: async (k) => guardado.get(k) ?? null, put: async (k, v) => void guardado.set(k, v) };
+  const rqE = (q) => new Request("https://x/api/estadisticas?" + new URLSearchParams(q));
+  const r1 = await (
+    await E.estadisticas(rqE({ home: "Real Betis", away: "Atletico Madrid", date: "2026-12-06" }), {
+      store,
+      fetchImpl: fxE,
+    })
+  ).json();
+  check(
+    "servidor: encuentra el partido en ESPN aunque esté al revés y lo voltea (Betis 6–5 Atlético), con córners, tiros y jugadores",
+    r1.disponible === true &&
+      r1.invertido === true &&
+      r1.local.nombre === "Real Betis" &&
+      r1.local.goles === 6 &&
+      r1.visitante.corners === 8 &&
+      r1.visitante.aPuerta === 7 &&
+      r1.jugadores.length === 2 &&
+      r1.jugadores.find((j) => j.nombre === "Jonathan David").lado === "away" &&
+      r1.goles.length === 2 &&
+      r1.goles[1].propia === true &&
+      guardado.has("est:77"),
+    JSON.stringify(r1).slice(0, 400),
+  );
+  const r2 = await (
+    await E.estadisticas(rqE({ home: "Barça", away: "Man City", date: "2026-12-06" }), { fetchImpl: fxE })
+  ).json();
+  const r3 = await (
+    await E.estadisticas(rqE({ home: "Inventado", away: "Otro", date: "2026-12-06" }), { fetchImpl: fxE })
+  ).json();
+  const r4 = await E.estadisticas(rqE({ home: "A", date: "x" }), { fetchImpl: fxE });
+  check(
+    "servidor: partido en juego = pendiente; desconocido = no disponible; datos malos = 400",
+    r2.disponible === false &&
+      r2.pendiente === true &&
+      r3.disponible === false &&
+      !r3.pendiente &&
+      r4.status === 400,
+    JSON.stringify({ r2, r3 }),
+  );
+
+  const now = Date.now();
+  const past = now - 3 * 3600e3;
+  const pad = (n) => String(n).padStart(2, "0");
+  const d = new Date(past);
+  const dISO = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()),
+    hh = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  const mk = (market, pick) => ({ market, pick, odd: "1.50", settlement: "pending", builder: false });
+  const dbE = baseDb();
+  dbE.coupons.push({
+    id: "E",
+    name: "Liga",
+    created: new Date(past - 3600e3).toISOString(),
+    houseId: "h1",
+    type: "parlay",
+    stake: 10,
+    odds: 5,
+    payout: 50,
+    fixtures: [
+      {
+        id: "e1",
+        home: "Atletico Madrid",
+        away: "Real Betis",
+        competition: "LaLiga",
+        league: "LaLiga",
+        country: "España",
+        dateISO: dISO,
+        time: hh,
+        homeCrest: "",
+        awayCrest: "",
+        leagueCrest: "",
+        markets: [
+          mk("Remates a Puerta (Jonathan David) - Incl. suplente", "Más de 0.5"),
+          mk("Total de goles", "Más de 2.5"),
+          mk("1x2", "1"),
+          mk("Total de córners", "Menos de 9.5"),
+        ],
+      },
+    ],
+  });
+  dbE.aiPicks = [
+    {
+      id: "pk1",
+      partido: "Atletico Madrid vs Real Betis",
+      home: "Atletico Madrid",
+      away: "Real Betis",
+      fecha: dISO,
+      hora: hh,
+      mercado: "Ambos equipos marcan",
+      seleccion: "Sí",
+      p: 0.7,
+      confianza: "Media",
+      unidades: 1,
+      result: "pending",
+      created: new Date(past).toISOString(),
+    },
+    {
+      id: "pk2",
+      partido: "Atletico Madrid vs Real Betis",
+      home: "Atletico Madrid",
+      away: "Real Betis",
+      fecha: dISO,
+      hora: hh,
+      mercado: "Total de goles",
+      seleccion: "Menos de 3.5",
+      p: 0.7,
+      confianza: "Media",
+      unidades: 1,
+      result: "pending",
+      created: new Date(past).toISOString(),
+    },
+  ];
+  const { ctx, page } = await open(dbE);
+  await page.evaluate(async () => {
+    localStorage.removeItem("kal_oficial_intentos");
+    await ofSweep();
+  });
+  await page.waitForTimeout(400);
+  const res = await page.evaluate(() => {
+    const f = db.coupons.find((c) => c.id === "E").fixtures[0],
+      st = db.stats[fixtureKey(f)];
+    return {
+      set: f.markets.map((m) => m.settlement),
+      score: st.teams.home.goals + "-" + st.teams.away.goals,
+      corners: st.corners,
+      final: st.final,
+      of: !!st.oficial,
+      david: st.players[crestNorm("Jonathan David")],
+      scorers: st.scorers.map((x) => x.name).join(),
+      picks: db.aiPicks.map((p) => p.result + ":" + (p.auto || "")).join(),
+    };
+  });
+  check(
+    "al terminar el partido trae los datos oficiales, llena el marcador (5–6, 11 córners, David 1 a puerta) y cierra los mercados solos",
+    res.set.join() === "won,won,lost,lost" &&
+      res.score === "5-6" &&
+      res.corners === 11 &&
+      res.final &&
+      res.of &&
+      res.david.onTarget === 1 &&
+      res.david.shots === 2 &&
+      /Jonathan David/.test(res.scorers),
+    JSON.stringify(res),
+  );
+  check(
+    "los picks de la IA de ese partido también se cierran con los datos oficiales (ambos marcan ✓, menos de 3.5 ✗)",
+    res.picks === "won:ESPN,lost:ESPN",
+    res.picks,
+  );
+  const rec = await page.evaluate(() =>
+    JSON.stringify(recordsPayload([{ home: "Atletico Madrid", away: "Real Betis", markets: [] }])),
+  );
+  check(
+    "quedan en tus registros como dato oficial (con tiros y tiros a puerta) para la IA",
+    /"tiros":"15-13"/.test(rec) && /"tirosAPuerta":"7-9"/.test(rec) && /"oficial":true/.test(rec),
+    rec.slice(0, 300),
+  );
+  const nPed = seen.filter((x) => x.startsWith("estadisticas:Atletico")).length;
+  await page.evaluate(() => ofSweep());
+  await page.waitForTimeout(200);
+  check(
+    "no vuelve a pedir un partido que ya tiene datos oficiales; otros partidos sin datos no se tocan",
+    seen.filter((x) => x.startsWith("estadisticas:Atletico")).length === nPed &&
+      (await page.evaluate(() => db.coupons.find((c) => c.id === "A").fixtures[0].markets[0].settlement)) ===
+        "pending",
+  );
+  // Ficha del partido: nota de datos oficiales
+  await page.evaluate(() => openMatchDetails({ couponId: "E", fixtureIndex: 0 }));
+  await page.waitForTimeout(200);
+  check(
+    "la ficha del partido dice que son datos oficiales, con tiros y posesión",
+    /Datos oficiales \(ESPN\)[\s\S]*Tiros 15–13[\s\S]*a puerta 7–9/.test(
+      await page.$eval("#ofNote", (e) => e.innerText),
+    ),
+  );
+  await page.evaluate(() => closeMatchDetails());
+
+  // Interruptor Económico / Experto
+  await view(page, "analyst");
+  await tap(page, '[data-ia-tab="partidos"]');
+  const m0 = await page.$eval("#iaPane-partidos .ia-mode, .ia-mode", (e) => e.innerText.replace(/\s+/g, " "));
+  await tap(page, '.ia-mode [data-analyst-quality="profundo"]');
+  await page.waitForTimeout(150);
+  const m1 = await page.evaluate(() => ({
+    q: analystQuality(),
+    on: document.querySelector(".ia-mode .is-on")?.dataset.analystQuality,
+    cls: document.querySelector(".ia-mode").className,
+  }));
+  check(
+    "interruptor Económico / Experto junto al botón de analizar: cambia el modo a la vista",
+    /Económico/.test(m0) &&
+      /Experto/.test(m0) &&
+      m1.q === "profundo" &&
+      m1.on === "profundo" &&
+      /is-profundo/.test(m1.cls),
+    m0 + " " + JSON.stringify(m1),
+  );
+  await tap(page, '.ia-mode [data-analyst-quality="economico"]');
+  await page.waitForTimeout(100);
+  check("y vuelve a Económico", (await page.evaluate(() => analystQuality())) === "economico");
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

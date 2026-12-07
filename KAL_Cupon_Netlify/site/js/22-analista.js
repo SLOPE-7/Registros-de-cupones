@@ -348,7 +348,7 @@ function confirmAnalysisCost(modo, nPartidos) {
       " en tu cuenta de Anthropic (" +
       nPartidos +
       " partidos, modo " +
-      (analystQuality() === "profundo" ? "profundo" : "económico") +
+      (analystQuality() === "profundo" ? "experto" : "económico") +
       ")." +
       (nPartidos > 6
         ? "\n\nCon tantos partidos conviene recortar el cupón primero: sale más barato y más claro."
@@ -734,8 +734,8 @@ document.addEventListener("click", (e) => {
     analystSave({ calidad: q.dataset.analystQuality });
     toast(
       q.dataset.analystQuality === "profundo"
-        ? "Modo profundo: más búsquedas, ≈ 4× más caro."
-        : "Modo económico.",
+        ? "🧠 Modo experto: Claude Opus y más búsquedas (≈ 4× más caro)."
+        : "💰 Modo económico: rápido y barato.",
     );
     if (!analystBusy) renderAnalyst();
     return;

@@ -103,6 +103,11 @@ const TOKEN_ALIASES = {
   nottm: "nottingham",
   gladbach: "monchengladbach",
   mgladbach: "monchengladbach",
+  barca: "barcelona",
+  praha: "prague",
+  praga: "prague",
+  lisboa: "lisbon",
+  milano: "milan",
 };
 const limpiar = (v) =>
   String(v || "")

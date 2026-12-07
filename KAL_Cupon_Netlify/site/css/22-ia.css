@@ -480,3 +480,81 @@ body.ia-picker-open {
 .cr-form p {
   margin: 2px 0 0;
 }
+
+/* ---------- V42: interruptor Económico / Experto ---------- */
+.ia-mode {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+}
+.ia-mode-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.ia-mode-opt b {
+  display: block;
+  font-size: 14px;
+  line-height: 1.15;
+}
+.ia-mode-opt small {
+  display: block;
+  font-size: 11px;
+  opacity: 0.85;
+}
+.ia-mode-ico {
+  font-size: 20px;
+  line-height: 1;
+}
+.ia-mode-opt.is-on {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--green) 55%, transparent);
+  background: color-mix(in srgb, var(--green) 14%, var(--panel));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--green) 25%, transparent);
+}
+.ia-mode.is-profundo .ia-mode-opt.is-on {
+  border-color: color-mix(in srgb, var(--purple) 65%, transparent);
+  background: color-mix(in srgb, var(--purple) 18%, var(--panel));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--purple) 30%, transparent);
+}
+
+/* ---------- V42: datos oficiales en la ficha del partido ---------- */
+.of-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line));
+  background: color-mix(in srgb, var(--green) 8%, var(--panel));
+  font-size: 13px;
+}
+.of-note small {
+  color: var(--muted);
+}
+.of-note.is-ask {
+  border-color: color-mix(in srgb, var(--blue) 40%, var(--line));
+  background: color-mix(in srgb, var(--blue) 8%, var(--panel));
+}

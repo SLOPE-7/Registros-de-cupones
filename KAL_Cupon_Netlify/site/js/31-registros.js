@@ -74,6 +74,16 @@ function buildRecords() {
           ...(goalsKnown ? { gf: v(side, "goals"), gc: v(other, "goals") } : {}),
           ...(cornersKnown ? { cf: v(side, "corners"), cc: v(other, "corners") } : {}),
           ...(cardsKnown ? { tf: v(side, "cards"), tc: v(other, "cards") } : {}),
+          // Datos oficiales (ESPN): tiros y tiros a puerta del equipo y del rival.
+          ...(st.oficial
+            ? {
+                sf: st.oficial.tiros[side],
+                sc: st.oficial.tiros[other],
+                pf: st.oficial.aPuerta[side],
+                pc: st.oficial.aPuerta[other],
+                oficial: true,
+              }
+            : {}),
         });
       }
     // Jugadores: remates del marcador y goles anotados.
@@ -212,6 +222,9 @@ function recordsPayload(fixtures) {
           marcador: m.gf != null ? m.gf + "-" + m.gc : undefined,
           corners: m.cf != null ? m.cf + "-" + m.cc : undefined,
           tarjetas: m.tf != null ? m.tf + "-" + m.tc : undefined,
+          tiros: m.sf != null ? m.sf + "-" + m.sc : undefined,
+          tirosAPuerta: m.pf != null ? m.pf + "-" + m.pc : undefined,
+          oficial: m.oficial || undefined,
         })),
       });
     });
@@ -281,11 +294,44 @@ function registerGoal(fk, side, name) {
   st.scorers = Array.isArray(st.scorers) ? st.scorers : [];
   st.sides = { ...(st.sides || {}), [playerKeyOf(name)]: side };
   const add = st.scorers.filter((x) => x.side === side).length >= teamStat(st, side, "goals");
-  st.scorers.push({ name: String(name).slice(0, 60), side, ...(add ? { add: true } : {}) });
+  // Un gol es siempre un remate a puerta (y un remate): si sigues a ese jugador (o es suplente de uno),
+  // también suma en sus contadores, para que «Remates a puerta» y «Remates» avancen solos.
+  const shot = goalShotStep(st, fk, playerKeyOf(name), 1);
+  st.scorers.push({
+    name: String(name).slice(0, 60),
+    side,
+    ...(add ? { add: true } : {}),
+    ...(shot ? { shot } : {}),
+  });
   if (add) teamStatStep(st, "goals", side, 1, f);
   st.updatedAt = new Date().toISOString();
   db.stats[fk] = st;
   applyStatsToLines(fk);
+}
+// Suma (o resta) el remate a puerta de un gol al jugador seguido o al suplente con ese nombre.
+// Devuelve dónde lo sumó ("main" o "sub:<clave del titular>") para poder quitarlo después.
+function goalShotStep(st, fk, pk, delta, where) {
+  st.players = st.players || {};
+  let o = null,
+    tag = "";
+  if (where ? where === "main" : st.players[pk] || statsPlayers(fk).has(pk)) {
+    o = st.players[pk] = st.players[pk] || { onTarget: 0, shots: 0 };
+    tag = "main";
+  } else {
+    const owner = where
+      ? where.slice(4)
+      : Object.keys(st.players).find((k) => st.players[k]?.sub && playerKeyOf(st.players[k].sub.name) === pk);
+    if (owner && st.players[owner]?.sub) {
+      o = st.players[owner].sub;
+      tag = "sub:" + owner;
+    }
+  }
+  if (!o) return "";
+  const total = shotsOf(o);
+  delete o.off;
+  o.onTarget = Math.max(0, (Number(o.onTarget) || 0) + delta);
+  o.shots = Math.max(o.onTarget, total + delta);
+  return tag;
 }
 function addScorer(fk, side) {
   const f = fixtureByKey(fk);
@@ -313,6 +359,7 @@ function removeScorer(fk, index) {
   st.scorers = st.scorers.filter((_, i) => i !== index);
   // Si ese gol se sumó al marcador al anotar al jugador, también se quita del marcador.
   if (sc.add) teamStatStep(st, "goals", sc.side, -1, null);
+  if (sc.shot) goalShotStep(st, fk, playerKeyOf(sc.name), -1, sc.shot);
   st.updatedAt = new Date().toISOString();
   applyStatsToLines(fk);
 }

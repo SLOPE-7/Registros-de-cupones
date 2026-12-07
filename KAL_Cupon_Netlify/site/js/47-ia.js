@@ -95,6 +95,32 @@ function iaMatchRowHtml(p) {
     '">✕</button></div>'
   );
 }
+// Interruptor de calidad a la vista, junto al botón de analizar (antes solo estaba en ⚙ Ajustes).
+function iaModeHtml() {
+  const q = analystQuality();
+  const opt = (k, ico, t, sub) =>
+    '<button type="button" role="radio" aria-checked="' +
+    (q === k) +
+    '" class="ia-mode-opt' +
+    (q === k ? " is-on" : "") +
+    '" data-analyst-quality="' +
+    k +
+    '"><span class="ia-mode-ico" aria-hidden="true">' +
+    ico +
+    "</span><span><b>" +
+    t +
+    "</b><small>" +
+    sub +
+    "</small></span></button>";
+  return (
+    '<div class="ia-mode is-' +
+    q +
+    '" role="radiogroup" aria-label="Modo de análisis">' +
+    opt("economico", "💰", "Económico", "Rápido y barato") +
+    opt("profundo", "🧠", "Experto", "A fondo · ≈ 4×") +
+    "</div>"
+  );
+}
 function iaPartidosHtml() {
   const st = analystState(),
     ms = iaMatches(),
@@ -118,6 +144,7 @@ function iaPartidosHtml() {
     '><summary>✍️ Escribir o pegar partidos (y cuotas de tu casa)</summary><textarea id="iaExtra" class="analyst-text" placeholder="Ej.\nReal Madrid vs PSV — 1: 1.55 · Más de 2.5: 1.62\nArsenal vs Dortmund — Ambos marcan: 1.70">' +
     esc(extra) +
     '</textarea><small class="muted">Con las cuotas reales la IA calcula el valor exacto; sin ellas te dice desde qué cuota vale la pena.</small></details>' +
+    iaModeHtml() +
     '<button type="button" class="btn gold ia-go" data-ia-run>🤖 Analizar y combinar' +
     (n ? " (" + n + ")" : "") +
     "</button>" +
@@ -183,6 +210,7 @@ function iaCuponHtml() {
     esc(st.borrador || "") +
     "</textarea>" +
     '<label class="small analyst-opt"><input type="checkbox" id="analystWithHistory" checked> Usar mi historial por tipo de mercado</label>' +
+    iaModeHtml() +
     '<button type="button" class="btn gold ia-go" data-analyst-run="cupon">🔍 Revisar cupón</button>' +
     '<div class="analyst-out" id="analystOut-cupon" aria-live="polite">' +
     (reps[0] && !analystBusy ? reportSummaryHtml(reps[0]) : analystResultHtml("cupon")) +
@@ -334,7 +362,7 @@ function iaConfigHtml() {
     '<div class="field"><label>Calidad</label><div class="chips" role="group">' +
     [
       ["economico", "💰 Económico (recomendado)"],
-      ["profundo", "🔬 Profundo (≈ 4× más caro)"],
+      ["profundo", "🧠 Experto (≈ 4× más caro)"],
     ]
       .map(
         ([k, t]) =>
@@ -348,7 +376,7 @@ function iaConfigHtml() {
       )
       .join("") +
     "</div></div>" +
-    '<p class="small muted">Económico: Claude Sonnet y pocas búsquedas (3–5 partidos ≈ US$0.10–0.30). Profundo: Claude Opus y más búsquedas. Si un análisis va a costar más de US$0.40, la app pregunta antes.</p>' +
+    '<p class="small muted">Económico: Claude Sonnet y pocas búsquedas (3–5 partidos ≈ US$0.10–0.30). Experto: Claude Opus y más búsquedas. Si un análisis va a costar más de US$0.40, la app pregunta antes.</p>' +
     '<p class="small">Gastado este mes: <b>' +
     usdTxt(sp.usd) +
     "</b> en " +
@@ -588,6 +616,9 @@ async function runIaSeleccion() {
   };
   const h = analystShortHistory();
   if (h) datos.historial = h;
+  // Lo que ya sabes de estos equipos (anotado por ti o traído de ESPN al terminar cada partido).
+  const reg = recordsPayload(datos.partidos.map((p) => ({ home: p.local, away: p.visitante, markets: [] })));
+  if (reg) datos.registros = reg;
   datos.banca = {
     unidad: unitStake() || null,
     maxSelecciones: bankrollCfg().maxSel,

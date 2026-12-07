@@ -205,8 +205,19 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "41";
+const APP_VERSION = "42";
 const NOVEDADES = [
+  {
+    v: "42",
+    titulo: "📊 Estadísticas oficiales gratis y modo Experto",
+    items: [
+      "Cuando un partido de tus cupones termina, la app trae solas sus estadísticas oficiales (gratis, de ESPN): marcador, córners, tarjetas, tiros y remates a puerta de cada jugador. Llena el marcador y cierra tus mercados sin que hagas nada.",
+      "Los picks de la IA en modo prueba también se cierran solos con esos datos.",
+      "Todo queda en 📒 Tus registros y la IA lo recibe como dato oficial, sin gastar búsquedas en volver a buscarlo.",
+      "Arriba del botón de analizar: interruptor 💰 Económico / 🧠 Experto.",
+      "Marcar un gol a un jugador ahora también le suma un remate a puerta (y un remate).",
+    ],
+  },
   {
     v: "41",
     titulo: "🔧 Ajustes tras tu primera prueba",

@@ -1,0 +1,202 @@
+// Estadísticas finales de un partido, gratis y sin clave, desde la API pública de ESPN:
+// marcador, córners, tarjetas, tiros y tiros a puerta por equipo, goleadores y, por jugador, tiros, tiros a
+// puerta, goles, asistencias, tarjetas, faltas y paradas.
+//   GET /api/estadisticas?home=Atletico%20Madrid&away=Real%20Betis&date=2026-12-06
+// Responde { disponible:false, motivo } si no se encuentra o { disponible:true, final, local, visitante, … }.
+// "local" y "visitante" siguen el orden que mandó la app (si ESPN los tiene al revés, se voltean).
+// Un partido terminado no cambia: se guarda para siempre en el almacén (si hay) y no se vuelve a pedir.
+import { findMatch } from "../cloudflare/datos-partido.mjs";
+
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/";
+const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+const reply = (status, body) => new Response(JSON.stringify(body), { status, headers });
+const memoria = globalThis.__kalEstadisticas || (globalThis.__kalEstadisticas = new Map());
+
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const ymd = (iso, n) => {
+  const d = new Date(iso + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10).replace(/-/g, "");
+};
+
+async function pedir(url, fetchImpl) {
+  const r = await fetchImpl(url, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!r.ok) throw Error("ESPN respondió " + r.status);
+  return r.json();
+}
+
+// Partidos de un día (todas las ligas). Se guarda 10 minutos en memoria.
+async function delDia(fecha, fetchImpl) {
+  const k = "dia:" + fecha,
+    hit = memoria.get(k);
+  if (hit && hit.hasta > Date.now()) return hit.v;
+  const d = await pedir(ESPN + "scoreboard?dates=" + fecha + "&limit=500", fetchImpl);
+  const v = (d.events || []).map((e) => {
+    const c = e.competitions?.[0] || {},
+      eq = (lado) => c.competitors?.find((x) => x.homeAway === lado)?.team || {};
+    const t = (x) => ({
+      name: x.displayName || x.name,
+      shortName: x.shortDisplayName || x.location,
+      tla: x.abbreviation,
+    });
+    return {
+      id: e.id,
+      fecha: e.date,
+      estado: c.status?.type?.state || e.status?.type?.state || "",
+      completo: !!(c.status?.type?.completed ?? e.status?.type?.completed),
+      homeTeam: t(eq("home")),
+      awayTeam: t(eq("away")),
+    };
+  });
+  memoria.set(k, { v, hasta: Date.now() + 600000 });
+  if (memoria.size > 300) memoria.delete(memoria.keys().next().value);
+  return v;
+}
+
+// Resumen compacto de un partido de ESPN (lado = "home"/"away" de ESPN).
+export function resumir(d) {
+  const comp = d.header?.competitions?.[0] || {},
+    compet = comp.competitors || [],
+    ladoDe = {};
+  compet.forEach((x) => (ladoDe[String(x.team?.id)] = x.homeAway));
+  const equipo = (lado) => {
+    const c = compet.find((x) => x.homeAway === lado) || {},
+      box = (d.boxscore?.teams || []).find((t) => ladoDe[String(t.team?.id)] === lado) || {},
+      s = {};
+    (box.statistics || []).forEach((x) => (s[x.name] = x.displayValue));
+    return {
+      nombre: c.team?.displayName || "",
+      goles: num(c.score),
+      corners: num(s.wonCorners),
+      amarillas: num(s.yellowCards),
+      rojas: num(s.redCards),
+      tiros: num(s.totalShots),
+      aPuerta: num(s.shotsOnTarget),
+      faltas: num(s.foulsCommitted),
+      fueras: num(s.offsides),
+      paradas: num(s.saves),
+      posesion: num(s.possessionPct),
+    };
+  };
+  const goles = (d.keyEvents || [])
+    .filter((k) => k.scoringPlay && !k.shootout)
+    .map((k) => {
+      const tipo = String(k.type?.text || "");
+      return {
+        min: k.clock?.displayValue || "",
+        jugador: k.participants?.[0]?.athlete?.displayName || "",
+        lado: ladoDe[String(k.team?.id)] || "",
+        ...(/penalty/i.test(tipo) ? { penal: true } : {}),
+        ...(/own goal/i.test(tipo) ? { propia: true } : {}),
+      };
+    });
+  const jugadores = [];
+  (d.rosters || []).forEach((r) => {
+    const lado = ladoDe[String(r.team?.id)] || r.homeAway || "";
+    (r.roster || []).forEach((p) => {
+      const s = {};
+      (p.stats || []).forEach((x) => (s[x.name] = x.value));
+      if (!num(s.appearances) && !p.starter) return;
+      jugadores.push({
+        nombre: p.athlete?.displayName || "",
+        lado,
+        ...(p.starter ? { titular: true } : {}),
+        ...(p.subbedIn ? { entro: true } : {}),
+        ...(p.subbedOut ? { salio: true } : {}),
+        goles: num(s.totalGoals),
+        asist: num(s.goalAssists),
+        tiros: num(s.totalShots),
+        aPuerta: num(s.shotsOnTarget),
+        amarillas: num(s.yellowCards),
+        rojas: num(s.redCards),
+        faltas: num(s.foulsCommitted),
+        ...(s.saves != null ? { paradas: num(s.saves) } : {}),
+      });
+    });
+  });
+  const tipo = comp.status?.type || {};
+  return {
+    id: String(d.header?.id || comp.id || ""),
+    liga: d.header?.league?.name || "",
+    fecha: comp.date || "",
+    estado: tipo.state || "",
+    final: !!tipo.completed,
+    detalle: tipo.shortDetail || "",
+    home: equipo("home"),
+    away: equipo("away"),
+    goles,
+    jugadores,
+  };
+}
+
+// Voltea a los nombres de la app: local/visitante como los escribió la persona.
+export function orientar(r, invertido) {
+  const lado = (x) => (!invertido ? x : x === "home" ? "away" : x === "away" ? "home" : x);
+  return {
+    disponible: true,
+    fuente: "ESPN",
+    id: r.id,
+    liga: r.liga,
+    fecha: r.fecha,
+    estado: r.estado,
+    final: r.final,
+    detalle: r.detalle,
+    invertido: !!invertido,
+    local: invertido ? r.away : r.home,
+    visitante: invertido ? r.home : r.away,
+    goles: r.goles.map((g) => ({ ...g, lado: lado(g.lado) })),
+    jugadores: r.jugadores.map((j) => ({ ...j, lado: lado(j.lado) })),
+  };
+}
+
+export async function estadisticas(request, { store, fetchImpl = fetch } = {}) {
+  if (request.method !== "GET") return reply(405, { error: "Usa GET." });
+  const p = new URL(request.url).searchParams,
+    home = (p.get("home") || "").slice(0, 80),
+    away = (p.get("away") || "").slice(0, 80),
+    date = p.get("date") || "";
+  if (home.length < 2 || away.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(date))
+    return reply(400, { error: "Faltan los equipos o la fecha (AAAA-MM-DD)." });
+  try {
+    // La fecha de la app es la hora de Honduras; ESPN agrupa por día de EE. UU.: se mira el día y sus vecinos.
+    let mejor = null;
+    for (const n of [0, 1, -1]) {
+      const dia = await delDia(ymd(date, n), fetchImpl);
+      const m = findMatch(dia, home, away);
+      if (m && (!mejor || m.sc > mejor.sc)) mejor = m;
+      if (mejor?.sc >= 0.75) break;
+    }
+    if (!mejor || mejor.sc < 0.5)
+      return reply(200, {
+        disponible: false,
+        motivo: "ESPN no tiene este partido (o lo nombra distinto). Puedes anotar los datos a mano.",
+      });
+    const ev = mejor.m;
+    if (!ev.completo)
+      return reply(200, {
+        disponible: false,
+        pendiente: true,
+        estado: ev.estado,
+        motivo: ev.estado === "in" ? "El partido todavía se está jugando." : "El partido aún no termina.",
+      });
+    const clave = "est:" + ev.id;
+    let r = memoria.get(clave)?.v;
+    if (!r && store) r = await store.get(clave).catch(() => null);
+    if (!r) {
+      r = resumir(await pedir(ESPN + "summary?event=" + encodeURIComponent(ev.id), fetchImpl));
+      if (r.final && store) await store.put(clave, r).catch(() => {});
+    }
+    memoria.set(clave, { v: r, hasta: Infinity });
+    return reply(200, orientar(r, mejor.swapped));
+  } catch (e) {
+    return reply(502, {
+      error:
+        e?.name === "TimeoutError"
+          ? "ESPN tardó demasiado."
+          : "No se pudieron leer las estadísticas: " + (e?.message || ""),
+    });
+  }
+}

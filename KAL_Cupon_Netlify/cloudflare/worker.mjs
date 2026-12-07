@@ -18,6 +18,7 @@ import { avisosHandler, enviarAvisos } from "./avisos.mjs";
 import { datosPartido, proximosPartidos } from "./datos-partido.mjs";
 import { manejar as creditos } from "../servidor/creditos.mjs";
 import { buscarLogos } from "../servidor/buscar-logos.mjs";
+import { estadisticas } from "../servidor/estadisticas.mjs";
 
 // Almacenamiento de los avisos (suscripciones, partidos y claves VAPID). Un único Durable Object con SQLite,
 // incluido en el plan gratis y sin nada que configurar.
@@ -169,6 +170,7 @@ async function api(nombre, request, env) {
     return proximosPartidos(request, { token: env.FOOTBALL_DATA_KEY, store: almacen(env) });
   if (nombre === "datos-partido")
     return datosPartido(request, { token: env.FOOTBALL_DATA_KEY, store: almacen(env) });
+  if (nombre === "estadisticas") return estadisticas(request, { store: almacen(env) });
   if (nombre === "creditos")
     return creditos(request, {
       env: { ANALISTA_CLAVE: env.ANALISTA_CLAVE, ANTHROPIC_ADMIN_KEY: env.ANTHROPIC_ADMIN_KEY },

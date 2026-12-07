@@ -659,4 +659,15 @@ VERSIÓN 41 — AJUSTES TRAS LA PRIMERA PRUEBA REAL
 - Picks: uno por partido (regla en el prompt y filtro en la app).
 - Pestañas de la IA ya no son fijas (tapaban el contenido).
 
-
+VERSIÓN 42 — ESTADÍSTICAS OFICIALES (servidor/estadisticas.mjs, site/js/50-estadisticas-oficiales.js)
+- /api/estadisticas?home=&away=&date=AAAA-MM-DD: API pública de ESPN (gratis, sin clave). Busca el partido en el
+  marcador de todas las ligas del día (y los días vecinos), lo empareja con findMatch de datos-partido y devuelve
+  equipos (goles, córners, tarjetas, tiros, a puerta, posesión), goles y jugadores. Un partido terminado se guarda
+  en el almacén (est:<id>) y no se vuelve a pedir.
+- La app, 1 h 55 min después del inicio (hasta 7 días), pide los partidos de tus cupones y los picks pendientes:
+  llena db.stats (st.final, st.oficial), cierra los mercados pendientes sin preguntar y marca los picks.
+  Reintentos en localStorage kal_oficial_intentos. En la ficha: nota «Datos oficiales» o botón «Traer datos».
+- Registros: los partidos con st.oficial llevan tiros/tirosAPuerta y "oficial": true; el modo seleccion de la IA
+  ahora también recibe misRegistros de los partidos elegidos.
+- Interruptor Económico / Experto (antes «Profundo») junto a los botones de analizar.
+- Un gol de un jugador seguido (o de su suplente) suma un remate a puerta; al quitar el gol se resta.
