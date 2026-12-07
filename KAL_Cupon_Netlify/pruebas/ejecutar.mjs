@@ -500,7 +500,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "43");
+        localStorage.setItem("kal_version_vista", "44");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -3945,11 +3945,21 @@ section("27. Registros propios de equipos y jugadores (promedios y goleadores)")
   check(
     "ficha → 📊 Resumen: 'Tus registros' con los dos equipos y los jugadores de tus mercados",
     /Tus registros/.test(dt) &&
-      /Real Madrid 2 partidos registrados/.test(dt) &&
+      /Real Madrid G G 2 partidos · promedio de los últimos 2/.test(dt) &&
       /Barcelona Sin partidos registrados/.test(dt) &&
-      /Kylian Mbappe (?:📇 Ficha )?3 partido\(s\) registrado\(s\) · 4 gol/.test(dt) &&
-      /Francia \(selección\)/.test(dt),
-    dt.slice(0, 420),
+      /Kylian Mbappe 📇 Ficha 3 partidos registrados · ⚽ 4 goles/.test(dt) &&
+      /Francia · selección/.test(dt),
+    dt.slice(dt.indexOf("Tus registros"), dt.indexOf("Tus registros") + 520),
+  );
+  check(
+    "💡 Lectura automática: racha y promedios del equipo, cómo viene el jugador y cuántas veces se cumplió la línea",
+    /Lectura automática/.test(dt) &&
+      /Real Madrid \(LaLiga\) viene en buena racha 🔥 G G Promedia 2,5 goles, 6,5 córners · últimos 2/.test(
+        dt,
+      ) &&
+      /Kylian Mbappe \(Real Madrid\) viene muy bien en remates Promedia 3,3 remates, 2 a puerta/.test(dt) &&
+      /Más de 1\.5 Se habría cumplido en 2 de 3/.test(dt),
+    dt.slice(0, 520),
   );
   await page.evaluate(() => closeMatchDetails());
   await view(page, "stats");
@@ -8736,7 +8746,97 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       return fsValue(db.stats[fixtureKey(f)], "home", "faltas");
     })) === 14 && /14 Faltas/.test(await page.$eval(".fs", (e) => e.innerText.replace(/\s+/g, " "))),
   );
+  // V44 · «＋ Seguir» desde «Más jugadores»
+  const masAntes = await page.$$eval("[data-fs-follow]", (b) => b.map((x) => x.dataset.fsName));
+  await tap(page, '[data-fs-follow][data-fs-name="Cucho Hernández"]');
+  await page.waitForTimeout(200);
+  const seg = await page.evaluate(() => {
+    const f = db.coupons.find((c) => c.id === "E").fixtures[0],
+      st = db.stats[fixtureKey(f)];
+    return {
+      tracked: (st.tracked || []).map((t) => t.name + ":" + t.side).join(),
+      p: st.players[playerKeyOf("Cucho Hernández")],
+      txt: document.querySelector(".fs").innerText.replace(/\s+/g, " "),
+      mas: [...document.querySelectorAll("[data-fs-follow]")].map((x) => x.dataset.fsName),
+    };
+  });
+  check(
+    "«＋ Seguir» en Más jugadores: pasa a «Tus jugadores» con sus números oficiales y sale de la otra lista",
+    masAntes.includes("Cucho Hernández") &&
+      !masAntes.includes("Jonathan David") &&
+      /Cucho Hernández:away/.test(seg.tracked) &&
+      seg.p.shots === 2 &&
+      seg.p.onTarget === 1 &&
+      /Tus jugadores[\s\S]*Cucho Hernández 1 2 1/.test(seg.txt) &&
+      !seg.mas.includes("Cucho Hernández"),
+    JSON.stringify({ masAntes, ...seg, txt: seg.txt.slice(-300) }),
+  );
   await page.evaluate(() => closeMatchDetails());
+  // V44 · Resultado final en la Agenda
+  await page.evaluate(() => {
+    agendaRange = "all";
+    document.getElementById("agendaFilter").value = "all";
+  });
+  await view(page, "calendar");
+  const ag = await page.$$eval(".agenda-match", (els) =>
+    els.map((e) => e.innerText.replace(/\s+/g, " ")).filter((t) => /Atletico Madrid/.test(t)),
+  );
+  check(
+    "Agenda: el partido terminado de tu cupón muestra el resultado (5 – 6) y datos clave de ESPN",
+    ag.length === 1 && /5 – 6/.test(ag[0]) && /⛳ 11/.test(ag[0]) && /ESPN/.test(ag[0]),
+    ag.join(" | "),
+  );
+  // V44 · Mismo partido con 5 minutos de diferencia en otro cupón → una sola entrada
+  const dup = await page.evaluate(() => {
+    const f = db.coupons.find((c) => c.id === "E").fixtures[0],
+      [h, m] = f.time.split(":").map(Number),
+      t2 = String(h).padStart(2, "0") + ":" + String(m + 5 > 59 ? m : m + 5).padStart(2, "0");
+    db.coupons.push({
+      id: "E2",
+      name: "Otra casa",
+      created: new Date().toISOString(),
+      houseId: "h1",
+      type: "simple",
+      stake: 5,
+      odds: 2,
+      payout: 10,
+      fixtures: [
+        {
+          id: "e2",
+          home: "Atlético Madrid",
+          away: "Betis",
+          competition: f.competition,
+          dateISO: f.dateISO,
+          time: t2,
+          markets: [{ market: "Total de córners", pick: "Más de 9.5", odd: "1.9", settlement: "pending" }],
+        },
+      ],
+    });
+    const changed = unifyFixtureTimes();
+    save();
+    const g = agendaGroups().groups.filter((x) => /atletico/i.test(crestNorm(x.f.home)));
+    return {
+      changed,
+      groups: g.length,
+      same: fixtureKey(db.coupons.find((c) => c.id === "E2").fixtures[0]) === fixtureKey(f),
+      betis: recTeamKey("Real Betis") === recTeamKey("Betis"),
+    };
+  });
+  check(
+    "un mismo partido con 08:00 y 08:05 en dos cupones queda como uno solo (Agenda y marcador); «Betis» = «Real Betis»",
+    dup.groups === 1 && dup.same && dup.betis,
+    JSON.stringify(dup),
+  );
+  const mr = await page.evaluate(() =>
+    ofFindPlayer(
+      [
+        { nombre: "Morgan Gibbs-White", lado: "away" },
+        { nombre: "Ollie Watkins", lado: "home" },
+      ],
+      "Morgan Rogers",
+    ),
+  );
+  check("«Morgan Rogers» ya no toma los datos de «Morgan Gibbs-White»", mr === null, JSON.stringify(mr));
 
   // Partido con datos incompletos: no inventa, cierra solo lo que se sabe y lo demás se anota a mano.
   await page.evaluate(

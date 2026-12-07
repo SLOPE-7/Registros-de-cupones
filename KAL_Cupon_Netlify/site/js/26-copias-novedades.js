@@ -205,8 +205,20 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "43";
+const APP_VERSION = "44";
 const NOVEDADES = [
+  {
+    v: "44",
+    titulo: "💡 Lectura automática y resultados en la Agenda",
+    items: [
+      "En 📊 Resumen de cada partido, la app te dice cómo vienen: equipo en buena o mala racha, cuántos goles, córners, tarjetas y tiros promedia, qué jugador viene bien en remates y cuántas veces se habría cumplido cada línea de tu cupón.",
+      "En la Agenda, los partidos ya terminados de tus cupones muestran el resultado y sus datos clave (córners, tarjetas, tiros).",
+      "En 🏁 Final → «Más jugadores», el botón «＋ Seguir» pasa al jugador a «Tus jugadores» con sus números.",
+      "Un mismo partido con horas distintas en dos cupones (08:00 y 08:05) ya sale una sola vez. «Betis» y «Real Betis» cuentan como el mismo equipo.",
+      "Se corrigió un jugador que tomaba los datos de otro con el mismo nombre (Morgan Rogers / Morgan Gibbs-White).",
+      "Tarjetas de registros rediseñadas: racha, cuadros de promedios y últimos partidos más claros.",
+    ],
+  },
   {
     v: "43",
     titulo: "🏁 Estadística final en cada partido",

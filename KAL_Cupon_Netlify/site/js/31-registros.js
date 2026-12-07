@@ -37,11 +37,14 @@ function buildRecords() {
     }),
   );
   const addTeam = (name, e) => {
-    const k = crestNorm(name);
+    const k = recTeamKey(name);
     if (!k) return;
     if (!teams.has(k))
       teams.set(k, { key: k, name, tipo: findCountryLocal(name) ? "selección" : "club", matches: [] });
-    teams.get(k).matches.push(e);
+    const t = teams.get(k);
+    // "Real Betis" y "Betis" son el mismo equipo: se queda el nombre más completo.
+    if (String(name).length > String(t.name).length) t.name = name;
+    t.matches.push(e);
   };
   const addPlayer = (name, e) => {
     const k = crestNorm(name);
@@ -144,7 +147,16 @@ function recAvg(matches, field, last = REC_LAST) {
   if (!xs.length) return null;
   return { n: xs.length, prom: Math.round((xs.reduce((s, m) => s + m[field], 0) / xs.length) * 100) / 100 };
 }
-const teamRecord = (name) => buildRecords().teams.get(crestNorm(name)) || null;
+// Clave de equipo para los registros: sin "FC", "Real", "Club"… ("Real Betis" = "Betis").
+const REC_TEAM_NOISE = new Set(["real", "club", "cd", "ud", "rc", "rcd", "sd", "ca", "ss", "us", "ssc"]);
+function recTeamKey(name) {
+  const k = teamEventKey(name)
+    .split(" ")
+    .filter((t) => t && !REC_TEAM_NOISE.has(t))
+    .join(" ");
+  return k || crestNorm(name);
+}
+const teamRecord = (name) => buildRecords().teams.get(recTeamKey(name)) || null;
 const playerRecord = (name) => buildRecords().players.get(crestNorm(name)) || null;
 
 function teamSummary(t) {
@@ -163,10 +175,22 @@ function teamSummary(t) {
 function playerSummary(p) {
   const groups = new Map();
   p.matches.forEach((m) => {
-    const k = (m.tipo || "equipo") + "|" + crestNorm(m.equipo);
-    if (!groups.has(k)) groups.set(k, { equipo: m.equipo || "—", tipo: m.tipo || "", matches: [] });
-    groups.get(k).matches.push(m);
+    const k = m.equipo ? recTeamKey(m.equipo) : "";
+    if (!groups.has(k)) groups.set(k, { equipo: m.equipo || "", tipo: m.tipo || "", matches: [] });
+    const g = groups.get(k);
+    if (String(m.equipo || "").length > g.equipo.length) g.equipo = m.equipo;
+    if (!g.tipo && m.tipo) g.tipo = m.tipo;
+    g.matches.push(m);
   });
+  // Partidos sin equipo anotado: si el jugador solo tiene un club registrado, son de ese club.
+  const sinEquipo = groups.get("");
+  if (sinEquipo) {
+    const clubes = [...groups.entries()].filter(([k, g]) => k && g.tipo !== "selección");
+    if (clubes.length === 1) {
+      clubes[0][1].matches.push(...sinEquipo.matches);
+      groups.delete("");
+    } else sinEquipo.equipo = "Sin equipo anotado";
+  }
   return {
     jugador: p.name,
     partidosRegistrados: p.matches.length,
@@ -460,45 +484,61 @@ function scorersHtml(fk, f, st) {
 
 // ---------- Pantallas ----------
 const avgTxt = (x, dec = 1) => (x ? x.prom.toFixed(dec) : "—");
+const recPlural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+const recTile = (ico, label, val) =>
+  '<span class="rc-tile"><i>' + ico + " " + label + "</i><b>" + val + "</b></span>";
 function teamRecordCard(name) {
   const t = teamRecord(name);
   if (!t)
     return (
-      '<div class="rec-card"><b>' +
+      '<div class="rec-card rc-empty"><div class="rc-head"><b>' +
       esc(name) +
-      '</b><small class="muted">Sin partidos registrados todavía.</small></div>'
+      '</b></div><small class="muted">Sin partidos registrados todavía.</small></div>'
     );
-  const s = teamSummary(t);
+  const s = teamSummary(t),
+    last = t.matches.slice(0, REC_LAST),
+    res = (m) => (m.gf == null ? "" : m.gf > m.gc ? "G" : m.gf === m.gc ? "E" : "P");
+  const form = last
+    .map(res)
+    .filter(Boolean)
+    .map((x) => '<i class="f-' + x + '">' + x + "</i>")
+    .join("");
+  const tiros = recAvg(t.matches, "sf");
   return (
-    '<div class="rec-card"><b>' +
+    '<div class="rec-card rc-team"><div class="rc-head"><b>' +
     esc(t.name) +
-    '</b><small class="muted">' +
-    t.matches.length +
-    " partido" +
-    (t.matches.length === 1 ? "" : "s") +
-    " registrado" +
-    (t.matches.length === 1 ? "" : "s") +
-    '</small><div class="rec-grid"><span><i>Goles a favor</i><b>' +
-    avgTxt(s.golesFavor) +
-    "</b></span><span><i>Goles en contra</i><b>" +
-    avgTxt(s.golesContra) +
-    "</b></span><span><i>Córners</i><b>" +
-    avgTxt(s.cornersFavor) +
-    "</b></span><span><i>Tarjetas</i><b>" +
-    avgTxt(s.tarjetas) +
-    '</b></span></div><ul class="rec-last">' +
-    t.matches
-      .slice(0, REC_LAST)
+    "</b>" +
+    (form ? '<span class="lec-form">' + form + "</span>" : "") +
+    '</div><small class="muted">' +
+    recPlural(t.matches.length, "partido") +
+    " · promedio de los últimos " +
+    Math.min(REC_LAST, t.matches.length) +
+    '</small><div class="rc-tiles">' +
+    recTile("⚽", "A favor", avgTxt(s.golesFavor)) +
+    recTile("🥅", "En contra", avgTxt(s.golesContra)) +
+    recTile("⛳", "Córners", avgTxt(s.cornersFavor)) +
+    recTile("🟨", "Tarjetas", avgTxt(s.tarjetas)) +
+    (tiros ? recTile("🎯", "Tiros", avgTxt(tiros)) : "") +
+    '</div><ul class="rc-last">' +
+    last
       .map(
         (m) =>
-          "<li>" +
+          '<li><span class="rc-date">' +
+          esc(
+            String(m.fecha || "")
+              .slice(5)
+              .split("-")
+              .reverse()
+              .join("/"),
+          ) +
+          '</span><span class="rc-rival">' +
           esc((m.local ? "vs " : "en ") + m.rival) +
-          (m.gf != null ? " <b>" + m.gf + "-" + m.gc + "</b>" : "") +
-          (m.cf != null ? " · ⛳ " + m.cf + "-" + m.cc : "") +
-          (m.tf != null ? " · 🟨 " + m.tf + "-" + m.tc : "") +
-          '<small class="muted"> · ' +
-          esc(m.fecha) +
-          "</small></li>",
+          "</span>" +
+          (m.gf != null ? '<b class="rc-score f-' + res(m) + '">' + m.gf + "-" + m.gc + "</b>" : "<b></b>") +
+          '<span class="rc-extra">' +
+          (m.cf != null ? "⛳ " + m.cf + "-" + m.cc : "") +
+          (m.tf != null ? " 🟨 " + m.tf + "-" + m.tc : "") +
+          "</span></li>",
       )
       .join("") +
     "</ul></div>"
@@ -509,34 +549,33 @@ function playerRecordCard(name) {
   if (!p) return "";
   const s = playerSummary(p);
   return (
-    '<div class="rec-card"><b>' +
+    '<div class="rec-card rc-player"><div class="rc-head"><b>' +
     esc(p.name) +
-    '</b> <button type="button" class="pg-mini-btn" data-player-card="' +
+    '</b><button type="button" class="rc-ficha" data-player-card="' +
     esc(p.key) +
     '" aria-label="Ficha de ' +
     esc(p.name) +
-    '">📇 Ficha</button><small class="muted">' +
-    p.matches.length +
-    " partido(s) registrado(s) · " +
-    s.goles +
-    " gol(es)</small>" +
+    '">📇 Ficha</button></div><small class="muted">' +
+    recPlural(p.matches.length, "partido") +
+    " registrado" +
+    (p.matches.length === 1 ? "" : "s") +
+    (s.goles ? " · ⚽ " + recPlural(s.goles, "gol").replace("gols", "goles") : "") +
+    "</small>" +
     s.porEquipo
       .map(
         (g) =>
-          '<div class="rec-line"><span>' +
+          '<div class="rc-club"><span class="rc-club-name">' +
           esc(g.equipo) +
-          (g.tipo ? ' <small class="muted">(' + esc(g.tipo) + ")</small>" : "") +
-          "</span><span>Remates <b>" +
-          avgTxt(g.remates) +
-          "</b> · A puerta <b>" +
-          avgTxt(g.aPuerta) +
-          "</b>" +
-          (g.tarjetas ? " · 🟨 <b>" + avgTxt(g.tarjetas) + "</b>" : "") +
-          (g.paradas ? " · 🧤 <b>" + avgTxt(g.paradas) + "</b>" : "") +
-          (g.goles ? " · ⚽ <b>" + g.goles + "</b>" : "") +
-          ' <small class="muted">(' +
-          g.partidos +
-          ")</small></span></div>",
+          (g.tipo ? " <small>· " + esc(g.tipo) + "</small>" : "") +
+          " <small>· " +
+          recPlural(g.partidos, "partido") +
+          '</small></span><div class="rc-tiles">' +
+          recTile("👟", "Remates", avgTxt(g.remates)) +
+          recTile("🎯", "A puerta", avgTxt(g.aPuerta)) +
+          (g.tarjetas ? recTile("🟨", "Tarjetas", avgTxt(g.tarjetas)) : "") +
+          (g.paradas ? recTile("🧤", "Paradas", avgTxt(g.paradas)) : "") +
+          (g.goles ? recTile("⚽", "Goles", g.goles) : "") +
+          "</div></div>",
       )
       .join("") +
     "</div>"

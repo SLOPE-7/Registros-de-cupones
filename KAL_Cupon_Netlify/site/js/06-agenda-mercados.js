@@ -186,8 +186,18 @@ function renderCalendar() {
   $("agendaLive").textContent = inRange.filter((g) => g.live).length;
   $("agendaDone").textContent = inRange.filter((g) => g.allDone).length;
   $("agendaMissing").textContent = missing;
+  const todayIso = isoDay(new Date());
   let shown = inRange
     .filter((g) => {
+      // V44: lo de hoy que ya terminó se queda a la vista con su resultado, aunque el filtro sea «Solo pendientes».
+      if (
+        filter === "pending" &&
+        g.allDone &&
+        scheduleISO(g.f) === todayIso &&
+        g.start &&
+        Date.now() > g.start.getTime() + 105 * 60000
+      )
+        return true;
       if (!g.start)
         return filter === "all" || (filter === "pending" && !!g.pending) || (filter === "done" && g.allDone);
       if (filter === "pending" && !g.pending) return false;

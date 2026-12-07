@@ -54,7 +54,8 @@ function ofFindPlayer(list, name, side) {
     crestNorm(s)
       .replace(/-/g, " ")
       .split(/\s+/)
-      .filter((t) => t.length > 1);
+      .filter((t) => t.length > 1)
+      .map((t) => (t === "junior" ? "jr" : t));
   const q = toks(name);
   if (!q.length) return null;
   let best = null,
@@ -69,7 +70,9 @@ function ofFindPlayer(list, name, side) {
           ? 3
           : shared.length === Math.min(q.length, c.length)
             ? 2
-            : shared.some((t) => t.length >= 5)
+            : // Solo una parte del nombre: tiene que ser el apellido de alguno de los dos
+              // ("Morgan Rogers" no es "Morgan Gibbs-White"; "Abdessamad Ezzalzouli" sí es "Abde Ezzalzouli").
+              shared.some((t) => t.length >= 4 && (t === q[q.length - 1] || t === c[c.length - 1]))
               ? 1
               : 0;
     if (sc > bestSc) {
@@ -179,6 +182,7 @@ function ofBuildStats(base, o, players) {
     tiros: { home: ofNum(o.local?.tiros), away: ofNum(o.visitante?.tiros) },
     aPuerta: { home: ofNum(o.local?.aPuerta), away: ofNum(o.visitante?.aPuerta) },
     posesion: { home: ofNum(o.local?.posesion), away: ofNum(o.visitante?.posesion) },
+    v: 2,
     at: new Date().toISOString(),
   };
   st.updatedAt = st.oficial.at;
@@ -503,7 +507,8 @@ function finalStatsHtml(f) {
         ([, e]) => e.lines || e.tracked,
       ),
     ),
-    miss = (of?.noEncontrados || []).map(crestNorm);
+    miss = (of?.noEncontrados || []).map(crestNorm),
+    taken = new Set();
   const pcell = (pk, key, v, unknown) =>
     '<button type="button" class="fs-v' +
     (unknown ? " is-miss" : "") +
@@ -528,6 +533,7 @@ function finalStatsHtml(f) {
               )
             : null,
         goals = ofp?.g ?? (st?.scorers || []).filter((s) => crestNorm(s.name) === pk).length;
+      if (ofp) taken.add(crestNorm(ofp.n));
       return (
         '<div class="fs-prow"><span class="fs-pname">' +
         esc(pl.name) +
@@ -545,7 +551,12 @@ function finalStatsHtml(f) {
     .join("");
   // Destacados oficiales (los que más tiraron o marcaron) que no son tuyos.
   const others = (of?.jugadores || [])
-    .filter((j) => !mine.has(crestNorm(j.n)) && ((j.g || 0) > 0 || (j.ti || 0) >= 2 || (j.r || 0) > 0))
+    .filter(
+      (j) =>
+        !mine.has(crestNorm(j.n)) &&
+        !taken.has(crestNorm(j.n)) &&
+        ((j.g || 0) > 0 || (j.ti || 0) >= 2 || (j.r || 0) > 0),
+    )
     .sort((x, y) => (y.g || 0) - (x.g || 0) || (y.ti || 0) - (x.ti || 0))
     .slice(0, 10)
     .map(
@@ -554,7 +565,11 @@ function finalStatsHtml(f) {
         esc(j.n) +
         " <small>" +
         esc(j.l === "away" ? f.away : f.home) +
-        "</small></span>" +
+        '</small><button type="button" class="fs-follow" data-fs-follow="' +
+        esc(fk) +
+        '" data-fs-name="' +
+        esc(j.n) +
+        '">＋ Seguir</button></span>' +
         ["g", "ti", "p"].map((x) => '<span class="fs-v is-ro">' + (j[x] ?? "—") + "</span>").join("") +
         '<span class="fs-v is-ro">' +
         (j.am == null && j.r == null ? "—" : (j.am || 0) + (j.r || 0)) +
@@ -653,6 +668,26 @@ function fsEditPlayer(fk, pk, key) {
   st.updatedAt = new Date().toISOString();
   fsAfterEdit(fk);
 }
+// «＋ Seguir» desde «Más jugadores»: pasa a «Tus jugadores» con sus números oficiales.
+function fsFollow(fk, name) {
+  const st = db.stats?.[fk],
+    j = (st?.oficial?.jugadores || []).find((x) => x.n === name);
+  if (!st || !j) return;
+  const pk = playerKeyOf(j.n),
+    side = j.l === "away" ? "away" : "home";
+  st.tracked = Array.isArray(st.tracked) ? st.tracked : [];
+  if (!st.tracked.some((t) => playerKeyOf(t.name) === pk)) st.tracked.push({ name: j.n.slice(0, 60), side });
+  st.sides = { ...(st.sides || {}), [pk]: side };
+  st.players = st.players || {};
+  const p = (st.players[pk] = st.players[pk] || {});
+  if (j.ti != null) p.shots = j.ti;
+  if (j.p != null) p.onTarget = j.p;
+  if (j.am != null || j.r != null) p.cards = (j.am || 0) + (j.r || 0);
+  st.updatedAt = new Date().toISOString();
+  save();
+  renderAll();
+  toast("Siguiendo a " + j.n + ". Ya está en «Tus jugadores».");
+}
 function fsAfterEdit(fk) {
   const st = db.stats[fk];
   // Con el partido cerrado (datos oficiales o «Terminó el partido»), lo anotado cierra las líneas que faltaban.
@@ -668,6 +703,8 @@ document.addEventListener("click", async (e) => {
     const [side, key] = ed.dataset.fsEdit.split("|");
     return fsEditTeam(ed.dataset.fsFk, side, key);
   }
+  const fw = e.target.closest("[data-fs-follow]");
+  if (fw) return fsFollow(fw.dataset.fsFollow, fw.dataset.fsName);
   const ep = e.target.closest("[data-fs-player]");
   if (ep) {
     const [pk, key] = ep.dataset.fsPlayer.split("|");

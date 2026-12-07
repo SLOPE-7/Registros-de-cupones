@@ -726,3 +726,241 @@ body.ia-picker-open {
   font-size: 14px;
   padding: 6px 0;
 }
+
+/* V44 · Resultado en la Agenda */
+.agenda-final {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--green) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--green) 30%, transparent);
+  font-size: 12px;
+}
+.agenda-final b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+}
+.agenda-final small {
+  color: var(--muted);
+}
+.agenda-final em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+}
+.agenda-final em.is-of {
+  background: color-mix(in srgb, var(--blue) 22%, transparent);
+  color: var(--blue);
+}
+
+/* V44 · 💡 Lectura automática */
+.lec h3 {
+  margin-bottom: 2px;
+}
+.lec-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.lec-item {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 8px;
+  align-items: start;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+}
+.lec-item.is-good {
+  border-left-color: var(--green);
+}
+.lec-item.is-bad {
+  border-left-color: var(--red);
+}
+.lec-item p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.lec-item small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.lec-ico {
+  font-size: 18px;
+  line-height: 1.2;
+  text-align: center;
+}
+.lec-form {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+.lec-form i,
+.rc-score {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  min-width: 17px;
+  height: 17px;
+  line-height: 17px;
+  text-align: center;
+  border-radius: 5px;
+  color: #fff;
+  background: #7d8a99;
+}
+.lec-form i.f-G,
+.rc-score.f-G {
+  background: #1fa971;
+}
+.lec-form i.f-P,
+.rc-score.f-P {
+  background: #d9474f;
+}
+
+/* V44 · Tarjetas de registros (Resumen) */
+.rec-card .rc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.rec-card .rc-head {
+  flex-wrap: wrap;
+}
+.rec-card .rc-head b {
+  font-size: 14px;
+  min-width: 0;
+  line-height: 1.25;
+}
+.rc-ficha {
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: inherit;
+  border-radius: 99px;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rc-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 5px;
+}
+.rc-tile {
+  display: grid;
+  gap: 1px;
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: var(--panel);
+  min-width: 0;
+}
+.rc-tile i {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rc-tile b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.rc-last {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 11.5px;
+}
+.rc-last li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-areas: "d r s" "d x x";
+  column-gap: 6px;
+  align-items: center;
+  padding: 4px 0;
+  border-top: 1px dashed var(--line);
+}
+.rc-date {
+  grid-area: d;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.rc-rival {
+  grid-area: r;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rc-last .rc-score,
+.rc-last li > b {
+  grid-area: s;
+  padding: 0 5px;
+}
+.rc-extra {
+  grid-area: x;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.rc-extra:empty {
+  display: none;
+}
+.rc-club {
+  display: grid;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+.rc-club-name {
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.rc-club-name small {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* V44 · «＋ Seguir» en Más jugadores */
+.fs-pname .fs-follow {
+  display: inline-block;
+  margin-left: 6px;
+  border: 1px solid color-mix(in srgb, var(--green) 45%, transparent);
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+  color: inherit;
+  border-radius: 99px;
+  padding: 1px 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.fs-prow.is-ro .fs-pname {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  padding: 4px 0;
+}
+.fs-prow.is-ro .fs-follow {
+  margin-left: 0;
+}

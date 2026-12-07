@@ -17,6 +17,8 @@ if (migrateEarlyPayout()) save();
 if (migrateInlineImages()) save();
 if (migrateProgressToStats()) save();
 if (migrateCompetitionNames()) save();
+if (unifyFixtureTimes()) save();
+if (recheckOfficialPlayers()) save();
 indexSavedCrests();
 autoCompact();
 renderAll();
