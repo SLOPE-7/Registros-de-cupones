@@ -20,6 +20,7 @@ function applyTheme(pref) {
   document
     .querySelectorAll("[data-theme-choice]")
     .forEach((b) => b.classList.toggle("active", b.dataset.themeChoice === pref));
+  if (typeof applyEstilo === "function" && document.documentElement.dataset.estilo) applyEstilo(estiloPref());
 }
 function setTheme(pref) {
   try {
@@ -41,3 +42,33 @@ try {
   });
 } catch {}
 applyTheme(themePref());
+
+// V63 · Estilo «Casa de apuestas» (por defecto) o «Clásico». El de casa va con el tema oscuro.
+const ESTILO_KEY = "kal_estilo_v1";
+function estiloPref() {
+  try {
+    return localStorage.getItem(ESTILO_KEY) || "casa";
+  } catch {
+    return "casa";
+  }
+}
+function applyEstilo(pref) {
+  document.documentElement.dataset.estilo = pref;
+  if (pref === "casa" && document.documentElement.dataset.theme === "dark")
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#111419");
+  document
+    .querySelectorAll("[data-estilo-choice]")
+    .forEach((b) => b.classList.toggle("active", b.dataset.estiloChoice === pref));
+}
+function setEstilo(pref) {
+  try {
+    localStorage.setItem(ESTILO_KEY, pref);
+  } catch {}
+  if (pref === "casa" && document.documentElement.dataset.theme !== "dark") setTheme("dark");
+  applyEstilo(pref);
+}
+document.addEventListener("click", (e) => {
+  const c = e.target.closest("[data-estilo-choice]");
+  if (c) setEstilo(c.dataset.estiloChoice);
+});
+applyEstilo(estiloPref());

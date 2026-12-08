@@ -534,8 +534,10 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
+      // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
+      if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "62");
+        localStorage.setItem("kal_version_vista", "63");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -8883,6 +8885,28 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     seen.filter((x) => x.startsWith("estadisticas:Atletico")).length === nPed &&
       (await page.evaluate(() => db.coupons.find((c) => c.id === "A").fixtures[0].markets[0].settlement)) ===
         "pending",
+  );
+  // V63 · Estilo «Casa de apuestas» (Ajustes → Apariencia)
+  const estilo = await page.evaluate(() => {
+    const a = document.documentElement.dataset.estilo;
+    setEstilo("casa");
+    const casa = {
+      estilo: document.documentElement.dataset.estilo,
+      tema: document.documentElement.dataset.theme,
+      acento: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+      boton: !!document.querySelector('[data-estilo-choice="casa"]'),
+    };
+    setEstilo(a || "clasico");
+    return { a, casa, vuelta: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() };
+  });
+  check(
+    "🟢 estilo «Casa de apuestas»: verde como color principal y se puede volver al clásico",
+    estilo.casa.estilo === "casa" &&
+      estilo.casa.tema === "dark" &&
+      estilo.casa.acento === "#1fe07a" &&
+      estilo.casa.boton &&
+      estilo.vuelta !== "#1fe07a",
+    JSON.stringify(estilo),
   );
   // V62 · Tarjetas: la roja cuenta 2 · lo marcado «en vivo» se corrige con el dato oficial
   const tarj = await page.evaluate(() => {

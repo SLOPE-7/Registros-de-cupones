@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "62";
+const APP_VERSION = "63";
 const NOVEDADES = [
+  {
+    v: "63",
+    titulo: "🟢 Nuevo diseño «Casa de apuestas»",
+    items: [
+      "Fondo grafito, verde intenso en botones y pestañas, cuotas en casilla amarilla, títulos en mayúsculas y tarjetas más planas.",
+      "¿Prefieres el de antes? Ajustes → Apariencia → «✨ Clásico». Lo puedes cambiar cuando quieras.",
+    ],
+  },
   {
     v: "62",
     titulo: "🟥 Tarjetas: la roja cuenta 2",

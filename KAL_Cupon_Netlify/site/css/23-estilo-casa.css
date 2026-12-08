@@ -1,0 +1,319 @@
+/* V63 · Estilo «Casa de apuestas»: fondo grafito, verde intenso como color principal, cuotas y números en
+   amarillo, barras sólidas, tarjetas planas y compactas, títulos en mayúsculas. Solo con el tema oscuro.
+   Se activa con <html data-estilo="casa"> (Ajustes → Apariencia → Estilo). «Clásico» deja todo como antes. */
+html[data-estilo="casa"][data-theme="dark"] {
+  --bg: #0b0d10;
+  --panel: #14171c;
+  --panel2: #1a1e25;
+  --line: #272d37;
+  --text: #f3f5f8;
+  --muted: #8d97a5;
+  --gold: #1fe07a;
+  --gold2: #6dffad;
+  --green: #1fe07a;
+  --red: #ff4d5b;
+  --blue: #4aa8ff;
+  --surface: #14171c;
+  --surface2: #1a1e25;
+  --surface3: #222731;
+  --ink: #f3f5f8;
+  --ink2: #8d97a5;
+  --accent: #1fe07a;
+  --accent-ink: #04140b;
+  --won: #1fe07a;
+  --won-bg: #0c2a1a;
+  --lost: #ff4d5b;
+  --lost-bg: #2e1216;
+  --void: #ffc62b;
+  --void-bg: #2e2508;
+  --chip: #1d222a;
+  --bar: #272d37;
+  --shadow: 0 4px 14px #0008;
+  --odd: #ffc62b;
+  --odd-ink: #1a1300;
+}
+html[data-estilo="casa"][data-theme="dark"] body {
+  background: var(--bg);
+  letter-spacing: 0.1px;
+}
+
+/* ---------- Barra de arriba y menú de abajo: sólidos, con la línea verde ---------- */
+html[data-estilo="casa"][data-theme="dark"] .top {
+  background: #111419 !important;
+  background-image: none !important;
+  border: 0;
+  border-bottom: 2px solid var(--accent);
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 6px 18px #000a;
+}
+html[data-estilo="casa"][data-theme="dark"] .top-brand {
+  color: var(--accent);
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+html[data-estilo="casa"][data-theme="dark"] #viewTitle {
+  text-transform: uppercase;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+}
+html[data-estilo="casa"][data-theme="dark"] .top-balance {
+  border-color: var(--odd);
+  background: #000;
+}
+html[data-estilo="casa"][data-theme="dark"] .tb-coin {
+  background: var(--odd);
+  color: var(--odd-ink);
+}
+html[data-estilo="casa"][data-theme="dark"] .theme-toggle {
+  background: #1b1f26;
+  border-color: var(--line);
+  border-radius: 10px;
+}
+html[data-estilo="casa"][data-theme="dark"] .mobile {
+  background: #0f1216;
+  border-top: 1px solid var(--line);
+}
+html[data-estilo="casa"][data-theme="dark"] .mobile button {
+  color: #7d8896;
+  font-weight: 700;
+}
+html[data-estilo="casa"][data-theme="dark"] .mobile button.active {
+  color: var(--accent);
+}
+html[data-estilo="casa"][data-theme="dark"] .mobile button.active::before {
+  background: var(--accent);
+}
+html[data-estilo="casa"][data-theme="dark"] .more-menu {
+  background: #14171c;
+}
+
+/* ---------- Botones: verde sólido, esquinas más rectas, texto fuerte ---------- */
+html[data-estilo="casa"][data-theme="dark"] .btn {
+  border-radius: 10px;
+  background: #1d222a;
+  border-color: #2c333e;
+  font-weight: 700;
+}
+html[data-estilo="casa"][data-theme="dark"] .btn.gold,
+html[data-estilo="casa"][data-theme="dark"] .pg-btn.plus,
+html[data-estilo="casa"][data-theme="dark"] .theme-choice button.active,
+html[data-estilo="casa"][data-theme="dark"] .match-tab.active {
+  background: var(--accent);
+  background-image: none;
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 4px 14px #1fe07a33;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+html[data-estilo="casa"][data-theme="dark"] .btn.danger {
+  background: #2a1216;
+  border-color: #6b1f28;
+  color: #ff8a93;
+}
+
+/* ---------- Filtros (chips): pestañas rectas, la activa en verde ---------- */
+html[data-estilo="casa"][data-theme="dark"] .chip {
+  border-radius: 8px;
+  background: #1a1e25;
+  border-color: #2a303a;
+  font-weight: 700;
+}
+html[data-estilo="casa"][data-theme="dark"] .chip.active {
+  background: var(--accent);
+  background-image: none;
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* ---------- Paneles y tarjetas: planos, borde fino, títulos en mayúsculas ---------- */
+html[data-estilo="casa"][data-theme="dark"] .panel {
+  background: var(--panel) !important;
+  background-image: none !important;
+  border-color: var(--line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+html[data-estilo="casa"][data-theme="dark"] .ph h2 {
+  text-transform: uppercase;
+  font-size: 15px;
+  letter-spacing: 0.5px;
+  font-weight: 900;
+}
+html[data-estilo="casa"][data-theme="dark"] .ph h2::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 14px;
+  margin-right: 8px;
+  border-radius: 2px;
+  background: var(--accent);
+  vertical-align: -1px;
+}
+html[data-estilo="casa"][data-theme="dark"] .stat {
+  background: #1a1e25;
+  border-color: var(--line);
+  border-radius: 10px;
+}
+html[data-estilo="casa"][data-theme="dark"] .stat strong {
+  color: var(--odd);
+  font-weight: 900;
+}
+html[data-estilo="casa"][data-theme="dark"] .stat span {
+  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: 0.4px;
+  font-weight: 700;
+}
+html[data-estilo="casa"][data-theme="dark"] .coupon,
+html[data-estilo="casa"][data-theme="dark"] .listitem,
+html[data-estilo="casa"][data-theme="dark"] .agenda-match,
+html[data-estilo="casa"][data-theme="dark"] .saved-coupon,
+html[data-estilo="casa"][data-theme="dark"] .mk-card,
+html[data-estilo="casa"][data-theme="dark"] .pv-card {
+  background: #171b21;
+  border-color: var(--line);
+  border-radius: 12px;
+}
+html[data-estilo="casa"][data-theme="dark"] .couponhead,
+html[data-estilo="casa"][data-theme="dark"] .saved-coupon .couponhead {
+  background: #1d222a;
+  border-bottom: 2px solid var(--line);
+}
+html[data-estilo="casa"][data-theme="dark"] .saved-coupon .couponhead strong,
+html[data-estilo="casa"][data-theme="dark"] .saved-coupon .couponhead h3 {
+  color: #fff;
+}
+html[data-estilo="casa"][data-theme="dark"] .result-pending {
+  color: var(--odd);
+}
+html[data-estilo="casa"][data-theme="dark"] .input {
+  background: #0f1216;
+  border-color: #2a303a;
+  border-radius: 10px;
+}
+
+/* ---------- Inicio ---------- */
+html[data-estilo="casa"][data-theme="dark"] .hp-card {
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--accent);
+  border-radius: 14px;
+  background: #15191f;
+  box-shadow: 0 6px 18px #0009;
+}
+html[data-estilo="casa"][data-theme="dark"] .hp-card.is-live {
+  border-top-color: var(--red);
+  background: #1a1518;
+}
+html[data-estilo="casa"][data-theme="dark"] .hp-top {
+  border-bottom-color: var(--line);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  font-weight: 700;
+}
+html[data-estilo="casa"][data-theme="dark"] .hp-when {
+  color: var(--accent);
+}
+html[data-estilo="casa"][data-theme="dark"] .hp-vs {
+  color: #fff;
+  font-weight: 900;
+}
+html[data-estilo="casa"][data-theme="dark"] .hp-crest {
+  border-color: var(--line);
+  background: #1d222a;
+}
+html[data-estilo="casa"][data-theme="dark"] .hp-dot.active {
+  background: var(--accent);
+}
+html[data-estilo="casa"][data-theme="dark"] .hp-tile {
+  background: #15191f;
+  border-radius: 12px;
+  font-weight: 800;
+}
+html[data-estilo="casa"][data-theme="dark"] .home-hero {
+  background: linear-gradient(135deg, #0e3a24 0%, #12261b 45%, #15191f 100%) !important;
+  border: 1px solid #1d5a38 !important;
+  border-radius: 14px;
+}
+html[data-estilo="casa"][data-theme="dark"] .hh-chip {
+  background: #0b0d10aa;
+  border-color: #2a303a;
+  border-radius: 8px;
+}
+html[data-estilo="casa"][data-theme="dark"] .hp-pill,
+html[data-estilo="casa"][data-theme="dark"] .pg-chip {
+  border-radius: 8px;
+}
+
+/* ---------- Cuotas: casilla amarilla como en las casas ---------- */
+html[data-estilo="casa"][data-theme="dark"] .odd,
+html[data-estilo="casa"][data-theme="dark"] .mk-odd,
+html[data-estilo="casa"][data-theme="dark"] .pv-odd,
+html[data-estilo="casa"][data-theme="dark"] .sel-odd {
+  display: inline-block;
+  min-width: 44px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--odd);
+  color: var(--odd-ink);
+  font-weight: 900;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Ajustes: selector de estilo ---------- */
+.estilo-choice {
+  margin-top: 8px;
+}
+
+/* ---------- Detalles que quedaban azules ---------- */
+html[data-estilo="casa"][data-theme="dark"] .top:after {
+  opacity: 0.08;
+}
+html[data-estilo="casa"][data-theme="dark"] .saved-metrics span,
+html[data-estilo="casa"][data-theme="dark"] .saved-fixture,
+html[data-estilo="casa"][data-theme="dark"] .balance-chart {
+  background: #111419;
+  border-color: var(--line);
+}
+html[data-estilo="casa"][data-theme="dark"] .saved-metrics small {
+  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: 0.4px;
+  font-weight: 700;
+}
+/* La cuota del cupón, en su casilla amarilla */
+html[data-estilo="casa"][data-theme="dark"] .saved-metrics span:nth-child(2) {
+  background: var(--odd);
+  border-color: var(--odd);
+  color: var(--odd-ink);
+}
+html[data-estilo="casa"][data-theme="dark"] .saved-metrics span:nth-child(2) small {
+  color: #4a3a00;
+}
+html[data-estilo="casa"][data-theme="dark"] .team-fallback {
+  background: #1d222a;
+  border-color: #2c333e;
+  color: var(--accent);
+}
+html[data-estilo="casa"][data-theme="dark"] .hp-pill {
+  border-color: #ffc62b88;
+  color: var(--odd);
+}
+html[data-estilo="casa"][data-theme="dark"] .hp-pill.is-won {
+  border-color: #1fe07a99;
+  color: var(--won);
+}
+html[data-estilo="casa"][data-theme="dark"] .hp-pill.is-lost {
+  border-color: #ff4d5b99;
+  color: #ff8a93;
+}
+html[data-estilo="casa"][data-theme="dark"] .linkish {
+  color: var(--accent);
+}
+html[data-estilo="casa"][data-theme="dark"] textarea,
+html[data-estilo="casa"][data-theme="dark"] select {
+  background: #0f1216;
+  border-color: #2a303a;
+}

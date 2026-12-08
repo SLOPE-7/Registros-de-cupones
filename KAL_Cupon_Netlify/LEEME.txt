@@ -826,3 +826,10 @@ VERSIÓN 62 — TARJETAS (ROJA = 2) Y CORRECCIÓN CON EL DATO OFICIAL (30-, 50-,
 - ofSettle ahora también revisa líneas ya marcadas solas (st.auto = en vivo, st.autoOf = oficial) y las corrige si
   el dato oficial dice otra cosa. Lo oficial se guarda en st.autoOf (st.auto lo desmarca el contador en vivo).
 - Caso real: Villarreal 4–2 Sabah (2 amarillas + 2 rojas = 6) → «Tarjetas menos de 5.5» perdida → HW5BC perdido.
+
+VERSIÓN 63 — DISEÑO «CASA DE APUESTAS» (css/23-estilo-casa.css, js/12-tema.js)
+- Capa de estilo encima de todo, activa con <html data-estilo="casa"> y tema oscuro (selectores
+  html[data-estilo="casa"][data-theme="dark"], más específicos que :root[data-theme="dark"]). Cambia los tokens
+  (--gold/--accent = verde #1fe07a, --odd = amarillo #ffc62b, fondo #0b0d10) y los componentes con colores fijos.
+- 12-tema.js: kal_estilo_v1 ("casa" por defecto | "clasico"); Ajustes → Apariencia → [data-estilo-choice].
+  Elegir «Casa» pasa a tema oscuro.
