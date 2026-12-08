@@ -535,7 +535,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "55");
+        localStorage.setItem("kal_version_vista", "56");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9455,6 +9455,65 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     "📥 pegar la respuesta de la casa en «Texto completo del cupón» también se lee",
     rsvPaste === "Villarreal:3|AS Roma:1",
     rsvPaste,
+  );
+  // V56 · Botón para Safari: corre en la página de la casa, consulta el código y copia el boleto para KAL
+  const bmRes = await page.evaluate(async (envText) => {
+    const code = rsvBookmarklet("doradobethonduras");
+    let pedido = "",
+      copiado = "";
+    const f0 = window.fetch,
+      p0 = window.prompt;
+    window.prompt = () => " pjoyr ";
+    window.fetch = async (u) => {
+      pedido = String(u);
+      return new Response(envText, { status: 200, headers: { "content-type": "application/json" } });
+    };
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (t) => (copiado = t) },
+    });
+    (0, eval)(code.slice("javascript:".length));
+    await new Promise((r) => setTimeout(r, 300));
+    const btn = [...document.querySelectorAll("body > div button")].find((b) =>
+      /Copiar para KAL/.test(b.textContent),
+    );
+    btn?.click();
+    await new Promise((r) => setTimeout(r, 100));
+    window.fetch = f0;
+    window.prompt = p0;
+    const j = JSON.parse(copiado || "{}");
+    return {
+      ok: code.startsWith("javascript:(async()=>{") && !/\n/.test(code),
+      pedido,
+      code: j.code,
+      n: rsvUnwrap(copiado)?.selections.length,
+      stake: rsvUnwrap(copiado)?.stake,
+      len: copiado.length,
+    };
+  }, rsvRaw);
+  check(
+    "📲 botón para Safari: consulta el código en la página de la casa y copia el boleto resumido para KAL",
+    bmRes.ok &&
+      /integration=doradobethonduras/.test(bmRes.pedido) &&
+      /key=PJOYR/.test(bmRes.pedido) &&
+      bmRes.code === "PJOYR" &&
+      bmRes.n === 2 &&
+      bmRes.stake === 10,
+    JSON.stringify(bmRes),
+  );
+  await view(page, "new");
+  await page.fill(
+    "#raw",
+    JSON.stringify({ kal: "reserva", code: "PJOYR", betslip: JSON.parse(JSON.parse(rsvRaw).Result.Betslip) }),
+  );
+  await page.evaluate(() => ($("couponName").value = ""));
+  await page.click("#readBtn");
+  await page.waitForTimeout(300);
+  const bmPaste = await page.evaluate(() => ({ n: draftSelections.length, name: $("couponName").value }));
+  check(
+    "📋 al pegar lo copiado por el botón, KAL arma el cupón con su código",
+    bmPaste.n === 2 && /PJOYR/.test(bmPaste.name),
+    JSON.stringify(bmPaste),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

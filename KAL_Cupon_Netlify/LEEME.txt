@@ -775,3 +775,12 @@ VERSIÓN 55 — CARGAR CUPÓN POR CÓDIGO DE RESERVA (site/js/54-reserva.js, ser
   más "Cuota total / Valor total / Ganancia total", y usa readText(); luego pone liga y país en el borrador.
 - integration por casa en localStorage kal_reserva_casas (por defecto doradobethonduras para Doradobet).
 - Al guardar se pone c.codigoCasa. readText también acepta la respuesta de FindReservedBet pegada en el cuadro.
+
+VERSIÓN 56 — BOTÓN PARA SAFARI (MARCADOR) PARA CÓDIGOS DE RESERVA (site/js/54-reserva.js)
+- Desde el worker, FindReservedBet responde 403 (la casa solo lo permite desde su página). No se disfraza la consulta.
+- rsvBookmarklet(integration) genera un marcador javascript: que corre en doradobet.com: pide el código, llama a
+  FindReservedBet desde la página de la casa, resume el boleto ({kal:'reserva', code, betslip}) y muestra
+  «📋 Copiar para KAL» (copia con un toque, para que iOS lo permita). En KAL, 📋 Pegar → readText lo convierte
+  (rsvCargar) y el código queda en c.codigoCasa al guardar.
+- Pendiente: con la computadora, revisar los Request Headers de FindReservedBet para saber si pide algún
+  encabezado propio (si lo pide, el marcador también fallaría y habría que ajustarlo).

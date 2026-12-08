@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "55";
+const APP_VERSION = "56";
 const NOVEDADES = [
+  {
+    v: "56",
+    titulo: "📲 Botón para Safari: cupón por código sin computadora",
+    items: [
+      "Doradobet no deja que la app consulte el código directo (responde 403). Ahora hay un botón para Safari que lo hace desde la página de la casa, con tu sesión.",
+      "En «📥 Cargar por código» → «📲 Botón para Safari»: Copiar botón y guárdalo como marcador (los pasos vienen ahí).",
+      "En doradobet.com tocas el marcador, escribes el código, «📋 Copiar para KAL» y en KAL → 📋 Pegar. El código queda guardado en el cupón.",
+    ],
+  },
   {
     v: "55",
     titulo: "📥 Cargar cupón por código",

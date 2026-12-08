@@ -1290,3 +1290,13 @@ body.ia-picker-open {
 .rsv-status:empty {
   display: none;
 }
+.rsv-steps {
+  margin: 8px 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+.rsv-bm textarea {
+  width: 100%;
+  font-size: 11px;
+}
