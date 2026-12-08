@@ -805,3 +805,10 @@ VERSIÓN 59 — «📋 CARGAR CUPÓN COPIADO» AL VOLVER A LA APP (54-reserva.js
 - iOS no deja leer el portapapeles sin un toque: al volver a KAL (visibilitychange) o al abrir la app instalada
   aparece #rsvChip 15 s. El toque: clipboard.readText → raw → readText() → go("new"). No sale si ya hay un
   cupón en revisión o hay una ventana abierta.
+
+VERSIÓN 60 — IMAGEN DE COMPARTIR EN VARIAS PÁGINAS (53-compartir.js)
+- WhatsApp achica las imágenes muy altas (1080 × 5000) y al hacer zoom no se lee. drawShareCanvas guarda en
+  cv.cortes el y de inicio de cada partido y del resumen; shPaginas(cv) parte el lienzo (si pasa de 1800) en
+  páginas de ≤1600 de alto cortando solo en esos puntos; desde la 2.ª lleva «⚽ KAL · Página N de M» y abajo
+  «Sigue en la página…». renderShare muestra todas; sendShare comparte todos los archivos (cupon-KAL-COD-1.png…)
+  o los descarga todos.

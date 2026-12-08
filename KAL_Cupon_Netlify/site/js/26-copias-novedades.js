@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "59";
+const APP_VERSION = "60";
 const NOVEDADES = [
+  {
+    v: "60",
+    titulo: "📤 Cupones largos se comparten en varias imágenes",
+    items: [
+      "Si el cupón es largo, «Compartir» lo parte en 2, 3… imágenes (entre partido y partido) para que en WhatsApp se lea bien al hacer zoom.",
+      "Cada imagen dice «Página 2 de 3» y se envían todas juntas; «Guardar imagen» guarda todas.",
+    ],
+  },
   {
     v: "59",
     titulo: "📋 Cargar cupón copiado (un toque)",

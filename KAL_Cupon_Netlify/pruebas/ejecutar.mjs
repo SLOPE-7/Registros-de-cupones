@@ -535,7 +535,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "59");
+        localStorage.setItem("kal_version_vista", "60");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9355,6 +9355,38 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       /Guardar imagen/.test(sh.btns),
     JSON.stringify({ ...sh, h0 }),
   );
+  // V60 · cupón largo → varias imágenes (WhatsApp no las achica)
+  await page.click("[data-share-close]");
+  await page.evaluate(() => {
+    const c = db.coupons.find((x) => x.id === "B");
+    window.__fxB = c.fixtures;
+    c.fixtures = Array.from({ length: 6 }, () => JSON.parse(JSON.stringify(window.__fxB))).flat();
+    openShareCoupon("B");
+  });
+  await page.waitForFunction(() => document.querySelectorAll(".share-img").length > 1, null, {
+    timeout: 15000,
+  });
+  await page.waitForTimeout(500);
+  const pags = await page.evaluate(() => ({
+    dims: [...document.querySelectorAll(".share-img")].map((i) => [i.naturalWidth, i.naturalHeight]),
+    blobs: shareState.blobs.length,
+    names: shareState.blobs.map((b, i, a) => shareFileName(i, a.length)).join("|"),
+    status: document.querySelector(".share-status").textContent,
+  }));
+  check(
+    "📤 Compartir: un cupón largo sale en varias imágenes legibles (1080 de ancho, ≤1800 de alto, «-1.png», «-2.png»)",
+    pags.dims.length > 1 &&
+      pags.blobs === pags.dims.length &&
+      pags.dims.every(([w, h]) => w === 1080 && h > 300 && h <= 1800 + 160) &&
+      /-1\.png\|.*-2\.png/.test(pags.names) &&
+      /imágenes/.test(pags.status),
+    JSON.stringify(pags),
+  );
+  await page.click("[data-share-close]");
+  await page.evaluate(() => {
+    db.coupons.find((x) => x.id === "B").fixtures = window.__fxB;
+    openShareCoupon("B");
+  });
   const labels = await page.evaluate(() => [
     shLabel("Remates a Puerta (Nicolo Tresoldi ()) - Incl. suplente", "Nicolo Tresoldi"),
     shLabel("Remates (Khayal Aliyev ()) y suplente", "Khayal Aliyev"),

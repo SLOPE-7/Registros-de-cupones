@@ -240,9 +240,11 @@ async function drawShareCanvas(c, st) {
 
   // Partidos
   const W = SH_W - SH_PAD * 2;
+  const cortes = []; // V60: dónde se puede partir la imagen en páginas (antes de cada partido y del resumen)
   for (const fx of model) {
     const { f, markets } = fx,
       h = shFxH(fx);
+    cortes.push(y - 14);
     shRound(ctx, SH_PAD, y, W, h, 30);
     ctx.fillStyle = SH_C.panel;
     ctx.fill();
@@ -365,6 +367,8 @@ async function drawShareCanvas(c, st) {
   }
 
   // Resumen
+  cortes.push(y - 14);
+  cv.cortes = cortes;
   shRound(ctx, SH_PAD, y, W, 180, 30);
   const sg = ctx.createLinearGradient(SH_PAD, y, SH_W - SH_PAD, y + 180);
   sg.addColorStop(0, "rgba(245,197,66,0.20)");
@@ -446,6 +450,61 @@ async function drawShareCanvas(c, st) {
   return cv;
 }
 
+// V60 · Cupones largos: WhatsApp achica las imágenes muy altas y no se lee nada al hacer zoom. Se parten en
+// páginas de ~4:5 (1080 × ≤1600), cortando siempre entre partidos; cada página lleva «KAL · 2/3».
+const SH_PAGE_MAX = 1600;
+function shPaginas(cv) {
+  if (cv.height <= SH_PAGE_MAX + 200 || !cv.cortes?.length) return [cv];
+  const trozos = [];
+  let ini = 0;
+  const puntos = [...cv.cortes.filter((y) => y > 0), cv.height];
+  for (let i = 0; i < puntos.length; i++) {
+    const hasta = puntos[i];
+    if (hasta - ini <= SH_PAGE_MAX) continue;
+    const corte = puntos[i - 1] > ini ? puntos[i - 1] : hasta; // un partido más alto que la página va solo
+    trozos.push([ini, corte]);
+    ini = corte;
+  }
+  if (ini < cv.height) {
+    // El final (resumen + código) no queda solo si cabe con lo anterior.
+    const ult = trozos[trozos.length - 1];
+    if (ult && cv.height - ult[0] <= SH_PAGE_MAX + 200) ult[1] = cv.height;
+    else trozos.push([ini, cv.height]);
+  }
+  const n = trozos.length;
+  return trozos.map(([a, b], i) => {
+    const top = i ? 90 : 0,
+      bottom = i < n - 1 ? 70 : 0;
+    const pg = document.createElement("canvas");
+    pg.width = SH_W;
+    pg.height = b - a + top + bottom;
+    const ctx = pg.getContext("2d");
+    const g = ctx.createLinearGradient(0, 0, 0, pg.height);
+    g.addColorStop(0, SH_C.bg1);
+    g.addColorStop(1, SH_C.bg2);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, SH_W, pg.height);
+    ctx.drawImage(cv, 0, a, SH_W, b - a, 0, top, SH_W, b - a);
+    if (i) {
+      shText(ctx, "⚽ KAL", SH_PAD, 52, { size: 30, weight: 900, color: SH_C.gold });
+      shText(ctx, "Página " + (i + 1) + " de " + n, SH_W - SH_PAD, 52, {
+        size: 26,
+        weight: 700,
+        color: SH_C.muted,
+        align: "right",
+      });
+    }
+    if (i < n - 1)
+      shText(ctx, "Sigue en la página " + (i + 2) + " de " + n + " →", SH_W / 2, pg.height - 28, {
+        size: 24,
+        weight: 700,
+        color: SH_C.muted,
+        align: "center",
+      });
+    return pg;
+  });
+}
+
 // ---------- Ventana ----------
 const shToBlob = (cv) => new Promise((ok) => cv.toBlob((b) => ok(b), "image/png"));
 async function renderShare() {
@@ -459,13 +518,29 @@ async function renderShare() {
   try {
     const cv = await drawShareCanvas(c, st);
     if (token !== st.token) return;
-    const blob = await shToBlob(cv);
-    if (token !== st.token || !blob) return;
-    if (st.url) URL.revokeObjectURL(st.url);
-    st.blob = blob;
-    st.url = URL.createObjectURL(blob);
-    w.querySelector(".share-img").src = st.url;
-    w.querySelector(".share-status").textContent = "";
+    const paginas = shPaginas(cv);
+    const blobs = await Promise.all(paginas.map(shToBlob));
+    if (token !== st.token || blobs.some((b) => !b)) return;
+    (st.urls || []).forEach((u) => URL.revokeObjectURL(u));
+    st.blobs = blobs;
+    st.blob = blobs[0];
+    st.urls = blobs.map((b) => URL.createObjectURL(b));
+    st.url = st.urls[0];
+    const prev = w.querySelector(".share-preview");
+    prev.querySelectorAll(".share-img").forEach((im, i) => i && im.remove());
+    prev.querySelector(".share-img").src = st.urls[0];
+    st.urls
+      .slice(1)
+      .forEach((u, i) =>
+        prev
+          .querySelector(".share-status")
+          .insertAdjacentHTML(
+            "beforebegin",
+            '<img class="share-img" alt="Página ' + (i + 2) + '" src="' + u + '">',
+          ),
+      );
+    w.querySelector(".share-status").textContent =
+      st.urls.length > 1 ? "📄 " + st.urls.length + " imágenes para que se lea bien en WhatsApp." : "";
   } catch (e) {
     w.querySelector(".share-status").textContent = "No se pudo generar la imagen: " + (e?.message || "error");
   }
@@ -492,21 +567,27 @@ function openShareCoupon(id) {
   renderShare();
 }
 function closeShare() {
-  if (shareState?.url) URL.revokeObjectURL(shareState.url);
+  (shareState?.urls || (shareState?.url ? [shareState.url] : [])).forEach((u) => URL.revokeObjectURL(u));
   shareState = null;
   document.querySelector(".share-wrap")?.remove();
 }
-function shareFileName() {
-  return "cupon-KAL" + (shareState?.code ? "-" + shareState.code.replace(/[^\w-]/g, "") : "") + ".png";
+function shareFileName(i = 0, n = 1) {
+  return (
+    "cupon-KAL" +
+    (shareState?.code ? "-" + shareState.code.replace(/[^\w-]/g, "") : "") +
+    (n > 1 ? "-" + (i + 1) : "") +
+    ".png"
+  );
 }
 async function sendShare(save = false) {
   const st = shareState;
-  if (!st?.blob) return toast("La imagen aún se está generando.");
-  const file = new File([st.blob], shareFileName(), { type: "image/png" });
-  if (!save && navigator.canShare?.({ files: [file] })) {
+  if (!st?.blobs?.length) return toast("La imagen aún se está generando.");
+  const n = st.blobs.length;
+  const files = st.blobs.map((b, i) => new File([b], shareFileName(i, n), { type: "image/png" }));
+  if (!save && navigator.canShare?.({ files })) {
     try {
       await navigator.share({
-        files: [file],
+        files,
         ...(st.code ? { text: "Código de casa: " + st.code } : {}),
       });
       return;
@@ -514,13 +595,18 @@ async function sendShare(save = false) {
       if (e?.name === "AbortError") return;
     }
   }
-  const a = document.createElement("a");
-  a.href = st.url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  toast("Imagen guardada. En iPhone: mantén el dedo sobre la imagen → «Guardar en Fotos».");
+  st.urls.forEach((u, i) => {
+    const a = document.createElement("a");
+    a.href = u;
+    a.download = files[i].name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+  toast(
+    (n > 1 ? n + " imágenes guardadas" : "Imagen guardada") +
+      ". En iPhone: mantén el dedo sobre la imagen → «Guardar en Fotos».",
+  );
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-share-coupon]");
