@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "51";
+const APP_VERSION = "52";
 const NOVEDADES = [
+  {
+    v: "52",
+    titulo: "⚡ «Agregar partidos» completo y rápido",
+    items: [
+      "En 🤖 IA → ＋ Agregar partidos ya salen todos los partidos de cada hora (en iPhone se cortaban y solo se veían 2 de 6).",
+      "Marcar o desmarcar un partido es instantáneo: ya no se redibuja toda la lista en cada toque.",
+    ],
+  },
   {
     v: "51",
     titulo: "🧠 La IA aprende de sí misma",

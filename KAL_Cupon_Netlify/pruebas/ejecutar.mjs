@@ -529,7 +529,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "51");
+        localStorage.setItem("kal_version_vista", "52");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -8229,8 +8229,30 @@ section("50. Seguimiento: clubes, selecciones y jugadores; próximos partidos po
     pk.open && pk.n === 4 && pk.on === 2 && pk.btn === "Listo (2)",
     JSON.stringify(pk),
   );
+  // V52 · Ninguna fila queda recortada (en iPhone se veían 2 de 6) y marcar no redibuja toda la lista
+  const filas = await page.evaluate(() => {
+    const b = document.querySelector("#iaPicker .ia-pk-body");
+    b.dataset.mark = "1";
+    const first = b.querySelector(".seg-match");
+    return {
+      alturas: [...b.querySelectorAll(".seg-match")].map((x) => Math.round(x.getBoundingClientRect().height)),
+      first,
+    };
+  });
   await page.click("#iaPicker [data-ia-pick]:not(:checked)");
   await page.waitForTimeout(100);
+  const tras = await page.evaluate(() => ({
+    mismo: !!document.querySelector("#iaPicker .ia-pk-body .seg-match.is-on"),
+    btn: document.querySelector("#iaPicker .ia-pk-n").textContent,
+  }));
+  check(
+    "selector: todas las filas se ven completas y al marcar se actualiza al momento (Listo (3))",
+    filas.alturas.length === 4 &&
+      filas.alturas.every((h) => h >= 30) &&
+      tras.mismo &&
+      tras.btn === "Listo (3)",
+    JSON.stringify({ ...filas, first: undefined, ...tras }),
+  );
   await page.fill("#iaPickSearch", "city");
   await page.waitForTimeout(300);
   const busc = await page.$$eval("#iaPicker .seg-match", (x) => x.length);

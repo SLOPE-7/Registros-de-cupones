@@ -831,7 +831,11 @@ document.addEventListener("change", (e) => {
     }
     if (m) iaAddMatches([m]);
   } else iaSetMatches(iaMatches().filter((x) => x.id !== p.dataset.iaPick));
-  renderIaPicker();
+  // V52 · Solo se marca la fila y el contador (antes se redibujaba toda la lista en cada toque y se trababa).
+  p.closest(".seg-match")?.classList.toggle("is-on", p.checked);
+  const n = iaMatches().length,
+    btn = document.querySelector("#iaPicker .ia-pk-n");
+  if (btn) btn.textContent = n ? "Listo (" + n + ")" : "Cerrar";
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "iaPickSearch") {

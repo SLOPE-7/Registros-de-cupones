@@ -751,3 +751,7 @@ VERSIÓN 51 — LA IA APRENDE DE SÍ MISMA (site/js/52-aprendizaje.js)
   El servidor (analista.mjs) pide aplicarlo y decir qué lección aplicó.
 - Pantalla: «🧠 Lo que la IA aprendió» (IA → Resultados) y «🤖 La IA dijo · pasó» al final de la pestaña 🏁 Final.
 - CSS (22-ia.css): marcador grande dorado (.hero-score) y tabla Final con barras gruesas; 0–0 con barra neutra.
+
+VERSIÓN 52 — SELECTOR «AGREGAR PARTIDOS» (22-ia.css, 47-ia.js, 46-seguimiento.js)
+- .ia-pk-body pasa de grid a flex column con hijos flex:none (Safari encogía las .seg-slot con overflow:hidden).
+- Marcar un partido solo cambia la clase de la fila y el contador; loadProximos solo redibuja Seguimiento si se ve.

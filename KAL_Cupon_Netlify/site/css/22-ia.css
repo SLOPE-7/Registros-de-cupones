@@ -304,10 +304,15 @@ body.ia-picker-open {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  display: grid;
-  align-content: start;
+  -webkit-overflow-scrolling: touch;
+  /* V52 · flex (no grid): en iPhone la cuadrícula encogía las franjas y solo se veían 2 de 6 partidos. */
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   padding-bottom: 20px;
+}
+.ia-pk-body > * {
+  flex: none;
 }
 .ia-pk-ranges[hidden],
 .ia-pk-search[hidden] {

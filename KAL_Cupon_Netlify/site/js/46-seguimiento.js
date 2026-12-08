@@ -88,6 +88,11 @@ function readProx() {
     return null;
   }
 }
+// V52 · Seguimiento solo se redibuja si está a la vista (al abrirlo se dibuja de todos modos).
+const segVisible = () => {
+  const v = $("view-seguimiento");
+  return !!v && v.offsetParent !== null;
+};
 async function loadProximos(force = false) {
   const teams = segTeamsToQuery();
   if (!teams.length) return;
@@ -96,7 +101,7 @@ async function loadProximos(force = false) {
   if (!force && hit?.key === key && Date.now() - hit.at < 30 * 60000) return;
   segBusy = true;
   segError = "";
-  renderSeguimiento();
+  if (segVisible()) renderSeguimiento();
   if (typeof renderIaPicker === "function") renderIaPicker();
   try {
     const r = await fetch(
@@ -112,7 +117,7 @@ async function loadProximos(force = false) {
     segError = e.message;
   } finally {
     segBusy = false;
-    renderSeguimiento();
+    if (segVisible()) renderSeguimiento();
     if (typeof renderIaPicker === "function") renderIaPicker();
   }
 }
