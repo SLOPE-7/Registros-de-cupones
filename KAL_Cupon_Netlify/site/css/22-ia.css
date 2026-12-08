@@ -1304,11 +1304,26 @@ body.ia-picker-open {
 /* V57 · «Pega tu cupón» simple: solo el cuadro de texto y «Leer y revisar» */
 #photoBtn,
 #pasteBtn,
-[data-rsv-open],
 #favBox {
   display: none !important;
 }
 #readBtn {
   flex: 1 1 100%;
   width: 100%;
+}
+
+/* V58 · enlace al marcador «KAL cupón» */
+.rsv-open-link {
+  display: block;
+  margin: 10px 0 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--gold, #f5c542);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.rsv-steps .btn {
+  margin: 2px 0;
 }

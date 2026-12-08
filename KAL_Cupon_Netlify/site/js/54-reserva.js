@@ -1,32 +1,7 @@
-// V55 · «📥 Cargar por código»: trae el cupón reservado de la casa (plataforma Altenar: Doradobet y otras)
-// con el código (ej. M5FB1) y lo pasa al lector de siempre (readText), como si se hubiera pegado el boleto.
-// Plan B: si la casa no deja leerlo desde la app, se puede pegar en "Texto completo del cupón" la respuesta
-// de FindReservedBet copiada desde la computadora; también se convierte.
-const RSV_CASAS_KEY = "kal_reserva_casas";
-const RSV_DEFAULT = "doradobethonduras";
+// V55/V58 · Cupón por código de reserva (casas Altenar: Doradobet, CatraPlay…). Altenar solo responde a las
+// páginas de sus casas (a KAL le da 403), así que el código se consulta con el marcador «KAL cupón» desde la
+// página de la casa y lo copiado se pega en el cuadro: readText lo convierte al formato del boleto.
 let rsvPending = null; // { code, raw } hasta que se guarde el cupón
-
-function rsvCasas() {
-  try {
-    return JSON.parse(localStorage.getItem(RSV_CASAS_KEY) || "{}") || {};
-  } catch {
-    return {};
-  }
-}
-function rsvSetCasa(houseId, integration) {
-  try {
-    const m = rsvCasas();
-    m[houseId || "_"] = integration;
-    localStorage.setItem(RSV_CASAS_KEY, JSON.stringify(m));
-  } catch {}
-}
-function rsvIntegrationFor(houseId) {
-  const m = rsvCasas();
-  if (m[houseId || "_"]) return m[houseId || "_"];
-  const h = (db.houses || []).find((x) => x.id === houseId);
-  if (!houseId || /dorado/i.test(h?.name || "")) return RSV_DEFAULT;
-  return m._ || "";
-}
 
 // Sobre de Altenar → boleto ({ stake, selections[] }). Acepta el texto copiado de DevTools o lo que da /api/reserva.
 function rsvUnwrap(data) {
@@ -151,28 +126,31 @@ readText = function () {
       try {
         code = String(JSON.parse(raw).code || "").toUpperCase();
       } catch {}
+      let casa = "";
+      try {
+        casa = String(JSON.parse(raw).casa || "");
+      } catch {}
+      const hid = rsvHouseFor(casa);
+      if (hid && $("couponHouse")) $("couponHouse").value = hid;
       return rsvCargar(b, /^[A-Z0-9]{3,16}$/.test(code) ? code : "");
     }
   }
   return rsvPrevReadText.apply(this, arguments);
 };
 
-// V56 · Botón para Safari (marcador): se toca estando en la página de la casa, con tu sesión. La propia página
-// consulta el código (igual que al pegarlo allí), y un botón copia el boleto resumido para pegarlo en KAL.
-function rsvBookmarklet(integration) {
-  const I = /^[a-z0-9_-]{3,40}$/.test(integration || "") ? integration : RSV_DEFAULT;
-  const src = `(async()=>{var I='${I}';var k=prompt('KAL · Código de reserva (ej. M5FB1)');if(!k)return;k=k.trim().toUpperCase().replace(/ +/g,'');try{var r=await fetch('https://sb2betslip-altenar2.biahosted.com/api/Betslip/FindReservedBet?culture=es-ES&timezoneOffset=360&integration='+I+'&deviceType=1&numFormat=en-GB&countryCode=HN&key='+encodeURIComponent(k));if(!r.ok)throw new Error('la casa respondió '+r.status);var j=await r.json();var b=j&&j.Result&&j.Result.Betslip;if(typeof b=='string')b=JSON.parse(b);if(!b||!b.selections||!b.selections.length)throw new Error('no encontré ese código');var o=function(x){return{name:(x&&x.name)||'',price:(x&&x.price)||0}},m=function(x){return{name:(x&&x.name)||'',shortName:(x&&x.shortName)||''}};var t=JSON.stringify({kal:'reserva',code:k,betslip:{stake:(b.stakes&&b.stakes[0]&&b.stakes[0].value)||0,selections:b.selections.map(function(s){return{event:{name:s.event&&s.event.name,startDate:s.event&&s.event.startDate},competitors:(s.competitors||[]).map(function(c){return{name:c.name}}),championship:{name:s.championship&&s.championship.name},category:{name:s.category&&s.category.name},odd:o(s.odd),market:m(s.market),bbSelections:(s.bbSelections||[]).map(function(x){return{odd:o(x.odd),market:m(x.market)}})}})}});var d=document.createElement('div');d.style.cssText='position:fixed;left:12px;right:12px;bottom:24px;z-index:2147483647;background:#0f172a;color:#fff;padding:16px;border-radius:16px;font:16px system-ui;box-shadow:0 8px 30px #0008;text-align:center';d.innerHTML='<b>Cupón '+k+' listo ('+b.selections.length+' partidos)</b><br><button style="margin-top:10px;font:bold 18px system-ui;padding:12px 18px;border-radius:12px;border:0;background:#f5c542;color:#111">📋 Copiar para KAL</button>';d.querySelector('button').onclick=function(){navigator.clipboard.writeText(t).then(function(){d.innerHTML='✅ Copiado. Abre KAL → Nuevo cupón → 📋 Pegar';setTimeout(function(){d.remove()},5000)},function(e){alert('KAL: no se pudo copiar ('+e.message+')')})};document.body.appendChild(d)}catch(e){alert('KAL: '+e.message)}})()`;
+// V58 · Marcador «KAL cupón»: se toca estando en la página de la casa (Doradobet, CatraPlay… todas Altenar).
+// La consulta sale desde la página de la casa (que Altenar permite), igual que al pegar el código allí.
+// Saca solo el "integration" de la casa de las consultas que la propia página ya hizo, así un solo marcador sirve
+// en todas. Un botón copia el boleto resumido; en KAL se pega en el cuadro y se lee solo.
+function rsvBookmarklet() {
+  const src = `(async()=>{var I='',C='HN';try{performance.getEntriesByType('resource').some(function(e){var u=e.name;if(!/biahosted/.test(u))return false;var m=u.match(/[?&]integration=([a-z0-9_-]+)/i);if(!m)return false;I=m[1];var c=u.match(/[?&]countryCode=([A-Z]{2})/);if(c)C=c[1];return true})}catch(e){}if(!I){alert('KAL: abre primero la página de deportes de tu casa y vuelve a tocar el marcador.');return}var k=prompt('KAL · Código de reserva (ej. M5FB1)');if(!k)return;k=k.trim().toUpperCase().replace(/ +/g,'');try{var r=await fetch('https://sb2betslip-altenar2.biahosted.com/api/Betslip/FindReservedBet?culture=es-ES&timezoneOffset=360&integration='+I+'&deviceType=1&numFormat=en-GB&countryCode='+C+'&key='+encodeURIComponent(k));if(!r.ok)throw new Error('la casa respondió '+r.status);var j=await r.json();var b=j&&j.Result&&j.Result.Betslip;if(typeof b=='string')b=JSON.parse(b);if(!b||!b.selections||!b.selections.length)throw new Error('no encontré ese código');var o=function(x){return{name:(x&&x.name)||'',price:(x&&x.price)||0}},m=function(x){return{name:(x&&x.name)||'',shortName:(x&&x.shortName)||''}};var t=JSON.stringify({kal:'reserva',code:k,casa:I,betslip:{stake:(b.stakes&&b.stakes[0]&&b.stakes[0].value)||0,selections:b.selections.map(function(s){return{event:{name:s.event&&s.event.name,startDate:s.event&&s.event.startDate},competitors:(s.competitors||[]).map(function(c){return{name:c.name}}),championship:{name:s.championship&&s.championship.name},category:{name:s.category&&s.category.name},odd:o(s.odd),market:m(s.market),bbSelections:(s.bbSelections||[]).map(function(x){return{odd:o(x.odd),market:m(x.market)}})}})}});var d=document.createElement('div');d.style.cssText='position:fixed;left:12px;right:12px;bottom:24px;z-index:2147483647;background:#0f172a;color:#fff;padding:16px;border-radius:16px;font:16px system-ui;box-shadow:0 8px 30px #0008;text-align:center';d.innerHTML='<b>Cupón '+k+' listo ('+b.selections.length+' partidos)</b><br><button style="margin-top:10px;font:bold 18px system-ui;padding:12px 18px;border-radius:12px;border:0;background:#f5c542;color:#111">📋 Copiar para KAL</button>';d.querySelector('button').onclick=function(){navigator.clipboard.writeText(t).then(function(){d.innerHTML='✅ Copiado. En KAL → Nuevo cupón, pega en el cuadro.';setTimeout(function(){d.remove()},5000)},function(e){alert('KAL: no se pudo copiar ('+e.message+')')})};document.body.appendChild(d)}catch(e){alert('KAL: '+e.message)}})()`;
   return "javascript:" + src;
 }
 async function rsvCopiarBoton() {
-  const casa =
-    String($("rsvCasa")?.value || "")
-      .trim()
-      .toLowerCase() || RSV_DEFAULT;
-  const code = rsvBookmarklet(casa);
+  const code = rsvBookmarklet();
   try {
     await navigator.clipboard.writeText(code);
-    toast("✅ Botón copiado. Sigue los pasos para pegarlo en un marcador de Safari.");
+    toast("✅ Marcador copiado. Ahora sigue el paso 2.");
   } catch {
     const ta = $("rsvBmCode");
     if (ta) {
@@ -183,92 +161,51 @@ async function rsvCopiarBoton() {
     toast("No pude copiarlo solo: mantén pulsado el cuadro y elige Copiar.");
   }
 }
-
-async function rsvBuscar() {
-  const code = String($("rsvCode")?.value || "")
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, "");
-  const houseId = $("rsvHouse")?.value || "";
-  const casa = String($("rsvCasa")?.value || "")
-    .trim()
-    .toLowerCase();
-  const st = document.querySelector(".rsv-status");
-  if (!/^[A-Z0-9]{3,16}$/.test(code)) return toast("Escribe el código tal cual (ej. M5FB1).");
-  if (!/^[a-z0-9_-]{3,40}$/.test(casa))
-    return toast("Falta el nombre de la casa en la plataforma (ej. doradobethonduras).");
-  rsvSetCasa(houseId, casa);
-  if (st) st.textContent = "⏳ Buscando el cupón " + code + "…";
-  try {
-    const r = await fetch(
-      "/api/reserva?code=" + encodeURIComponent(code) + "&casa=" + encodeURIComponent(casa),
-    );
-    const j = await r.json().catch(() => ({}));
-    const b = r.ok ? rsvUnwrap(j) : null;
-    if (!b) throw new Error(j.error || "HTTP " + r.status);
-    rsvCerrar();
-    if (houseId && $("couponHouse")) $("couponHouse").value = houseId;
-    rsvCargar(b, code);
-  } catch (e) {
-    if (st)
-      st.innerHTML =
-        "⚠️ No pude traer ese código (" +
-        esc(String(e.message || e).slice(0, 80)) +
-        "). Revisa que el código siga vigente y que la casa sea la correcta. " +
-        "La casa no deja que la app lo consulte directo. Usa el <b>📲 Botón para Safari</b> de abajo (sin computadora).";
-    const bm = document.querySelector(".rsv-bm");
-    if (bm) bm.open = true;
-  }
+// La casa de KAL que corresponde al "integration" de Altenar (doradobethonduras → Doradobet, catraplay… → CatraPlay).
+function rsvHouseFor(integration) {
+  const i = String(integration || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  if (!i) return "";
+  const h = (db.houses || []).find((x) => {
+    const n = String(x.name || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[^a-z0-9]/g, "");
+    return n.length >= 4 && i.includes(n);
+  });
+  return h ? h.id : "";
 }
 function rsvCerrar() {
   document.querySelector(".rsv-wrap")?.remove();
 }
 function rsvAbrir() {
   rsvCerrar();
-  const houses = db.houses || [];
-  const sel = $("couponHouse")?.value || "";
   const w = document.createElement("div");
   w.className = "news-wrap rsv-wrap";
   w.setAttribute("role", "dialog");
   w.setAttribute("aria-modal", "true");
-  w.setAttribute("aria-label", "Cargar cupón por código");
+  w.setAttribute("aria-label", "Cupón por código");
   w.innerHTML =
-    '<div class="news-sheet rsv-sheet"><h2>📥 Cargar cupón por código</h2>' +
-    '<p class="small muted">El código de reserva de tu casa (ej. <b>M5FB1</b>). Sirve en las casas de la plataforma Altenar, como Doradobet.</p>' +
-    '<label class="share-code"><span>Código de casa</span><input class="input" id="rsvCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="Pega aquí el código"></label>' +
-    '<label class="small muted">Casa<select class="input" id="rsvHouse"><option value="">Sin asignar</option>' +
-    houses
-      .map((h) => `<option value="${esc(h.id)}"${h.id === sel ? " selected" : ""}>${esc(h.name)}</option>`)
-      .join("") +
-    "</select></label>" +
-    '<details class="rsv-adv"><summary class="small">Nombre de la casa en la plataforma</summary>' +
-    '<input class="input" id="rsvCasa" autocomplete="off" spellcheck="false" maxlength="40" placeholder="doradobethonduras">' +
-    '<p class="small muted">Sale en la dirección de <b>FindReservedBet</b> después de <code>integration=</code>. Doradobet Honduras es <code>doradobethonduras</code>. Se recuerda para cada casa.</p></details>' +
-    '<p class="small rsv-status" aria-live="polite"></p>' +
-    '<details class="rsv-adv rsv-bm"><summary class="small">📲 Botón para Safari (cuando la casa no deja cargarlo aquí)</summary>' +
+    '<div class="news-sheet rsv-sheet"><h2>🔖 Cupón por código</h2>' +
+    '<p class="small muted">Tu casa solo deja leer el código desde su propia página. El marcador <b>KAL cupón</b> lo hace ahí mismo y te lo copia. Sirve en Doradobet, CatraPlay y las demás casas iguales.</p>' +
+    '<p class="small"><b>Instalar (una sola vez):</b></p>' +
     '<ol class="small rsv-steps">' +
-    "<li>Toca <b>Copiar botón</b> (abajo).</li>" +
-    "<li>En Safari abre cualquier página, toca <b>Compartir → Añadir marcador</b> y ponle de nombre <b>KAL cupón</b>.</li>" +
-    "<li>Abre <b>Marcadores → Editar</b>, toca <b>KAL cupón</b>, borra la dirección y <b>pega</b> lo copiado. Guarda.</li>" +
-    "<li>Cada vez: entra a <b>doradobet.com</b> en Safari, toca la barra de direcciones, escribe <b>KAL</b> y elige el marcador <b>KAL cupón</b>. Escribe el código y toca <b>📋 Copiar para KAL</b>.</li>" +
-    "<li>Vuelve a KAL → Nuevo cupón → <b>📋 Pegar</b>. Listo.</li></ol>" +
-    '<button type="button" class="btn sm" data-rsv-bm>📋 Copiar botón</button>' +
+    '<li><button type="button" class="btn sm gold" data-rsv-bm>📋 Copiar marcador</button></li>' +
+    "<li>En <b>Safari</b> abre cualquier página → menú (≡ o ⋯) → <b>Compartir → Añadir marcador</b> → nombre <b>KAL cupón</b> → <b>Guardar</b>.</li>" +
+    "<li>Menú → <b>Marcadores</b> 📖 → <b>Editar</b> → toca <b>KAL cupón</b> → borra la dirección → mantén pulsado → <b>Pegar</b> → <b>Listo</b>.</li></ol>" +
+    '<p class="small"><b>Cada vez:</b></p>' +
+    '<ol class="small rsv-steps">' +
+    "<li>En la casa (en Safari) abre <b>Deportes</b> → menú → <b>Marcadores</b> → <b>KAL cupón</b>.</li>" +
+    "<li>Escribe el código → <b>📋 Copiar para KAL</b>.</li>" +
+    "<li>En KAL → Nuevo cupón: mantén pulsado el cuadro → <b>Pegar</b>. Se lee solo; toca <b>Guardar cupón</b>.</li></ol>" +
     '<textarea class="input" id="rsvBmCode" rows="3" hidden readonly></textarea>' +
-    '<p class="small muted">El botón es de la casa elegida arriba. Si cambias de casa, cópialo otra vez y haz otro marcador.</p></details>' +
-    '<div class="row share-actions"><button type="button" class="btn gold" data-rsv-go>📥 Cargar</button><button type="button" class="btn" data-rsv-close>Cerrar</button></div></div>';
+    '<div class="row share-actions"><button type="button" class="btn" data-rsv-close>Cerrar</button></div></div>';
   document.body.appendChild(w);
-  const fill = () => ($("rsvCasa").value = rsvIntegrationFor($("rsvHouse").value));
-  fill();
-  $("rsvHouse").addEventListener("change", fill);
-  $("rsvCode").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") rsvBuscar();
-  });
-  setTimeout(() => $("rsvCode")?.focus(), 50);
 }
 
 document.addEventListener("click", (e) => {
   if (e.target.closest("[data-rsv-open]")) rsvAbrir();
-  else if (e.target.closest("[data-rsv-go]")) rsvBuscar();
   else if (e.target.closest("[data-rsv-close]")) rsvCerrar();
   else if (e.target.closest("[data-rsv-bm]")) rsvCopiarBoton();
   else if (e.target.closest("#saveBtn") && rsvPending) {
@@ -288,11 +225,18 @@ document.addEventListener("click", (e) => {
 (function initReserva() {
   const btn = $("readBtn");
   if (!btn) return;
-  // El botón tenía la función original enganchada: se cambia por la envoltura (que entiende la respuesta pegada).
+  // El botón tenía la función original enganchada: se cambia por la envoltura (que entiende lo copiado del marcador).
   btn.removeEventListener("click", rsvPrevReadText);
   btn.addEventListener("click", () => readText());
   btn.parentElement.insertAdjacentHTML(
-    "beforeend",
-    '<button type="button" class="btn" data-rsv-open>📥 Cargar por código</button>',
+    "afterend",
+    '<button type="button" class="link-btn small rsv-open-link" data-rsv-open>🔖 ¿Tienes solo el código? Cárgalo con el marcador</button>',
   );
+  // V58 · Leer al pegar: al pegar en el cuadro se lee solo (sin tocar «Leer y revisar»).
+  $("raw").addEventListener("paste", (e) => {
+    if (e.defaultPrevented) return;
+    setTimeout(() => {
+      if (($("raw").value || "").trim().length > 20) readText();
+    }, 60);
+  });
 })();

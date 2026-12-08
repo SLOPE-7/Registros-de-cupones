@@ -535,7 +535,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "57");
+        localStorage.setItem("kal_version_vista", "58");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9382,12 +9382,14 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
   // V55 · 📥 Cargar cupón por código de reserva (Altenar / Doradobet)
   await view(page, "new");
   check(
-    "Nuevo cupón simple: solo «Leer y revisar» (sin Leer captura, Pegar, Cargar por código ni favorito)",
+    "Nuevo cupón simple: «Leer y revisar» y el enlace del marcador (sin Leer captura, Pegar ni favorito)",
     await page.evaluate(
       () =>
-        ["#photoBtn", "#pasteBtn", "[data-rsv-open]", "#favBox"].every(
+        ["#photoBtn", "#pasteBtn", "#favBox"].every(
           (s) => !document.querySelector(s) || getComputedStyle(document.querySelector(s)).display === "none",
-        ) && getComputedStyle($("readBtn")).display !== "none",
+        ) &&
+        getComputedStyle($("readBtn")).display !== "none" &&
+        getComputedStyle(document.querySelector("[data-rsv-open]")).display !== "none",
     ),
   );
   // Boleto «COPIA» de Doradobet pegado tal cual: 8 BetBuilder, apuesta, cuota, bono y ganancia
@@ -9408,26 +9410,84 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       copia.v === "5|1899.81|1139.29|10638.37",
     JSON.stringify(copia),
   );
+  // V58 · Marcador «KAL cupón»: corre en la página de la casa, saca el integration de la propia página,
+  // consulta el código y copia el boleto; en KAL se pega en el cuadro y se lee solo (casa incluida).
+  const rsvRaw = fs.readFileSync(path.join(ROOT, "pruebas/reserva-altenar.json"), "utf8");
+  const bmRes = await page.evaluate(async (envText) => {
+    const code = rsvBookmarklet();
+    let pedido = "",
+      copiado = "",
+      aviso = "";
+    const f0 = window.fetch,
+      p0 = window.prompt,
+      a0 = window.alert,
+      g0 = performance.getEntriesByType;
+    window.alert = (t) => (aviso = t);
+    window.prompt = () => " pjoyr ";
+    window.fetch = async (u) => {
+      pedido = String(u);
+      return new Response(envText, { status: 200, headers: { "content-type": "application/json" } });
+    };
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (t) => (copiado = t) },
+    });
+    // Sin consultas de Altenar en la página: avisa y no pide código
+    performance.getEntriesByType = () => [];
+    (0, eval)(code.slice("javascript:".length));
+    await new Promise((r) => setTimeout(r, 100));
+    const sinCasa = aviso;
+    performance.getEntriesByType = () => [
+      { name: "https://www.catraplay.com/app.js" },
+      {
+        name: "https://sb2frontend-altenar2.biahosted.com/api/widget/GetClickableSportMenu?culture=es-ES&integration=catraplayhn&countryCode=HN&period=0",
+      },
+    ];
+    (0, eval)(code.slice("javascript:".length));
+    await new Promise((r) => setTimeout(r, 300));
+    const btn = [...document.querySelectorAll("body > div button")].find((b) =>
+      /Copiar para KAL/.test(b.textContent),
+    );
+    btn?.click();
+    await new Promise((r) => setTimeout(r, 100));
+    window.fetch = f0;
+    window.prompt = p0;
+    window.alert = a0;
+    performance.getEntriesByType = g0;
+    const j = JSON.parse(copiado || "{}");
+    return {
+      ok: code.startsWith("javascript:(async()=>{") && !/\n/.test(code),
+      sinCasa,
+      pedido,
+      code: j.code,
+      casa: j.casa,
+      n: rsvUnwrap(copiado)?.selections.length,
+      copiado,
+    };
+  }, rsvRaw);
+  check(
+    "🔖 marcador: toma la casa de la propia página (sirve en todas las Altenar), consulta el código y lo copia",
+    bmRes.ok &&
+      /abre primero la página de deportes/.test(bmRes.sinCasa) &&
+      /integration=catraplayhn/.test(bmRes.pedido) &&
+      /key=PJOYR/.test(bmRes.pedido) &&
+      bmRes.code === "PJOYR" &&
+      bmRes.casa === "catraplayhn" &&
+      bmRes.n === 2,
+    JSON.stringify({ ...bmRes, copiado: bmRes.copiado.length }),
+  );
   await view(page, "new");
   await page.evaluate(() => {
-    rsvAbrir();
-    $("rsvCasa").value = "doradobethonduras";
+    db.houses.push({ id: "hcat", name: "CatraPlay", initial: 0 });
+    populateHouses();
+    $("couponHouse").value = "";
     $("couponName").value = "";
   });
-  await page.fill("#rsvCode", "zzzzz");
-  await page.click("[data-rsv-go]");
-  await page.waitForFunction(() =>
-    /No pude traer/.test(document.querySelector(".rsv-status")?.textContent || ""),
-  );
-  await page.fill("#rsvCode", "pjoyr");
-  await page.click("[data-rsv-go]");
-  await page.waitForFunction(
-    () => !document.querySelector(".rsv-wrap") && draftSelections.length === 2,
-    null,
-    {
-      timeout: 5000,
-    },
-  );
+  await page.evaluate((t) => {
+    $("raw").value = t;
+    $("raw").dispatchEvent(new Event("paste", { bubbles: true }));
+  }, bmRes.copiado);
+  await page.waitForFunction(() => draftSelections.length === 2, null, { timeout: 3000 });
   const rsv = await page.evaluate(() => ({
     fx: draftSelections.map((f) => [
       f.home,
@@ -9448,12 +9508,13 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     odds: $("totalOdds").value,
     payout: $("payout").value,
     name: $("couponName").value,
+    house: $("couponHouse").value,
     hint: $("slipHint").textContent,
+    bar: !$("saveBar").hidden,
   }));
   check(
-    "📥 Cargar por código: trae el cupón reservado (BetBuilder con jugador, simple, liga, cuotas y apuesta)",
-    seen.includes("reserva:PJOYR:doradobethonduras") &&
-      rsv.fx[0].join() === "Villarreal,Sabah FC,UEFA Liga Campeones,2026-12-08,3,1.78" &&
+    "📋 al pegar lo copiado por el marcador se lee solo: BetBuilder con jugador, simple, liga, cuotas, apuesta y casa",
+    rsv.fx[0].join() === "Villarreal,Sabah FC,UEFA Liga Campeones,2026-12-08,3,1.78" &&
       rsv.fx[1][0] === "AS Roma" &&
       /Remates \(Khayal Aliyev \(SBH\)\) y suplente=Más de 1\.5\|Total Tiros De Esquina=Más de 5\.5\|Total de tarjetas=Menos de 5\.5/.test(
         rsv.bb,
@@ -9463,19 +9524,20 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       rsv.odds === "2.93" &&
       Math.abs(Number(rsv.payout) - 29.29) < 0.02 &&
       /PJOYR/.test(rsv.name) &&
-      /código PJOYR/.test(rsv.hint),
+      rsv.house === "hcat" &&
+      /código PJOYR/.test(rsv.hint) &&
+      rsv.bar,
     JSON.stringify(rsv),
   );
-  await tap(page, "#saveBtn");
+  await tap(page, "[data-save-bar]");
   await page.waitForTimeout(500);
   const rsvSaved = await page.evaluate(() => db.coupons.find((c) => /PJOYR/.test(c.name))?.codigoCasa || "");
   check(
-    "📥 al guardar, el código de casa queda en el cupón (sale al compartir)",
+    "🔖 al guardar (barra «Guardar cupón»), el código de casa queda en el cupón (sale al compartir)",
     rsvSaved === "PJOYR",
     rsvSaved,
   );
-  // Plan B: pegar la respuesta de FindReservedBet en el cuadro de texto
-  const rsvRaw = fs.readFileSync(path.join(ROOT, "pruebas/reserva-altenar.json"), "utf8");
+  // También se lee la respuesta de FindReservedBet pegada tal cual (copiada desde la computadora)
   await view(page, "new");
   await page.fill("#raw", rsvRaw);
   await page.click("#readBtn");
@@ -9484,68 +9546,22 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     draftSelections.map((f) => f.home + ":" + f.markets.length).join("|"),
   );
   check(
-    "📥 pegar la respuesta de la casa en «Texto completo del cupón» también se lee",
+    "pegar la respuesta de la casa en «Texto completo del cupón» también se lee",
     rsvPaste === "Villarreal:3|AS Roma:1",
     rsvPaste,
   );
-  // V56 · Botón para Safari: corre en la página de la casa, consulta el código y copia el boleto para KAL
-  const bmRes = await page.evaluate(async (envText) => {
-    const code = rsvBookmarklet("doradobethonduras");
-    let pedido = "",
-      copiado = "";
-    const f0 = window.fetch,
-      p0 = window.prompt;
-    window.prompt = () => " pjoyr ";
-    window.fetch = async (u) => {
-      pedido = String(u);
-      return new Response(envText, { status: 200, headers: { "content-type": "application/json" } });
-    };
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: async (t) => (copiado = t) },
-    });
-    (0, eval)(code.slice("javascript:".length));
-    await new Promise((r) => setTimeout(r, 300));
-    const btn = [...document.querySelectorAll("body > div button")].find((b) =>
-      /Copiar para KAL/.test(b.textContent),
-    );
-    btn?.click();
-    await new Promise((r) => setTimeout(r, 100));
-    window.fetch = f0;
-    window.prompt = p0;
-    const j = JSON.parse(copiado || "{}");
-    return {
-      ok: code.startsWith("javascript:(async()=>{") && !/\n/.test(code),
-      pedido,
-      code: j.code,
-      n: rsvUnwrap(copiado)?.selections.length,
-      stake: rsvUnwrap(copiado)?.stake,
-      len: copiado.length,
-    };
-  }, rsvRaw);
+  // El enlace abre las instrucciones del marcador (sin el botón «Cargar» que la casa bloquea)
+  await page.click("[data-rsv-open]");
+  const rsvModal = await page.evaluate(() => ({
+    copy: !!document.querySelector(".rsv-wrap [data-rsv-bm]"),
+    go: !!document.querySelector("[data-rsv-go]"),
+    code: !!document.querySelector("#rsvCode"),
+  }));
+  await page.click("[data-rsv-close]");
   check(
-    "📲 botón para Safari: consulta el código en la página de la casa y copia el boleto resumido para KAL",
-    bmRes.ok &&
-      /integration=doradobethonduras/.test(bmRes.pedido) &&
-      /key=PJOYR/.test(bmRes.pedido) &&
-      bmRes.code === "PJOYR" &&
-      bmRes.n === 2 &&
-      bmRes.stake === 10,
-    JSON.stringify(bmRes),
-  );
-  await view(page, "new");
-  await page.fill(
-    "#raw",
-    JSON.stringify({ kal: "reserva", code: "PJOYR", betslip: JSON.parse(JSON.parse(rsvRaw).Result.Betslip) }),
-  );
-  await page.evaluate(() => ($("couponName").value = ""));
-  await page.click("#readBtn");
-  await page.waitForTimeout(300);
-  const bmPaste = await page.evaluate(() => ({ n: draftSelections.length, name: $("couponName").value }));
-  check(
-    "📋 al pegar lo copiado por el botón, KAL arma el cupón con su código",
-    bmPaste.n === 2 && /PJOYR/.test(bmPaste.name),
-    JSON.stringify(bmPaste),
+    "«🔖 ¿Tienes solo el código?» abre los pasos del marcador con «Copiar marcador»",
+    rsvModal.copy && !rsvModal.go && !rsvModal.code,
+    JSON.stringify(rsvModal),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

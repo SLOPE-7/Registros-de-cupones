@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "57";
+const APP_VERSION = "58";
 const NOVEDADES = [
+  {
+    v: "58",
+    titulo: "🔖 Cupón por código con el marcador · se lee al pegar",
+    items: [
+      "Al pegar en el cuadro de Nuevo cupón, se lee solo: ya no hace falta tocar «Leer y revisar».",
+      "«🔖 ¿Tienes solo el código?»: un marcador de Safari (KAL cupón) que, desde la página de tu casa, trae el cupón del código y lo copia. Sirve en Doradobet, CatraPlay y las demás casas iguales: un solo marcador para todas.",
+      "Al pegar lo copiado, KAL elige la casa, pone el código en el nombre y lo guarda en el cupón (sale al compartir).",
+    ],
+  },
   {
     v: "57",
     titulo: "🧹 Nuevo cupón más simple",
