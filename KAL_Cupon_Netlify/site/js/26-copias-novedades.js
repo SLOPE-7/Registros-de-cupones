@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "61";
+const APP_VERSION = "62";
 const NOVEDADES = [
+  {
+    v: "62",
+    titulo: "🟥 Tarjetas: la roja cuenta 2",
+    items: [
+      "Como en las casas: amarilla = 1, roja = 2. Los partidos ya cerrados se recuentan solos y se corrigen las líneas de tarjetas que KAL había marcado (lo que marcaste distinto a mano no se toca).",
+      "Lo que KAL marcó solo durante el partido (en vivo) se vuelve a revisar cuando llegan los datos oficiales: si no se cumplió, se corrige.",
+    ],
+  },
   {
     v: "61",
     titulo: "🔖 Marcador más seguro en Doradobet",

@@ -125,7 +125,7 @@ function recheckOfficialPlayers() {
       if (hit && (hit.tiros != null || hit.aPuerta != null)) {
         p.onTarget = hit.aPuerta ?? 0;
         p.shots = Math.max(p.onTarget, hit.tiros ?? p.onTarget);
-        if (hit.amarillas != null || hit.rojas != null) p.cards = (hit.amarillas || 0) + (hit.rojas || 0);
+        if (hit.amarillas != null || hit.rojas != null) p.cards = cardCount(hit.amarillas, hit.rojas);
         st.sides = { ...(st.sides || {}), [pk]: hit.lado };
         miss.delete(name);
       } else if (!miss.has(name)) miss.add(name);
@@ -154,7 +154,7 @@ function agendaFinalHtml(f) {
         ? st.oficial
           ? null
           : teamStat(st, "home", "cards") + teamStat(st, "away", "cards")
-        : (am || 0) + (rj || 0),
+        : cardCount(am, rj),
     bits = [
       sum("corners") != null ? "⛳ " + sum("corners") : "",
       cards != null ? "🟨 " + cards : "",

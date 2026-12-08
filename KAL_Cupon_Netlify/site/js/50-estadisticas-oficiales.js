@@ -117,7 +117,7 @@ function ofBuildStats(base, o, players) {
     else faltan.push("goals");
     if (ofNum(t?.corners) != null) out.corners = ofNum(t.corners);
     else faltan.push("corners");
-    if (am != null || ro != null) out.cards = (am || 0) + (ro || 0);
+    if (am != null || ro != null) out.cards = cardCount(am, ro);
     else faltan.push("cards");
     return out;
   };
@@ -145,7 +145,7 @@ function ofBuildStats(base, o, players) {
     obj.onTarget = ofNum(p.aPuerta) ?? 0;
     obj.shots = Math.max(obj.onTarget, ofNum(p.tiros) ?? obj.onTarget);
     if (ofNum(p.amarillas) != null || ofNum(p.rojas) != null)
-      obj.cards = (ofNum(p.amarillas) || 0) + (ofNum(p.rojas) || 0);
+      obj.cards = cardCount(ofNum(p.amarillas), ofNum(p.rojas));
     if (ofNum(p.paradas) != null) obj.saves = ofNum(p.paradas);
     return p;
   };
@@ -314,26 +314,36 @@ async function ofSettlePicks(gk, g) {
 function ofSettle(fk) {
   const st = db.stats?.[fk];
   if (!st) return 0;
+  st.auto = st.auto || {};
   const gh = teamStat(st, "home", "goals"),
     ga = teamStat(st, "away", "goals"),
     open = openCouponIds(),
     by = { won: new Set(), lost: new Set(), void: new Set() };
   db.coupons.forEach((c) =>
     c.fixtures.forEach((f) => {
-      if (fixtureKey(f) !== fk || !open.has(c.id)) return;
+      if (fixtureKey(f) !== fk) return;
       f.markets.forEach((m) => {
-        if ((m.settlement || "pending") !== "pending") return;
         const key = marketKey(f, m),
-          spec = outcomeSpec(m, f);
-        if (spec)
-          return ofKnown(st, { type: "goals" }) ? by[outcomeResult(spec, gh, ga)]?.add(key) : undefined;
-        const info = parseLine(m, f);
-        // Solo líneas que lee el marcador (un mercado con contador propio no se toca).
-        const kind = info && statKind(m, f, info);
-        if (!kind || !ofKnown(st, kind)) return;
-        const total = lineValue(f, m, key),
-          over = info.dir === "over";
-        by[over === total >= info.goal ? "won" : "lost"].add(key);
+          now = m.settlement || "pending";
+        // Pendiente en un cupón vivo, o marcada sola (en vivo) y ahora se corrige con el dato oficial.
+        const auto = now !== "pending" && (st.auto[key] === now || st.autoOf?.[key] === now);
+        if (!(now === "pending" && open.has(c.id)) && !auto) return;
+        const spec = outcomeSpec(m, f);
+        let res = null;
+        if (spec) res = ofKnown(st, { type: "goals" }) ? outcomeResult(spec, gh, ga) : null;
+        else {
+          const info = parseLine(m, f);
+          // Solo líneas que lee el marcador (un mercado con contador propio no se toca).
+          const kind = info && statKind(m, f, info);
+          if (!kind || !ofKnown(st, kind)) return;
+          const total = lineValue(f, m, key);
+          res = (info.dir === "over") === total >= info.goal ? "won" : "lost";
+        }
+        if (!res || res === now || !by[res]) return;
+        // autoOf: marcado con el dato oficial (st.auto es el de «en vivo», que se desmarca solo si baja el contador).
+        (st.autoOf = st.autoOf || {})[key] = res;
+        delete st.auto[key];
+        by[res].add(key);
       });
     }),
   );
@@ -343,6 +353,58 @@ function ofSettle(fk) {
       n += by[status].size;
       setMarketStatus([...by[status]].join("||"), status);
     }
+  return n;
+}
+
+// V62 · Partidos ya cerrados con la roja contada como 1: se recuentan (roja = 2) y se corrigen las líneas de
+// tarjetas que se habían marcado solas con la cuenta vieja. Lo que marcaste distinto a mano no se toca.
+function ofRecontarTarjetas() {
+  if (!db?.stats || db.tarjetasV62) return 0;
+  const cambios = { won: new Set(), lost: new Set() };
+  for (const [fk, st] of Object.entries(db.stats)) {
+    if (!st?.teams) continue;
+    const viejo = {};
+    let cambia = false;
+    for (const side of SIDES) {
+      const am = fsValue(st, side, "amarillas"),
+        ro = fsValue(st, side, "rojas");
+      viejo[side] = teamStat(st, side, "cards");
+      if (ro && (am != null || ro != null) && viejo[side] === (am || 0) + ro) {
+        st.teams[side] = { ...st.teams[side], cards: cardCount(am, ro) };
+        cambia = true;
+      }
+    }
+    if (!cambia) continue;
+    const antes = viejo.home + viejo.away;
+    st.cards = teamStat(st, "home", "cards") + teamStat(st, "away", "cards");
+    db.coupons.forEach((c) =>
+      c.fixtures.forEach((f) => {
+        if (fixtureKey(f) !== fk) return;
+        f.markets.forEach((m) => {
+          const info = parseLine(m, f),
+            kind = info && statKind(m, f, info);
+          if (!kind || kind.type !== "cards" || !["won", "lost"].includes(m.settlement)) return;
+          const tOld = kind.side ? viejo[kind.side] : antes,
+            tNew = kind.side ? teamStat(st, kind.side, "cards") : st.cards,
+            r = (t) => ((info.dir === "over") === t >= info.goal ? "won" : "lost");
+          if (m.settlement === r(tOld) && r(tNew) !== r(tOld)) {
+            cambios[r(tNew)].add(marketKey(f, m));
+            (st.autoOf = st.autoOf || {})[marketKey(f, m)] = r(tNew);
+            if (st.auto) delete st.auto[marketKey(f, m)];
+          }
+        });
+      }),
+    );
+  }
+  db.tarjetasV62 = true;
+  let n = 0;
+  for (const status of ["won", "lost"])
+    if (cambios[status].size) {
+      n += cambios[status].size;
+      setMarketStatus([...cambios[status]].join("||"), status);
+    }
+  if (!n) save();
+  else toast("🟥 Tarjetas recontadas (la roja cuenta 2): " + n + " línea(s) corregida(s).");
   return n;
 }
 
@@ -759,7 +821,7 @@ function fsEditTeam(fk, side, key) {
   if (key === "amarillas" || key === "rojas") {
     const am = fsValue(st, side, "amarillas"),
       ro = fsValue(st, side, "rojas");
-    if (am != null || ro != null) st.teams[side] = { ...st.teams[side], cards: (am || 0) + (ro || 0) };
+    if (am != null || ro != null) st.teams[side] = { ...st.teams[side], cards: cardCount(am, ro) };
   }
   for (const k of ["goals", "corners", "cards"]) st[k] = teamStat(st, "home", k) + teamStat(st, "away", k);
   st.updatedAt = new Date().toISOString();
@@ -865,7 +927,12 @@ document.addEventListener("click", async (e) => {
   };
 }
 
-setTimeout(ofSweep, 4000);
+setTimeout(() => {
+  try {
+    ofRecontarTarjetas();
+  } catch {}
+  ofSweep();
+}, 4000);
 setInterval(ofSweep, 5 * 60000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") setTimeout(ofSweep, 1500);

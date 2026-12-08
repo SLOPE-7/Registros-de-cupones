@@ -818,3 +818,11 @@ VERSIÓN 61 — MARCADOR: CASA RECORDADA (54-reserva.js)
   tiene las de *.biahosted.* y el marcador decía «abre primero la página de deportes». Ahora, en orden: consultas
   → src de script/iframe/link → localStorage 'kalAltenar' {i,c} de la vez anterior (en el dominio de la casa) →
   en doradobet.* usa 'doradobethonduras'. Solo si nada sirve pide recargar la página.
+
+VERSIÓN 62 — TARJETAS (ROJA = 2) Y CORRECCIÓN CON EL DATO OFICIAL (30-, 50-, 51-)
+- cardCount(am, ro) = am + 2·ro (30-partido-en-vivo.js). Lo usan ofBuildStats (equipos y jugadores), fsEditTeam y
+  agendaFinalHtml / lectura. ofRecontarTarjetas() (una vez, db.tarjetasV62) recuenta los partidos cerrados con
+  la cuenta vieja y cambia las líneas de tarjetas cuyo estado era el de la cuenta vieja.
+- ofSettle ahora también revisa líneas ya marcadas solas (st.auto = en vivo, st.autoOf = oficial) y las corrige si
+  el dato oficial dice otra cosa. Lo oficial se guarda en st.autoOf (st.auto lo desmarca el contador en vivo).
+- Caso real: Villarreal 4–2 Sabah (2 amarillas + 2 rojas = 6) → «Tarjetas menos de 5.5» perdida → HW5BC perdido.

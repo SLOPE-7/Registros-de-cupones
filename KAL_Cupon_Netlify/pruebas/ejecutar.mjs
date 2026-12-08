@@ -535,7 +535,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "61");
+        localStorage.setItem("kal_version_vista", "62");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -8884,6 +8884,86 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       (await page.evaluate(() => db.coupons.find((c) => c.id === "A").fixtures[0].markets[0].settlement)) ===
         "pending",
   );
+  // V62 · Tarjetas: la roja cuenta 2 · lo marcado «en vivo» se corrige con el dato oficial
+  const tarj = await page.evaluate(() => {
+    const f = { home: "Villarreal", away: "Sabah", date: "2026-12-08", time: "11:45", markets: [] };
+    const mk = (market, pick, settlement) => ({ market, pick, odd: "", settlement });
+    const T1 = {
+      id: "T1",
+      name: "Tarjetas",
+      stake: 20,
+      odds: 2,
+      created: new Date().toISOString(),
+      fixtures: [
+        {
+          ...f,
+          markets: [
+            mk("Total de tarjetas", "Menos de 5.5", "won"),
+            mk("Total Tiros De Esquina", "Más de 6.5", "won"),
+          ],
+        },
+      ],
+    };
+    db.coupons.push(T1);
+    const fk = fixtureKey(T1.fixtures[0]);
+    const kc = marketKey(T1.fixtures[0], T1.fixtures[0].markets[1]);
+    // Cerrado con la cuenta vieja (roja = 1): 2 amarillas + 2 rojas = 4; córners marcados en vivo con 7.
+    db.stats[fk] = {
+      goals: 6,
+      corners: 7,
+      cards: 4,
+      players: {},
+      auto: { [kc]: "won" },
+      teams: { home: { goals: 4, corners: 4, cards: 3 }, away: { goals: 2, corners: 3, cards: 1 } },
+      final: true,
+      oficial: {
+        equipos: {
+          home: { goles: 4, corners: 4, amarillas: 2, rojas: 1 },
+          away: { goles: 2, corners: 3, amarillas: 0, rojas: 1 },
+        },
+        faltan: [],
+        jugadores: [],
+      },
+    };
+    db.tarjetasV62 = false;
+    const n = ofRecontarTarjetas();
+    const after = T1.fixtures[0].markets.map((m) => m.settlement).join(",");
+    // ESPN corrige los córners del partido en vivo (6): la línea «más de 6.5» marcada sola pasa a perdida.
+    db.stats[fk].teams.home.corners = 3;
+    db.stats[fk].corners = 6;
+    ofSettle(fk);
+    const built = ofBuildStats(
+      null,
+      {
+        local: { goles: 1, corners: 2, amarillas: 3, rojas: 1 },
+        visitante: { goles: 0, corners: 1, amarillas: 1, rojas: 0 },
+        jugadores: [],
+      },
+      new Map(),
+    ).st;
+    const res = {
+      n,
+      cards: db.stats[fk].cards,
+      after,
+      corner: T1.fixtures[0].markets[1].settlement,
+      status: calcCoupon(T1).status,
+      built: built.cards,
+      again: ofRecontarTarjetas(),
+    };
+    db.coupons = db.coupons.filter((c) => c.id !== "T1");
+    delete db.stats[fk];
+    return res;
+  });
+  check(
+    "🟥 tarjetas: la roja cuenta 2; los partidos ya cerrados se recuentan y la línea «menos de 5.5» pasa a perdida",
+    tarj.n === 1 && tarj.cards === 6 && tarj.after === "lost,won" && tarj.built === 6 && tarj.again === 0,
+    JSON.stringify(tarj),
+  );
+  check(
+    "lo marcado solo en vivo se corrige con el dato oficial (córners 7 → 6: «más de 6.5» pasa a perdida)",
+    tarj.corner === "lost" && tarj.status === "lost",
+    JSON.stringify(tarj),
+  );
   // Ficha del partido: pestaña 🏁 Final
   await page.evaluate(() => openMatchDetails({ couponId: "E", fixtureIndex: 0 }));
   await page.waitForTimeout(150);
@@ -9595,13 +9675,13 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     rsvPaste,
   );
   // El enlace abre las instrucciones del marcador (sin el botón «Cargar» que la casa bloquea)
-  await page.click("[data-rsv-open]");
+  await tap(page, "[data-rsv-open]");
   const rsvModal = await page.evaluate(() => ({
     copy: !!document.querySelector(".rsv-wrap [data-rsv-bm]"),
     go: !!document.querySelector("[data-rsv-go]"),
     code: !!document.querySelector("#rsvCode"),
   }));
-  await page.click("[data-rsv-close]");
+  await tap(page, "[data-rsv-close]");
   check(
     "«🔖 ¿Tienes solo el código?» abre los pasos del marcador con «Copiar marcador»",
     rsvModal.copy && !rsvModal.go && !rsvModal.code,
@@ -9621,7 +9701,7 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     rsvMostrarChip();
   }, bmRes.copiado);
   const chipVisible = await page.evaluate(() => !$("rsvChip").hidden);
-  await page.click("[data-rsv-paste]");
+  await tap(page, "[data-rsv-paste]");
   await page.waitForFunction(() => draftSelections.length === 2, null, { timeout: 3000 });
   const chipRes = await page.evaluate(() => ({ view: activeView, hidden: $("rsvChip").hidden }));
   check(

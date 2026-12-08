@@ -12,6 +12,8 @@ const emptyTeams = () => ({
   home: { goals: 0, corners: 0, cards: 0 },
   away: { goals: 0, corners: 0, cards: 0 },
 });
+// V62 · Tarjetas como las cuentan las casas: amarilla 1, roja 2.
+const cardCount = (am, ro) => (Number(am) || 0) + 2 * (Number(ro) || 0);
 const teamStat = (st, side, type) => Number(st?.teams?.[side]?.[type]) || 0;
 // Lo contado antes sin equipo (versión anterior): total − (local + visitante).
 const unassigned = (st, type) =>
