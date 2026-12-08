@@ -800,3 +800,8 @@ VERSIÓN 58 — MARCADOR «KAL CUPÓN» PARA TODAS LAS CASAS ALTENAR Y LECTURA A
 - Leer al pegar: el evento paste del cuadro llama a readText (si no lo tomó antes 33-captura).
 - La ventana «Cupón por código» ya no tiene el botón Cargar (la consulta directa siempre daba 403); solo los pasos
   y «Copiar marcador». Se abre desde el enlace «🔖 ¿Tienes solo el código?». /api/reserva queda en el worker sin uso.
+
+VERSIÓN 59 — «📋 CARGAR CUPÓN COPIADO» AL VOLVER A LA APP (54-reserva.js, 22-ia.css)
+- iOS no deja leer el portapapeles sin un toque: al volver a KAL (visibilitychange) o al abrir la app instalada
+  aparece #rsvChip 15 s. El toque: clipboard.readText → raw → readText() → go("new"). No sale si ya hay un
+  cupón en revisión o hay una ventana abierta.

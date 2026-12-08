@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "58";
+const APP_VERSION = "59";
 const NOVEDADES = [
+  {
+    v: "59",
+    titulo: "📋 Cargar cupón copiado (un toque)",
+    items: [
+      "Cuando copias el cupón con el marcador KAL cupón y vuelves a KAL, abajo aparece «📋 Cargar cupón copiado»: lo tocas y el cupón queda cargado en Nuevo cupón.",
+      "Sirve también con el texto del boleto COPIA. El iPhone puede pedir confirmar «Pegar»: es normal.",
+    ],
+  },
   {
     v: "58",
     titulo: "🔖 Cupón por código con el marcador · se lee al pegar",

@@ -240,3 +240,54 @@ document.addEventListener("click", (e) => {
     }, 60);
   });
 })();
+
+// V59 · Al volver a KAL (o al abrirla) aparece «📋 Cargar cupón copiado»: un toque lee el portapapeles, abre Nuevo
+// cupón y lo lee. iOS no deja mirar el portapapeles sin un toque, por eso es un botón y no automático.
+let rsvChipTimer = 0;
+function rsvOcultarChip() {
+  clearTimeout(rsvChipTimer);
+  const c = $("rsvChip");
+  if (c) c.hidden = true;
+}
+function rsvMostrarChip() {
+  if (!navigator.clipboard?.readText) return;
+  if (Array.isArray(draftSelections) && draftSelections.length) return; // ya hay un cupón en revisión
+  if (document.querySelector(".news-wrap")) return;
+  let c = $("rsvChip");
+  if (!c) {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<div class="rsv-chip" id="rsvChip" hidden><button type="button" class="btn gold" data-rsv-paste>📋 Cargar cupón copiado</button><button type="button" class="rsv-chip-x" data-rsv-chip-x aria-label="Cerrar">×</button></div>',
+    );
+    c = $("rsvChip");
+  }
+  c.hidden = false;
+  clearTimeout(rsvChipTimer);
+  rsvChipTimer = setTimeout(rsvOcultarChip, 15000);
+}
+async function rsvPegarCupon() {
+  rsvOcultarChip();
+  let txt = "";
+  try {
+    txt = await navigator.clipboard.readText();
+  } catch {
+    return toast(
+      "El teléfono no dejó leer lo copiado. En Nuevo cupón, mantén pulsado el cuadro y elige Pegar.",
+    );
+  }
+  if (!String(txt || "").trim()) return toast("No hay nada copiado.");
+  $("raw").value = txt;
+  readText();
+  if (typeof go === "function") go("new");
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-rsv-paste]")) rsvPegarCupon();
+  else if (e.target.closest("[data-rsv-chip-x]")) rsvOcultarChip();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") rsvMostrarChip();
+  else rsvOcultarChip();
+});
+// Al abrir la app instalada (icono de inicio) también aparece.
+if (window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone)
+  setTimeout(rsvMostrarChip, 1500);

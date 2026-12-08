@@ -1327,3 +1327,35 @@ body.ia-picker-open {
 .rsv-steps .btn {
   margin: 2px 0;
 }
+
+/* V59 · «📋 Cargar cupón copiado» al volver a la app */
+.rsv-chip {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--panel, #111827);
+  border: 1px solid color-mix(in srgb, var(--gold, #f5c542) 55%, transparent);
+  box-shadow: 0 10px 30px #0009;
+}
+.rsv-chip[hidden] {
+  display: none;
+}
+.rsv-chip .btn {
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.rsv-chip-x {
+  background: none;
+  border: 0;
+  color: var(--muted, #9aa3b2);
+  font-size: 22px;
+  padding: 0 8px;
+  cursor: pointer;
+}

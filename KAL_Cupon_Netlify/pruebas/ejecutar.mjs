@@ -535,7 +535,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "58");
+        localStorage.setItem("kal_version_vista", "59");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9562,6 +9562,28 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     "«🔖 ¿Tienes solo el código?» abre los pasos del marcador con «Copiar marcador»",
     rsvModal.copy && !rsvModal.go && !rsvModal.code,
     JSON.stringify(rsvModal),
+  );
+  // V59 · al volver a KAL: «📋 Cargar cupón copiado» lee el portapapeles, abre Nuevo cupón y lo lee
+  await page.evaluate(() => {
+    draftSelections = [];
+    renderPreview();
+    go("home");
+  });
+  await page.evaluate((t) => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { readText: async () => t, writeText: async () => {} },
+    });
+    rsvMostrarChip();
+  }, bmRes.copiado);
+  const chipVisible = await page.evaluate(() => !$("rsvChip").hidden);
+  await page.click("[data-rsv-paste]");
+  await page.waitForFunction(() => draftSelections.length === 2, null, { timeout: 3000 });
+  const chipRes = await page.evaluate(() => ({ view: activeView, hidden: $("rsvChip").hidden }));
+  check(
+    "📋 «Cargar cupón copiado» al volver a la app: un toque y el cupón queda cargado en Nuevo cupón",
+    chipVisible && chipRes.view === "new" && chipRes.hidden,
+    JSON.stringify({ chipVisible, ...chipRes }),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
