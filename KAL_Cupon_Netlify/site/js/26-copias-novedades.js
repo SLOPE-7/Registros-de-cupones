@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "53";
+const APP_VERSION = "54";
 const NOVEDADES = [
+  {
+    v: "54",
+    titulo: "🖼️ Imagen del cupón más clara",
+    items: [
+      "Mercados limpios: «Nicolo Tresoldi · Remates a puerta» en vez de «Remates a Puerta (Nicolo Tresoldi ()) - Incl. suplente»; «Total» ahora dice «Total de goles».",
+      "Cada BetBuilder muestra su cuota del partido (🧩 BetBuilder · 2.12), como en tu boleto de la casa.",
+      "Filas más compactas: la imagen es más corta y se lee mejor en WhatsApp.",
+      "Botones del cupón: «📤 Compartir» a lo ancho y los demás ya no se cortan.",
+    ],
+  },
   {
     v: "53",
     titulo: "📤 Compartir mi cupón",

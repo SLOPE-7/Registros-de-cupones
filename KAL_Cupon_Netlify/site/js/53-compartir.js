@@ -61,9 +61,37 @@ function shareModel(c) {
         try {
           photo = savedPlayerPhoto(marketKey(f, m), f, m) || "";
         } catch {}
-      return { m, player: pb?.name || "", photo, p: Number(m.ai?.p) > 0 ? Number(m.ai.p) : null };
+      const player = pb?.name || "";
+      return {
+        m,
+        player,
+        photo,
+        label: shLabel(m.market, player),
+        p: Number(m.ai?.p) > 0 ? Number(m.ai.p) : null,
+      };
     }),
   }));
+}
+// V54 · Nombre del mercado limpio: sin «()» vacíos ni «Incl. suplente», y el jugador delante.
+function shLabel(market, player) {
+  let t = String(market || "")
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s*-\s*Incl\.?\s*suplente/gi, "")
+    .replace(/\s+y\s+suplente/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (player) {
+    t = t
+      .replace(/\(([^()]*(?:\([^()]*\))?[^()]*)\)/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    t = player + " · " + (t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : "");
+  }
+  return t
+    .replace(/^Total$/i, "Total de goles")
+    .replace(/^Total Tiros De Esquina$/i, "Total de córners")
+    .replace(/Tiros De Esquina/g, "córners")
+    .replace(/\s+·\s*$/, "");
 }
 const shProb = (x) => {
   const n = Number(x);
@@ -136,10 +164,17 @@ function shCrest(ctx, img, x, y, d, name) {
   ctx.drawImage(img, x + (d - w) / 2, y + (d - h) / 2, w, h);
 }
 const SH_ROW = 112,
-  SH_FX_HEAD = 196;
+  SH_ROW_S = 92, // fila sin foto de jugador
+  SH_FX_HEAD = 196,
+  SH_BB = 74; // pie «BetBuilder · cuota»
+const shRowH = (it) => (it.player ? SH_ROW : SH_ROW_S);
+const shFxH = (fx) =>
+  SH_FX_HEAD +
+  fx.markets.reduce((a, it) => a + shRowH(it), 0) +
+  (fx.f.builder && fx.f.builderOdd ? SH_BB : 0);
 function shareHeight(model, st) {
   let h = 210; // cabecera
-  model.forEach((fx) => (h += SH_FX_HEAD + fx.markets.length * SH_ROW + 28));
+  model.forEach((fx) => (h += shFxH(fx) + 28));
   h += 210; // resumen
   if (st.code) h += 230;
   return h + 80;
@@ -205,8 +240,9 @@ async function drawShareCanvas(c, st) {
 
   // Partidos
   const W = SH_W - SH_PAD * 2;
-  for (const { f, markets } of model) {
-    const h = SH_FX_HEAD + markets.length * SH_ROW;
+  for (const fx of model) {
+    const { f, markets } = fx,
+      h = shFxH(fx);
     shRound(ctx, SH_PAD, y, W, h, 30);
     ctx.fillStyle = SH_C.panel;
     ctx.fill();
@@ -254,49 +290,77 @@ async function drawShareCanvas(c, st) {
       ctx.fillRect(SH_PAD + 24, ry - 6, W - 48, 2);
       const set = it.m.settlement,
         ring = set === "won" ? SH_C.green : set === "lost" ? SH_C.red : it.player ? SH_C.gold : SH_C.line;
+      const rh = shRowH(it),
+        mid = ry + rh / 2 - 6;
       let tx = SH_PAD + 28;
       if (it.player) {
-        shAvatar(ctx, img(it.photo), tx, ry + 18, 72, it.player, ring);
+        shAvatar(ctx, img(it.photo), tx, mid - 30, 72, it.player, ring);
         tx += 92;
       } else {
         ctx.beginPath();
-        ctx.arc(tx + 14, ry + 54, 8, 0, Math.PI * 2);
+        ctx.arc(tx + 14, mid + 6, 8, 0, Math.PI * 2);
         ctx.fillStyle = set === "won" ? SH_C.green : set === "lost" ? SH_C.red : SH_C.gold;
         ctx.fill();
         tx += 44;
       }
       const right = SH_W - SH_PAD - 28,
         textMax = right - 200 - tx;
-      shText(ctx, it.m.market || "", tx, ry + 36, { size: 25, weight: 600, color: SH_C.muted, max: textMax });
-      shText(ctx, it.m.pick || "", tx, ry + 74, { size: 32, weight: 800, max: textMax });
+      shText(ctx, it.label || it.m.market || "", tx, mid - 18, {
+        size: 25,
+        weight: it.player ? 700 : 600,
+        color: it.player ? "#c9d3e6" : SH_C.muted,
+        max: textMax,
+      });
+      shText(ctx, it.m.pick || "", tx, mid + 20, { size: 32, weight: 800, max: textMax });
       // Cuota y probabilidad
-      const odd = String(it.m.odd || "").trim();
+      const odd = String(it.m.odd || "").trim(),
+        oc = mid + 6 - (it.p ? 14 : 0);
       if (odd) {
-        shRound(ctx, right - 150, ry + 20, 150, 52, 16);
+        shRound(ctx, right - 150, oc - 26, 150, 52, 16);
         ctx.fillStyle = "rgba(245,197,66,0.14)";
         ctx.fill();
         ctx.strokeStyle = "rgba(245,197,66,0.55)";
         ctx.lineWidth = 2;
         ctx.stroke();
-        shText(ctx, odd, right - 75, ry + 47, { size: 30, weight: 900, color: SH_C.gold, align: "center" });
+        shText(ctx, odd, right - 75, oc + 1, { size: 30, weight: 900, color: SH_C.gold, align: "center" });
       }
       const p = shProb(it.p);
       if (p != null)
-        shText(ctx, "IA " + p + " %", right - 75, ry + 92, {
+        shText(ctx, "IA " + p + " %", right - 75, oc + (odd ? 44 : 0), {
           size: 22,
           weight: 800,
           color: SH_C.blue,
           align: "center",
         });
       if (set === "won" || set === "lost")
-        shText(ctx, set === "won" ? "✓" : "✕", right - 175, ry + 47, {
+        shText(ctx, set === "won" ? "✓" : "✕", right - (odd ? 175 : 20), oc + 1, {
           size: 34,
           weight: 900,
           color: set === "won" ? SH_C.green : SH_C.red,
           align: "center",
         });
-      ry += SH_ROW;
+      ry += shRowH(it);
     });
+    // BetBuilder: la casa da una sola cuota para todo el partido.
+    if (f.builder && f.builderOdd) {
+      ctx.fillStyle = SH_C.line;
+      ctx.fillRect(SH_PAD + 24, ry - 6, W - 48, 2);
+      shText(ctx, "🧩 BetBuilder · " + markets.length + " selecciones", SH_PAD + 28, ry + 32, {
+        size: 25,
+        weight: 800,
+        color: SH_C.gold,
+      });
+      const right = SH_W - SH_PAD - 28;
+      shRound(ctx, right - 150, ry + 6, 150, 52, 16);
+      ctx.fillStyle = SH_C.gold;
+      ctx.fill();
+      shText(ctx, String(f.builderOdd), right - 75, ry + 33, {
+        size: 30,
+        weight: 900,
+        color: "#1b1405",
+        align: "center",
+      });
+    }
     y += h + 28;
   }
 

@@ -145,7 +145,7 @@ renderCoupons = function () {
       "afterbegin",
       '<button type="button" class="btn sm" data-fix-result="' +
         esc(card.dataset.couponId) +
-        '">🛠 Corregir resultado</button>',
+        '">🛠 Corregir</button>',
     );
   });
 };

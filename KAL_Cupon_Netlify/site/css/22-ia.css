@@ -1259,3 +1259,14 @@ body.ia-picker-open {
 .share-actions {
   flex-wrap: wrap;
 }
+
+/* V54 · Botones del cupón: «Compartir» a lo ancho y el resto en 3 columnas (no se cortan los textos) */
+.saved-coupon .couponbody > .row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.saved-coupon .couponbody > .row [data-share-coupon] {
+  grid-column: 1 / -1;
+  order: -1;
+  padding: 9px 6px;
+  font-size: 15px;
+}

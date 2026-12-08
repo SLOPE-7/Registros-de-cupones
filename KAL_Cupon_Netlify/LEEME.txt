@@ -760,3 +760,8 @@ VERSIÓN 53 — COMPARTIR CUPÓN COMO IMAGEN (site/js/53-compartir.js)
 - [data-share-coupon] en cada cupón guardado → ventana con «Código de casa» (c.codigoCasa), opción de mostrar montos
   y vista previa. drawShareCanvas(): canvas 1080 px de ancho con escudos/fotos vía loadCrestImage (/api/logo) para
   poder exportar, cuotas, m.ai.p («IA NN %»), c.analysis.probabilidad y el código. navigator.share con el PNG o descarga.
+
+VERSIÓN 54 — IMAGEN DEL CUPÓN MÁS CLARA (53-compartir.js, 22-ia.css, 36-corregir-resultado.js)
+- shLabel(): quita «()», «- Incl. suplente», «y suplente»; jugador delante; «Total» → «Total de goles».
+- Filas de 92 px sin foto (112 con foto); pie «🧩 BetBuilder · N selecciones» con f.builderOdd.
+- Botones del cupón en 3 columnas con «📤 Compartir» a lo ancho; «🛠 Corregir» (texto corto).

@@ -529,7 +529,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "53");
+        localStorage.setItem("kal_version_vista", "54");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9276,6 +9276,9 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     const c = db.coupons.find((x) => x.id === "B");
     c.fixtures[1].markets[0].ai = { nivel: "Alta", p: 0.72 };
     c.analysis = { probabilidad: 0.41 };
+    c.fixtures[1].builder = true;
+    c.fixtures[1].builderOdd = "2.12";
+    c.fixtures[1].markets.push({ market: "Total", pick: "Más de 1,5", odd: "", builder: true });
     openShareCoupon("B");
   });
   await page.waitForFunction(() => document.querySelector(".share-img")?.naturalHeight > 0, null, {
@@ -9312,6 +9315,18 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       /Compartir/.test(sh.btns) &&
       /Guardar imagen/.test(sh.btns),
     JSON.stringify({ ...sh, h0 }),
+  );
+  const labels = await page.evaluate(() => [
+    shLabel("Remates a Puerta (Nicolo Tresoldi ()) - Incl. suplente", "Nicolo Tresoldi"),
+    shLabel("Remates (Khayal Aliyev ()) y suplente", "Khayal Aliyev"),
+    shLabel("Total", ""),
+    shLabel("Total Tiros De Esquina", ""),
+  ]);
+  check(
+    "imagen: mercados limpios (jugador delante, sin «()» ni «Incl. suplente», «Total de goles», «Total de córners»)",
+    labels.join("|") ===
+      "Nicolo Tresoldi · Remates a puerta|Khayal Aliyev · Remates|Total de goles|Total de córners",
+    labels.join("|"),
   );
   await page.click("[data-share-close]");
   const srch = await page.evaluate(() =>
