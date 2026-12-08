@@ -103,7 +103,9 @@ function renderCoupons() {
             matches +
             "</div>" +
             couponAnalysisHtml(c) +
-            '<div class="row"><button class="btn sm" data-detail="' +
+            '<div class="row"><button class="btn sm gold" data-share-coupon="' +
+            esc(c.id) +
+            '">📤 Compartir</button><button class="btn sm" data-detail="' +
             esc(c.id) +
             '">✎ Editar</button><button class="btn sm" data-cashout="' +
             esc(c.id) +

@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "52";
+const APP_VERSION = "53";
 const NOVEDADES = [
+  {
+    v: "53",
+    titulo: "📤 Compartir mi cupón",
+    items: [
+      "En Cupones, cada cupón tiene «📤 Compartir»: crea una imagen con escudos, ligas, mercados, fotos de jugadores, cuotas y la probabilidad de la IA (si la analizaste).",
+      "Casilla «Código de casa»: pega ahí el código de reserva (ej. M5FB1) y sale grande en la imagen. Queda guardado en el cupón.",
+      "«📤 Compartir» abre el menú del iPhone (WhatsApp, Instagram, Fotos…). Puedes ocultar lo apostado y lo que paga.",
+    ],
+  },
   {
     v: "52",
     titulo: "⚡ «Agregar partidos» completo y rápido",

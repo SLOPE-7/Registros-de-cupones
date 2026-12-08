@@ -755,3 +755,8 @@ VERSIÓN 51 — LA IA APRENDE DE SÍ MISMA (site/js/52-aprendizaje.js)
 VERSIÓN 52 — SELECTOR «AGREGAR PARTIDOS» (22-ia.css, 47-ia.js, 46-seguimiento.js)
 - .ia-pk-body pasa de grid a flex column con hijos flex:none (Safari encogía las .seg-slot con overflow:hidden).
 - Marcar un partido solo cambia la clase de la fila y el contador; loadProximos solo redibuja Seguimiento si se ve.
+
+VERSIÓN 53 — COMPARTIR CUPÓN COMO IMAGEN (site/js/53-compartir.js)
+- [data-share-coupon] en cada cupón guardado → ventana con «Código de casa» (c.codigoCasa), opción de mostrar montos
+  y vista previa. drawShareCanvas(): canvas 1080 px de ancho con escudos/fotos vía loadCrestImage (/api/logo) para
+  poder exportar, cuotas, m.ai.p («IA NN %»), c.analysis.probabilidad y el código. navigator.share con el PNG o descarga.

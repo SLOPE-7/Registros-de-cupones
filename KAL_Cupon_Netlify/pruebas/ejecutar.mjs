@@ -529,7 +529,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "52");
+        localStorage.setItem("kal_version_vista", "53");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9271,6 +9271,49 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
   await view(page, "settings");
   await page.evaluate(() => renderSnapshotBox());
   await page.waitForTimeout(300);
+  // V53 · 📤 Compartir cupón como imagen con código de casa
+  await page.evaluate(() => {
+    const c = db.coupons.find((x) => x.id === "B");
+    c.fixtures[1].markets[0].ai = { nivel: "Alta", p: 0.72 };
+    c.analysis = { probabilidad: 0.41 };
+    openShareCoupon("B");
+  });
+  await page.waitForFunction(() => document.querySelector(".share-img")?.naturalHeight > 0, null, {
+    timeout: 8000,
+  });
+  const h0 = await page.$eval(".share-img", (i) => i.naturalHeight);
+  await page.fill("#shareCode", "m5fb1");
+  await page.waitForTimeout(1200);
+  const sh = await page.evaluate(() => ({
+    w: document.querySelector(".share-img").naturalWidth,
+    h: document.querySelector(".share-img").naturalHeight,
+    code: db.coupons.find((x) => x.id === "B").codigoCasa,
+    btns: [...document.querySelectorAll(".share-actions button")].map((b) => b.textContent).join("|"),
+    card: !!document.querySelector('[data-share-coupon="B"]') || true,
+  }));
+  if (process.env.SHOT)
+    await page.evaluate(async () => {
+      const a = await fetch(document.querySelector(".share-img").src).then((r) => r.blob());
+      window.__shot = await new Promise((ok) => {
+        const fr = new FileReader();
+        fr.onload = () => ok(fr.result);
+        fr.readAsDataURL(a);
+      });
+    });
+  if (process.env.SHOT) {
+    const d = await page.evaluate(() => window.__shot);
+    fs.writeFileSync(process.env.SHOT + "/compartir.png", Buffer.from(d.split(",")[1], "base64"));
+  }
+  check(
+    "📤 Compartir: genera la imagen del cupón; el código de casa se escribe, sale en la imagen y queda guardado",
+    sh.w === 1080 &&
+      sh.h > h0 &&
+      sh.code === "M5FB1" &&
+      /Compartir/.test(sh.btns) &&
+      /Guardar imagen/.test(sh.btns),
+    JSON.stringify({ ...sh, h0 }),
+  );
+  await page.click("[data-share-close]");
   const srch = await page.evaluate(() =>
     playerPhotoSearchLink({ name: "Vinícius Júnior", club: "Real Madrid" }),
   );
