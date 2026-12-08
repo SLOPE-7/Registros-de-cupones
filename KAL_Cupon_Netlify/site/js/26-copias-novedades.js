@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "54";
+const APP_VERSION = "55";
 const NOVEDADES = [
+  {
+    v: "55",
+    titulo: "📥 Cargar cupón por código",
+    items: [
+      "En Nuevo cupón, «📥 Cargar por código»: escribe el código de reserva de tu casa (ej. M5FB1) y la app trae partidos, BetBuilder, jugadores, mercados, cuotas y apuesta.",
+      "Funciona con las casas de la plataforma Altenar (como Doradobet). Para otra casa, en «Nombre de la casa en la plataforma» pones el integration= que sale en FindReservedBet; se recuerda por casa.",
+      "Al guardar, el código queda en el cupón y sale solo al compartirlo.",
+      "Plan B: si un código no carga, pega en «Texto completo del cupón» la respuesta de FindReservedBet copiada desde la computadora.",
+    ],
+  },
   {
     v: "54",
     titulo: "🖼️ Imagen del cupón más clara",

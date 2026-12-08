@@ -765,3 +765,13 @@ VERSIÓN 54 — IMAGEN DEL CUPÓN MÁS CLARA (53-compartir.js, 22-ia.css, 36-cor
 - shLabel(): quita «()», «- Incl. suplente», «y suplente»; jugador delante; «Total» → «Total de goles».
 - Filas de 92 px sin foto (112 con foto); pie «🧩 BetBuilder · N selecciones» con f.builderOdd.
 - Botones del cupón en 3 columnas con «📤 Compartir» a lo ancho; «🛠 Corregir» (texto corto).
+
+VERSIÓN 55 — CARGAR CUPÓN POR CÓDIGO DE RESERVA (site/js/54-reserva.js, servidor/reserva.mjs)
+- Las casas Altenar guardan la reserva en sb2betslip-altenar2.biahosted.com/api/Betslip/FindReservedBet
+  (?integration=<casa>&key=<código>). Respuesta { Error, Result: { Betslip: "<JSON en texto>" } }.
+- /api/reserva?code=&casa= (worker) reenvía la consulta sin claves ni sesión y devuelve solo lo que la app usa
+  (slimBetslip: stake, selections[event, competitors, championship, category, odd, market, bbSelections]).
+- reservaATexto() lo pasa al formato "antes de apostar" (BB · n/n · fecha · A vs. B · cuota · mercado · selección)
+  más "Cuota total / Valor total / Ganancia total", y usa readText(); luego pone liga y país en el borrador.
+- integration por casa en localStorage kal_reserva_casas (por defecto doradobethonduras para Doradobet).
+- Al guardar se pone c.codigoCasa. readText también acepta la respuesta de FindReservedBet pegada en el cuadro.

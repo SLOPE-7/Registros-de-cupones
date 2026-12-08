@@ -64,6 +64,12 @@ const server = http.createServer((req, res) => {
       league: { options: [] },
     });
   }
+  if (url.pathname === "/api/reserva") {
+    seen.push("reserva:" + url.searchParams.get("code") + ":" + url.searchParams.get("casa"));
+    if (url.searchParams.get("code") !== "PJOYR") return sendJson({ error: "No encontré ese código" }, 404);
+    const env = JSON.parse(fs.readFileSync(path.join(ROOT, "pruebas/reserva-altenar.json"), "utf8"));
+    return sendJson({ code: "PJOYR", betslip: JSON.parse(env.Result.Betslip) });
+  }
   if (url.pathname === "/api/fotos-espn") {
     const q = url.searchParams.get("q") || "";
     seen.push("fotos:" + q);
@@ -529,7 +535,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "54");
+        localStorage.setItem("kal_version_vista", "55");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -5784,6 +5790,39 @@ section("38. Seguir jugador y foto: búsqueda en ventana, equipo y selección");
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 
+  // --- V55 · servidor de reservas (Altenar): reenvía el código y devuelve solo lo que la app usa
+  {
+    const R = await import(path.join(ROOT, "servidor/reserva.mjs"));
+    const env = fs.readFileSync(path.join(ROOT, "pruebas/reserva-altenar.json"), "utf8");
+    let pedido = "";
+    const fake = async (u) => {
+      pedido = String(u);
+      return { ok: true, status: 200, json: async () => JSON.parse(env) };
+    };
+    const r = await R.default(new Request("https://x/api/reserva?code=pjoyr&casa=doradobethonduras"), {
+      fetchImpl: fake,
+    });
+    const j = await r.json();
+    const bad = await R.default(new Request("https://x/api/reserva?code=a%20b"), { fetchImpl: fake });
+    const notFound = await R.default(new Request("https://x/api/reserva?code=XXXXX"), {
+      fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ Error: null, Result: null }) }),
+    });
+    check(
+      "servidor reserva: consulta FindReservedBet con la casa y el código, y devuelve el boleto limpio",
+      /sb2betslip-altenar2\.biahosted\.com\/api\/Betslip\/FindReservedBet\?/.test(pedido) &&
+        /integration=doradobethonduras/.test(pedido) &&
+        /key=PJOYR/.test(pedido) &&
+        r.status === 200 &&
+        j.betslip.stake === 10 &&
+        j.betslip.selections.length === 2 &&
+        j.betslip.selections[0].bbSelections.length === 3 &&
+        !("incompatibleOddIds" in j.betslip.selections[0]) &&
+        bad.status === 400 &&
+        notFound.status === 404,
+      JSON.stringify({ pedido, status: r.status, bad: bad.status, nf: notFound.status }),
+    );
+  }
+
   // --- V50 · servidor de fotos: ESPN (solo con foto real) + Wikipedia (solo futbolistas, fotos de Commons)
   {
     const F = await import(path.join(ROOT, "servidor/fotos-espn.mjs"));
@@ -9340,6 +9379,83 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     srch,
   );
   check("Ajustes: botón «Guardar respaldo en OneDrive / Archivos»", !!(await page.$("[data-backup-share]")));
+  // V55 · 📥 Cargar cupón por código de reserva (Altenar / Doradobet)
+  await view(page, "new");
+  await page.click("[data-rsv-open]");
+  await page.fill("#rsvCode", "zzzzz");
+  await page.click("[data-rsv-go]");
+  await page.waitForFunction(() =>
+    /No pude traer/.test(document.querySelector(".rsv-status")?.textContent || ""),
+  );
+  await page.fill("#rsvCode", "pjoyr");
+  await page.click("[data-rsv-go]");
+  await page.waitForFunction(
+    () => !document.querySelector(".rsv-wrap") && draftSelections.length === 2,
+    null,
+    {
+      timeout: 5000,
+    },
+  );
+  const rsv = await page.evaluate(() => ({
+    fx: draftSelections.map((f) => [
+      f.home,
+      f.away,
+      f.competition,
+      f.dateISO,
+      f.markets.length,
+      f.builderOdd || "",
+    ]),
+    bb: draftSelections[0].markets.map((m) => m.market + "=" + m.pick).join("|"),
+    simple:
+      draftSelections[1].markets[0].market +
+      "=" +
+      draftSelections[1].markets[0].pick +
+      "@" +
+      draftSelections[1].markets[0].odd,
+    stake: $("stake").value,
+    odds: $("totalOdds").value,
+    payout: $("payout").value,
+    name: $("couponName").value,
+    hint: $("slipHint").textContent,
+  }));
+  check(
+    "📥 Cargar por código: trae el cupón reservado (BetBuilder con jugador, simple, liga, cuotas y apuesta)",
+    seen.includes("reserva:PJOYR:doradobethonduras") &&
+      rsv.fx[0].join() === "Villarreal,Sabah FC,UEFA Liga Campeones,2026-12-08,3,1.78" &&
+      rsv.fx[1][0] === "AS Roma" &&
+      /Remates \(Khayal Aliyev \(SBH\)\) y suplente=Más de 1\.5\|Total Tiros De Esquina=Más de 5\.5\|Total de tarjetas=Menos de 5\.5/.test(
+        rsv.bb,
+      ) &&
+      rsv.simple === "Total de goles=Más de 1.5@1.65" &&
+      rsv.stake === "10" &&
+      rsv.odds === "2.93" &&
+      Math.abs(Number(rsv.payout) - 29.29) < 0.02 &&
+      /PJOYR/.test(rsv.name) &&
+      /código PJOYR/.test(rsv.hint),
+    JSON.stringify(rsv),
+  );
+  await tap(page, "#saveBtn");
+  await page.waitForTimeout(500);
+  const rsvSaved = await page.evaluate(() => db.coupons.find((c) => /PJOYR/.test(c.name))?.codigoCasa || "");
+  check(
+    "📥 al guardar, el código de casa queda en el cupón (sale al compartir)",
+    rsvSaved === "PJOYR",
+    rsvSaved,
+  );
+  // Plan B: pegar la respuesta de FindReservedBet en el cuadro de texto
+  const rsvRaw = fs.readFileSync(path.join(ROOT, "pruebas/reserva-altenar.json"), "utf8");
+  await view(page, "new");
+  await page.fill("#raw", rsvRaw);
+  await page.click("#readBtn");
+  await page.waitForTimeout(300);
+  const rsvPaste = await page.evaluate(() =>
+    draftSelections.map((f) => f.home + ":" + f.markets.length).join("|"),
+  );
+  check(
+    "📥 pegar la respuesta de la casa en «Texto completo del cupón» también se lee",
+    rsvPaste === "Villarreal:3|AS Roma:1",
+    rsvPaste,
+  );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

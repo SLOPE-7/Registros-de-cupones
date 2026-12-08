@@ -1270,3 +1270,23 @@ body.ia-picker-open {
   padding: 9px 6px;
   font-size: 15px;
 }
+
+/* V55 · Cargar cupón por código */
+.rsv-sheet {
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rsv-sheet select,
+.rsv-adv input {
+  width: 100%;
+  margin-top: 4px;
+}
+.rsv-adv summary {
+  cursor: pointer;
+  color: var(--muted, #9aa3b2);
+}
+.rsv-status:empty {
+  display: none;
+}
