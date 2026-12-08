@@ -535,7 +535,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "56");
+        localStorage.setItem("kal_version_vista", "57");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9381,7 +9381,39 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
   check("Ajustes: botón «Guardar respaldo en OneDrive / Archivos»", !!(await page.$("[data-backup-share]")));
   // V55 · 📥 Cargar cupón por código de reserva (Altenar / Doradobet)
   await view(page, "new");
-  await page.click("[data-rsv-open]");
+  check(
+    "Nuevo cupón simple: solo «Leer y revisar» (sin Leer captura, Pegar, Cargar por código ni favorito)",
+    await page.evaluate(
+      () =>
+        ["#photoBtn", "#pasteBtn", "[data-rsv-open]", "#favBox"].every(
+          (s) => !document.querySelector(s) || getComputedStyle(document.querySelector(s)).display === "none",
+        ) && getComputedStyle($("readBtn")).display !== "none",
+    ),
+  );
+  // Boleto «COPIA» de Doradobet pegado tal cual: 8 BetBuilder, apuesta, cuota, bono y ganancia
+  await page.fill("#raw", fs.readFileSync(path.join(ROOT, "pruebas/copia-doradobet.txt"), "utf8"));
+  await page.click("#readBtn");
+  await page.waitForTimeout(300);
+  const copia = await page.evaluate(() => ({
+    n: draftSelections.length,
+    m: draftSelections.reduce((a, f) => a + f.markets.length, 0),
+    bb: draftSelections.map((f) => f.builderOdd).join(","),
+    v: [$("stake").value, $("totalOdds").value, $("bonus").value, $("payout").value].join("|"),
+  }));
+  check(
+    "boleto COPIA de Doradobet pegado: 8 partidos BetBuilder con sus cuotas, apuesta, cuota total, bono y ganancia",
+    copia.n === 8 &&
+      copia.m === 43 &&
+      copia.bb === "2.42,3.00,2.50,4.00,1.45,1.77,3.66,2.75" &&
+      copia.v === "5|1899.81|1139.29|10638.37",
+    JSON.stringify(copia),
+  );
+  await view(page, "new");
+  await page.evaluate(() => {
+    rsvAbrir();
+    $("rsvCasa").value = "doradobethonduras";
+    $("couponName").value = "";
+  });
   await page.fill("#rsvCode", "zzzzz");
   await page.click("[data-rsv-go]");
   await page.waitForFunction(() =>

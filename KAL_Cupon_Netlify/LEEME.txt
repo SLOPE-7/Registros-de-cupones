@@ -784,3 +784,8 @@ VERSIÓN 56 — BOTÓN PARA SAFARI (MARCADOR) PARA CÓDIGOS DE RESERVA (site/js/
   (rsvCargar) y el código queda en c.codigoCasa al guardar.
 - Pendiente: con la computadora, revisar los Request Headers de FindReservedBet para saber si pide algún
   encabezado propio (si lo pide, el marcador también fallaría y habría que ajustarlo).
+
+VERSIÓN 57 — NUEVO CUPÓN SIMPLE (22-ia.css)
+- Por pedido: en «Pega tu cupón» solo quedan el cuadro y «Leer y revisar». Se ocultan con CSS #photoBtn, #pasteBtn,
+  [data-rsv-open] y #favBox (el código sigue ahí por si se quiere volver a mostrar; borrar la regla V57 del CSS).
+- Prueba con el boleto «COPIA» real de Doradobet (pruebas/copia-doradobet.txt): 8 BetBuilder, 43 mercados.

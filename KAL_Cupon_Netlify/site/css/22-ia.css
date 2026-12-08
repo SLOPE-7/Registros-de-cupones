@@ -1300,3 +1300,15 @@ body.ia-picker-open {
   width: 100%;
   font-size: 11px;
 }
+
+/* V57 · «Pega tu cupón» simple: solo el cuadro de texto y «Leer y revisar» */
+#photoBtn,
+#pasteBtn,
+[data-rsv-open],
+#favBox {
+  display: none !important;
+}
+#readBtn {
+  flex: 1 1 100%;
+  width: 100%;
+}

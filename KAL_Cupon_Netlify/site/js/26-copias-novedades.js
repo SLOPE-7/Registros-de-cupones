@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "56";
+const APP_VERSION = "57";
 const NOVEDADES = [
+  {
+    v: "57",
+    titulo: "🧹 Nuevo cupón más simple",
+    items: [
+      "«Pega tu cupón» ahora solo tiene el cuadro de texto y «Leer y revisar».",
+      "Se quitaron Leer captura, Pegar, Cargar por código y el favorito de Safari.",
+      "Copia el boleto «COPIA» de tu casa, pégalo en el cuadro (mantén pulsado → Pegar) y toca «Leer y revisar»: salen los partidos, BetBuilder, cuotas, apuesta, bono y ganancia.",
+    ],
+  },
   {
     v: "56",
     titulo: "📲 Botón para Safari: cupón por código sin computadora",
