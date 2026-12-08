@@ -535,7 +535,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "60");
+        localStorage.setItem("kal_version_vista", "61");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9466,6 +9466,7 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     });
     // Sin consultas de Altenar en la página: avisa y no pide código
     performance.getEntriesByType = () => [];
+    localStorage.removeItem("kalAltenar");
     (0, eval)(code.slice("javascript:".length));
     await new Promise((r) => setTimeout(r, 100));
     const sinCasa = aviso;
@@ -9482,6 +9483,15 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     );
     btn?.click();
     await new Promise((r) => setTimeout(r, 100));
+    // V61 · otra vez sin consultas en la página (lista llena): usa la casa recordada de la vez anterior
+    const pedido1 = pedido;
+    pedido = "";
+    performance.getEntriesByType = () => [];
+    document.querySelectorAll("body > div").forEach((d) => /Cupón PJOYR/.test(d.textContent) && d.remove());
+    (0, eval)(code.slice("javascript:".length));
+    await new Promise((r) => setTimeout(r, 300));
+    const recordada = pedido;
+    pedido = pedido1;
     window.fetch = f0;
     window.prompt = p0;
     window.alert = a0;
@@ -9491,6 +9501,7 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       ok: code.startsWith("javascript:(async()=>{") && !/\n/.test(code),
       sinCasa,
       pedido,
+      recordada,
       code: j.code,
       casa: j.casa,
       n: rsvUnwrap(copiado)?.selections.length,
@@ -9500,8 +9511,9 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
   check(
     "🔖 marcador: toma la casa de la propia página (sirve en todas las Altenar), consulta el código y lo copia",
     bmRes.ok &&
-      /abre primero la página de deportes/.test(bmRes.sinCasa) &&
+      /recarga la página de deportes/.test(bmRes.sinCasa) &&
       /integration=catraplayhn/.test(bmRes.pedido) &&
+      /integration=catraplayhn/.test(bmRes.recordada) &&
       /key=PJOYR/.test(bmRes.pedido) &&
       bmRes.code === "PJOYR" &&
       bmRes.casa === "catraplayhn" &&

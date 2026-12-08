@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "60";
+const APP_VERSION = "61";
 const NOVEDADES = [
+  {
+    v: "61",
+    titulo: "🔖 Marcador más seguro en Doradobet",
+    items: [
+      "El marcador ya no dice «abre primero la página de deportes» cuando la página lleva rato abierta: recuerda tu casa y en Doradobet la reconoce sola.",
+      "Para tenerlo hay que volver a copiar el marcador una vez (🔖 ¿Tienes solo el código? → Copiar marcador) y cambiarlo en Favoritos.",
+    ],
+  },
   {
     v: "60",
     titulo: "📤 Cupones largos se comparten en varias imágenes",

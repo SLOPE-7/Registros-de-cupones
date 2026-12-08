@@ -812,3 +812,9 @@ VERSIÓN 60 — IMAGEN DE COMPARTIR EN VARIAS PÁGINAS (53-compartir.js)
   páginas de ≤1600 de alto cortando solo en esos puntos; desde la 2.ª lleva «⚽ KAL · Página N de M» y abajo
   «Sigue en la página…». renderShare muestra todas; sendShare comparte todos los archivos (cupon-KAL-COD-1.png…)
   o los descarga todos.
+
+VERSIÓN 61 — MARCADOR: CASA RECORDADA (54-reserva.js)
+- Si la página lleva rato abierta, la lista de consultas del navegador (performance resource, tope ~250) ya no
+  tiene las de *.biahosted.* y el marcador decía «abre primero la página de deportes». Ahora, en orden: consultas
+  → src de script/iframe/link → localStorage 'kalAltenar' {i,c} de la vez anterior (en el dominio de la casa) →
+  en doradobet.* usa 'doradobethonduras'. Solo si nada sirve pide recargar la página.
