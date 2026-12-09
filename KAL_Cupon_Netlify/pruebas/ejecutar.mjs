@@ -417,6 +417,38 @@ const server = http.createServer((req, res) => {
       ],
     });
   }
+  if (url.pathname === "/api/vivo") {
+    let cuerpo = "";
+    req.on("data", (c) => (cuerpo += c));
+    req.on("end", () => {
+      const b = JSON.parse(cuerpo || "{}");
+      globalThis.__vivoBody = b;
+      seen.push("vivo:" + (b.partidos || []).length);
+      sendJson({
+        fuente: "ESPN",
+        resultados: (b.partidos || []).map((x, i) => ({
+          id: x.id,
+          disponible: true,
+          estado: "in",
+          detalle: "67'",
+          marcador: [1, 2],
+          eventos:
+            i === 0 && !b.estados?.[x.id]?.rojas
+              ? [
+                  {
+                    tipo: "roja",
+                    titulo: "🟥 Roja para " + x.home,
+                    texto: x.home + " 1-2 " + x.away + " · 67'",
+                  },
+                  { tipo: "linea", titulo: "✅ Línea alcanzada", texto: "Más de 2.5 goles: van 3" },
+                ]
+              : [],
+          nuevo: { rojas: [1, 0] },
+        })),
+      });
+    });
+    return;
+  }
   if (url.pathname === "/api/datos-partido") {
     seen.push("datos:" + url.searchParams.get("home") + "|" + url.searchParams.get("date"));
     seen.push("datosq:" + url.search);
@@ -612,7 +644,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "72");
+        localStorage.setItem("kal_version_vista", "73");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -10600,6 +10632,348 @@ section("59. V72 · Radiografía del partido (señales con datos reales y alerta
       !/remata|córners|tarjetas/.test(r2),
     r2,
   );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  check(
+    "reconoce al jugador de tu mercado aunque ESPN lo escriba distinto (y no lo confunde con otro)",
+    V.mismoJugador("Nico Paz", "Nicolás Paz") &&
+      V.mismoJugador("Vinicius Junior", "Vinícius Júnior") &&
+      V.mismoJugador("Mbappe", "Kylian Mbappé") &&
+      !V.mismoJugador("Nico Paz", "Nicolás Rodríguez") &&
+      !V.mismoJugador("Paz", "Nicolás Pazos"),
+  );
+  const once = (lado, extra = []) =>
+    [...extra, ...Array.from({ length: 11 - extra.length }, (_, i) => "Jugador " + lado + i)].map((n) => ({
+      nombre: n,
+      lado,
+      titular: true,
+    }));
+  const base = (cambios = {}) => ({
+    estado: "pre",
+    final: false,
+    detalle: "",
+    local: { goles: null, corners: null, amarillas: null, rojas: null },
+    visitante: { goles: null, corners: null, amarillas: null, rojas: null },
+    jugadores: [...once("home", ["Lamine Yamal"]), ...once("away")],
+    ...cambios,
+  });
+  const p = {
+    id: "p1",
+    home: "Barcelona",
+    away: "Como",
+    apuesta: "home",
+    lineas: [
+      {
+        id: "a",
+        texto: "Remates a puerta Nico Paz Más de 0.5",
+        cat: "a puerta",
+        dir: "over",
+        line: 0.5,
+        jugador: "Nico Paz",
+      },
+      {
+        id: "b",
+        texto: "Lamine Yamal: Más de 0.5",
+        cat: "remates",
+        dir: "over",
+        line: 0.5,
+        jugador: "Lamine Yamal",
+      },
+      { id: "g", texto: "Más de 2.5 goles", cat: "goles", dir: "over", line: 2.5, lado: null },
+      { id: "c", texto: "Menos de 9.5 córners", cat: "córners", dir: "under", line: 9.5, lado: null },
+      { id: "t", texto: "Como: Más de 1.5 tarjetas", cat: "tarjetas", dir: "over", line: 1.5, lado: "away" },
+    ],
+  };
+  const r1 = V.detectar({}, base(), p, {});
+  check(
+    "antes del partido: avisa alineaciones confirmadas y que Nico Paz (tu mercado) no está en el once",
+    r1.eventos.map((e) => e.tipo).join() === "alineacion,ausente" &&
+      /Nico Paz no está en el once/.test(r1.eventos[1].titulo) &&
+      /Remates a puerta Nico Paz/.test(r1.eventos[1].texto) &&
+      r1.nuevo.alin === true,
+    JSON.stringify(r1),
+  );
+  const vivo = base({
+    estado: "in",
+    detalle: "67'",
+    local: { goles: 1, corners: 4, amarillas: 1, rojas: 0 },
+    visitante: { goles: 2, corners: 3, amarillas: 1, rojas: 1 },
+  });
+  vivo.jugadores[0] = { ...vivo.jugadores[0], tiros: 2 };
+  const r2 = V.detectar(r1.nuevo, vivo, p, {});
+  const tipos2 = r2.eventos.map((e) => e.tipo + ":" + e.titulo).join(" | ");
+  check(
+    "en vivo: roja, líneas alcanzadas (goles, tarjetas con roja = 2, remates de un jugador) y apuesta en contra desde el 60'",
+    /roja:🟥 Roja para Como/.test(tipos2) &&
+      r2.eventos.filter((e) => e.tipo === "linea").length === 3 &&
+      r2.eventos.some((e) => /Más de 2\.5 goles: van 3/.test(e.texto)) &&
+      r2.eventos.some((e) => /Como: Más de 1\.5 tarjetas: van 3/.test(e.texto)) &&
+      r2.eventos.some((e) => /Lamine Yamal: Más de 0\.5: van 2/.test(e.texto)) &&
+      /contra:📉/.test(tipos2) &&
+      !/córners/.test(tipos2) &&
+      !r2.eventos.some((e) => e.tipo === "alineacion"),
+    tipos2,
+  );
+  const r3 = V.detectar(r2.nuevo, vivo, p, {});
+  check("no repite avisos ya dados", r3.eventos.length === 0, JSON.stringify(r3.eventos));
+  const r4 = V.detectar(r1.nuevo, vivo, p, { roja: false, contra: false });
+  check(
+    "respeta los avisos que apagaste (y los marca como vistos para no darlos luego)",
+    !r4.eventos.some((e) => e.tipo === "roja" || e.tipo === "contra") &&
+      r4.nuevo.rojas[1] === 1 &&
+      r4.nuevo.contra,
+    JSON.stringify(r4),
+  );
+  const fin = base({
+    estado: "post",
+    final: true,
+    detalle: "FT",
+    local: { goles: 3, corners: 12, amarillas: 0, rojas: 0 },
+    visitante: { goles: 0, corners: 2, amarillas: 0, rojas: 1 },
+  });
+  const r5 = V.detectar({}, fin, p, {});
+  check(
+    "si la primera revisión ya es con el partido terminado, solo da el resultado oficial",
+    r5.eventos.map((e) => e.tipo).join() === "oficial" && /Barcelona 3-0 Como/.test(r5.eventos[0].texto),
+    JSON.stringify(r5.eventos),
+  );
+  const r6 = V.detectar(r2.nuevo, fin, p, {});
+  check(
+    "al terminar: «se pasó la línea» de córners y resultado oficial",
+    r6.eventos.some((e) => /Se pasó la línea/.test(e.titulo) && /terminó con 14/.test(e.texto)) &&
+      r6.eventos.some((e) => e.tipo === "oficial"),
+    JSON.stringify(r6.eventos),
+  );
+  const sinDato = V.detectar(
+    r1.nuevo,
+    base({ estado: "in", detalle: "70'", local: { goles: 0 }, visitante: { goles: 0 } }),
+    p,
+    {},
+  );
+  check(
+    "si ESPN no trae un dato (córners, tarjetas) no avisa nada de eso",
+    !sinDato.eventos.some((e) => /córners|tarjetas/.test(e.texto)),
+    JSON.stringify(sinDato.eventos),
+  );
+  // Handler con ESPN simulado.
+  const llamadas = [];
+  const espn = async (u) => {
+    llamadas.push(String(u));
+    if (/scoreboard/.test(u))
+      return new Response(
+        JSON.stringify({
+          events: /20310505/.test(u)
+            ? [
+                {
+                  id: "777",
+                  date: "2031-05-05T19:00Z",
+                  competitions: [
+                    {
+                      status: { type: { state: "in", completed: false } },
+                      competitors: [
+                        {
+                          homeAway: "home",
+                          team: { displayName: "Barcelona", shortDisplayName: "Barcelona" },
+                        },
+                        { homeAway: "away", team: { displayName: "Como 1907", shortDisplayName: "Como" } },
+                      ],
+                    },
+                  ],
+                },
+              ]
+            : [],
+        }),
+      );
+    return new Response(
+      JSON.stringify({
+        header: {
+          id: "777",
+          competitions: [
+            {
+              date: "2031-05-05T19:00Z",
+              status: { type: { state: "in", completed: false, shortDetail: "71'" } },
+              competitors: [
+                { homeAway: "home", score: "1", team: { id: "1", displayName: "Barcelona" } },
+                { homeAway: "away", score: "0", team: { id: "2", displayName: "Como 1907" } },
+              ],
+            },
+          ],
+        },
+        boxscore: {
+          teams: [
+            {
+              team: { id: "1" },
+              statistics: [
+                { name: "redCards", displayValue: "0" },
+                { name: "wonCorners", displayValue: "5" },
+              ],
+            },
+            {
+              team: { id: "2" },
+              statistics: [
+                { name: "redCards", displayValue: "1" },
+                { name: "wonCorners", displayValue: "2" },
+              ],
+            },
+          ],
+        },
+        rosters: [],
+        keyEvents: [],
+      }),
+    );
+  };
+  const pedirVivo = (partidos, ahora) =>
+    V.vivo(
+      new Request("https://x/api/vivo", {
+        method: "POST",
+        body: JSON.stringify({ partidos, estados: {}, tipos: { linea: false } }),
+      }),
+      { fetchImpl: espn, ahora: () => ahora },
+    ).then((r) => r.json());
+  const ko = Date.parse("2031-05-05T19:00:00Z");
+  const pv = {
+    id: "k",
+    home: "Barcelona",
+    away: "Como",
+    date: "2031-05-05",
+    kickoff: new Date(ko).toISOString(),
+    apuesta: "away",
+    lineas: [],
+  };
+  const h1 = await pedirVivo(
+    [pv, ...Array.from({ length: 9 }, (_, i) => ({ ...pv, id: "z" + i }))],
+    ko + 71 * 60000,
+  );
+  check(
+    "/api/vivo: busca el partido en ESPN, da el marcador y los avisos, máximo 6 partidos y 1 consulta por partido",
+    h1.resultados.length === 6 &&
+      h1.resultados[0].disponible &&
+      h1.resultados[0].marcador.join("-") === "1-0" &&
+      h1.resultados[0].eventos.some((e) => /Roja para Como/.test(e.titulo)) &&
+      h1.resultados[0].eventos.some((e) => e.tipo === "contra") &&
+      llamadas.filter((u) => /summary/.test(u)).length === 1,
+    JSON.stringify(h1).slice(0, 600) + " · " + llamadas.length,
+  );
+  const n0 = llamadas.length;
+  const h2 = await pedirVivo([pv], ko + 6 * 3600000);
+  check(
+    "/api/vivo: fuera del horario del partido no consulta a ESPN",
+    h2.resultados[0].disponible === false && llamadas.length === n0,
+    JSON.stringify(h2),
+  );
+
+  // En la app: arma tus partidos, consulta una sola vez, avisa y guarda el historial (sin tocar tus cupones).
+  const ahora = Date.now() - 40 * 60000;
+  const pad = (n) => String(n).padStart(2, "0");
+  const dd = new Date(ahora);
+  const mk = (market, pick) => ({ market, pick, odd: "1.50", settlement: "pending", builder: false });
+  const db1 = baseDb();
+  db1.coupons.push({
+    id: "VV",
+    name: "En vivo",
+    created: new Date(ahora - 3600e3).toISOString(),
+    houseId: "h1",
+    type: "parlay",
+    stake: 10,
+    odds: 5,
+    payout: 50,
+    fixtures: [
+      {
+        id: "v1",
+        home: "Girona",
+        away: "Como",
+        competition: "LaLiga",
+        league: "LaLiga",
+        country: "España",
+        dateISO: dd.getFullYear() + "-" + pad(dd.getMonth() + 1) + "-" + pad(dd.getDate()),
+        time: pad(dd.getHours()) + ":" + pad(dd.getMinutes()),
+        homeCrest: "",
+        awayCrest: "",
+        leagueCrest: "",
+        markets: [
+          mk("1x2", "2"),
+          mk("Total de goles", "Más de 2.5"),
+          mk("Total de córners", "Menos de 9.5"),
+          mk("Remates a puerta", "COM Nico Paz Más de 0.5"),
+          mk("Anotará en cualquier momento", "Nico Paz (COM)"),
+        ],
+      },
+    ],
+  });
+  const { ctx, page } = await open(db1);
+  const cupones = await page.evaluate(() => JSON.stringify(db.coupons));
+  const ps = await page.evaluate(() => alPartidos());
+  const gi = ps.find((x) => x.home === "Girona");
+  const l = gi?.lineas || [];
+  check(
+    "arma tu partido en juego: tu apuesta (visitante), las líneas de goles/córners y los jugadores de tus mercados",
+    gi?.apuesta === "away" &&
+      l.some((x) => x.cat === "goles" && x.dir === "over" && x.line === 2.5 && !x.jugador) &&
+      l.some((x) => x.cat === "córners" && x.dir === "under" && x.line === 9.5) &&
+      l.some((x) => x.cat === "a puerta" && /Nico Paz/.test(x.jugador)),
+    JSON.stringify(ps),
+  );
+  const r = await page.evaluate(() => alRevisar(true));
+  const st = await page.evaluate(() => ({
+    hist: JSON.parse(localStorage.getItem("kal_alertas_hist") || "[]"),
+    banner:
+      document.querySelector("#liveAlert")?.hidden === false
+        ? document.querySelector("#liveAlert").innerText
+        : "",
+    badge: document.querySelector("#bellBtn .bell-badge")?.textContent || "",
+    estado: JSON.parse(localStorage.getItem("kal_alertas_estado") || "{}"),
+  }));
+  check(
+    "consulta /api/vivo una vez, muestra el aviso en la app, lo guarda en el historial y lo cuenta en la 🔔",
+    r.eventos === 2 &&
+      seen.filter((x) => x.startsWith("vivo:")).length >= 1 &&
+      st.hist.length === 2 &&
+      /Roja para Girona/.test(st.banner) &&
+      /\+1 en 🔔/.test(st.banner) &&
+      st.badge === "2" &&
+      Object.values(st.estado)[0]?.e?.rojas?.[0] === 1,
+    JSON.stringify(st).slice(0, 500),
+  );
+  const r2b = await page.evaluate(() => alRevisar(true));
+  check("la siguiente revisión manda lo ya avisado y no repite", r2b.eventos === 0, JSON.stringify(r2b));
+  await tap(page, "#bellBtn");
+  await page.waitForSelector("#alVivo", { timeout: 5000 });
+  const ui = await page.evaluate(() => ({
+    txt: document.querySelector("#alVivo").innerText.replace(/\s+/g, " "),
+    tipos: document.querySelectorAll("#alVivo [data-al-tipo]").length,
+    badge: document.querySelector("#bellBtn .bell-badge")?.textContent || "",
+  }));
+  check(
+    "🔔 abre Ajustes con los avisos durante el partido (cada tipo se puede apagar), el historial y la nota de cuotas",
+    ui.tipos === 7 &&
+      /Roja para Girona/.test(ui.txt) &&
+      /Cambios de cuota: no hay una fuente gratis/.test(ui.txt) &&
+      /Última revisión/.test(ui.txt) &&
+      ui.badge === "",
+    JSON.stringify(ui).slice(0, 600),
+  );
+  await page.click('#alVivo [data-al-tipo="roja"]');
+  await page.click('#alVivo [data-al-tipo="activo"]');
+  const cfg = await page.evaluate(() => ({
+    t: alTipos(),
+    dis: document.querySelector('#alVivo [data-al-tipo="linea"]').disabled,
+  }));
+  const antes = seen.filter((x) => x.startsWith("vivo:")).length;
+  await page.evaluate(() => alRevisar(true));
+  check(
+    "puedes apagar un aviso o todos; apagados, no se consulta nada",
+    cfg.t.roja === false &&
+      cfg.t.activo === false &&
+      cfg.dis &&
+      seen.filter((x) => x.startsWith("vivo:")).length === antes,
+    JSON.stringify(cfg),
+  );
+  check("no cambia nada de tus cupones", (await page.evaluate(() => JSON.stringify(db.coupons))) === cupones);
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

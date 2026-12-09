@@ -1,0 +1,265 @@
+// V73 · Avisos durante el partido (configurables), con datos en vivo de ESPN por /api/vivo.
+// Mientras KAL está abierta, cada 2 minutos se revisan SOLO tus partidos con mercados pendientes, desde 90 min
+// antes del inicio hasta 3 h 30 min después (máximo 6 a la vez, una sola consulta para todos). Avisos:
+//   📋 alineación confirmada · ⚠️ jugador de tu mercado fuera del once · 🟥 roja · ✅/❌ línea de tu mercado
+//   (goles, córners, tarjetas, remates…) · 📉 el partido va en contra de tu apuesta (desde el 60') · 🏁 resultado oficial.
+// Se eligen en Ajustes → 🔔 Avisos. Lo ya avisado se recuerda (kal_alertas_estado) para no repetirlo, y todo queda en
+// un historial (kal_alertas_hist). No toca tus cupones ni tu progreso: solo avisa.
+"use strict";
+
+const AL_TIPOS_KEY = "kal_alertas_tipos",
+  AL_ESTADO_KEY = "kal_alertas_estado",
+  AL_HIST_KEY = "kal_alertas_hist";
+const AL_TIPOS = [
+  ["alineacion", "📋 Alineaciones confirmadas", "antes de empezar"],
+  ["ausente", "⚠️ Un jugador de tu mercado no está en el once", ""],
+  ["roja", "🟥 Tarjeta roja", ""],
+  ["linea", "✅ Línea de tu mercado alcanzada o pasada", "goles, córners, tarjetas, remates…"],
+  ["contra", "📉 El partido va en contra de tu apuesta", "desde el minuto 60"],
+  ["oficial", "🏁 Resultado oficial", ""],
+];
+const AL_CADA = 120000;
+const alLeer = (k, def) => {
+  try {
+    return JSON.parse(localStorage.getItem(k) || "null") ?? def;
+  } catch {
+    return def;
+  }
+};
+const alGuardar = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch {}
+};
+function alTipos() {
+  const t = alLeer(AL_TIPOS_KEY, {}) || {},
+    r = { activo: t.activo !== false };
+  AL_TIPOS.forEach(([k]) => (r[k] = t[k] !== false));
+  return r;
+}
+
+// Tus partidos que se pueden revisar ahora, con lo que cada aviso necesita.
+function alPartidos(now = Date.now()) {
+  const open = openCouponIds();
+  return agendaGroups()
+    .groups.filter(
+      (g) =>
+        g.pending &&
+        g.start &&
+        now >= g.start.getTime() - 90 * 60000 &&
+        now <= g.start.getTime() + 210 * 60000,
+    )
+    .sort((a, b) => a.start - b.start)
+    .slice(0, 6)
+    .map((g) => {
+      const f = g.f,
+        lineas = [];
+      let apoyo = 0;
+      for (const x of g.markets.filter((y) => marketIsActive(y.m, y.coupons, open))) {
+        const t = crestNorm((x.m.market || "") + " " + (x.m.pick || ""));
+        const li = parseLine(x.m, x.f),
+          bet = parsePlayerBet(x.m, x.f),
+          id = marketKey(x.f, x.m).slice(0, 160),
+          texto = shortMarket(x.m, x.f);
+        if (li && !/mitad|tiempo|half/.test(t)) {
+          const lado = li.player ? null : marketSide(x.m, x.f);
+          if (lado !== "?")
+            lineas.push({
+              id,
+              texto,
+              cat: li.cat,
+              dir: li.dir,
+              line: li.line,
+              lado: lado === "home" || lado === "away" ? lado : null,
+              jugador: li.player?.name || null,
+            });
+        } else if (bet) lineas.push({ id, texto, cat: "jugador", dir: "over", line: 0, jugador: bet.name });
+        apoyo += rxRespaldo(x.m, x.f, "p1") - rxRespaldo(x.m, x.f, "p2");
+      }
+      return {
+        id: fixtureKey(f).slice(0, 120),
+        home: f.home,
+        away: f.away,
+        date: scheduleISO(f),
+        kickoff: g.start.toISOString(),
+        apuesta: apoyo > 0 ? "home" : apoyo < 0 ? "away" : null,
+        lineas,
+      };
+    });
+}
+
+let alOcupado = false,
+  alUltima = alLeer("kal_alertas_ultima", null);
+async function alRevisar(forzar = false) {
+  const t = alTipos();
+  if (!t.activo || alOcupado || (document.hidden && !forzar)) return { n: 0, omitido: true };
+  const ps = alPartidos();
+  if (!ps.length) return { n: 0 };
+  alOcupado = true;
+  try {
+    const estados = alLeer(AL_ESTADO_KEY, {}) || {};
+    const r = await fetch("/api/vivo", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        partidos: ps,
+        estados: Object.fromEntries(ps.map((p) => [p.id, estados[p.id]?.e || {}])),
+        tipos: t,
+      }),
+      signal: AbortSignal.timeout(25000),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw Error(d.error || "El servicio en vivo no respondió.");
+    const nuevos = [];
+    for (const x of d.resultados || []) {
+      if (x.disponible) estados[x.id] = { e: x.nuevo || {}, at: Date.now() };
+      const p = ps.find((y) => y.id === x.id);
+      for (const ev of x.eventos || []) nuevos.push({ ...ev, partido: p ? p.home + " vs " + p.away : "" });
+    }
+    const limite = Date.now() - 3 * 86400000;
+    Object.keys(estados).forEach((k) => estados[k].at < limite && delete estados[k]);
+    alGuardar(AL_ESTADO_KEY, estados);
+    alUltima = {
+      at: Date.now(),
+      n: ps.length,
+      vistos: (d.resultados || []).filter((x) => x.disponible).length,
+    };
+    alGuardar("kal_alertas_ultima", alUltima);
+    if (nuevos.length) alAvisar(nuevos);
+    return { n: ps.length, eventos: nuevos.length };
+  } catch (e) {
+    return { n: ps.length, error: e.message };
+  } finally {
+    alOcupado = false;
+  }
+}
+
+function alAvisar(nuevos) {
+  const hist = alLeer(AL_HIST_KEY, []) || [];
+  const ahora = Date.now();
+  nuevos.forEach((ev, i) => hist.unshift({ ...ev, at: ahora + i, visto: false }));
+  alGuardar(AL_HIST_KEY, hist.slice(0, 40));
+  alBadge();
+  const ev = nuevos[0],
+    mas = nuevos.length > 1 ? ` <small>(+${nuevos.length - 1} en 🔔)</small>` : "";
+  if (alertCfg().inApp !== false && typeof showLiveAlert === "function")
+    showLiveAlert(`<b>${esc(ev.titulo)}</b> ${esc(ev.texto)}${mas}`, { title: ev.partido });
+  // Si la app está en segundo plano y diste permiso, también como notificación del teléfono.
+  try {
+    if (document.hidden && alertCfg().enabled && Notification.permission === "granted")
+      navigator.serviceWorker.ready.then((reg) =>
+        nuevos.forEach((x) =>
+          reg.showNotification(x.titulo, {
+            body: x.texto,
+            tag: "kal-vivo-" + x.tipo + "-" + x.at,
+            data: { url: "/" },
+          }),
+        ),
+      );
+  } catch {}
+}
+
+// Número de avisos sin ver en la campana 🔔.
+function alBadge() {
+  const b = $("bellBtn");
+  if (!b) return;
+  const n = (alLeer(AL_HIST_KEY, []) || []).filter((x) => !x.visto).length;
+  let s = b.querySelector(".bell-badge");
+  if (!n) return s?.remove();
+  if (!s) {
+    s = document.createElement("span");
+    s.className = "bell-badge";
+    b.appendChild(s);
+  }
+  s.textContent = n > 9 ? "9+" : String(n);
+  b.setAttribute("aria-label", `Avisos de partidos (${n} sin ver)`);
+}
+function alMarcarVistos() {
+  const hist = alLeer(AL_HIST_KEY, []) || [];
+  if (!hist.some((x) => !x.visto)) return;
+  alGuardar(
+    AL_HIST_KEY,
+    hist.map((x) => ({ ...x, visto: true })),
+  );
+  alBadge();
+}
+
+function alVivoHtml() {
+  const t = alTipos(),
+    hist = alLeer(AL_HIST_KEY, []) || [];
+  const hora = (ms) =>
+    new Date(ms).toLocaleString("es-HN", {
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  const tipos = AL_TIPOS.map(
+    ([k, lab, nota]) =>
+      `<label class="check"><input type="checkbox" data-al-tipo="${k}"${t[k] ? " checked" : ""}${t.activo ? "" : " disabled"}> ${esc(lab)}${nota ? ` <small class="muted">(${esc(nota)})</small>` : ""}</label>`,
+  ).join("");
+  const lista = hist.length
+    ? `<ul class="al-hist">${hist
+        .slice(0, 15)
+        .map(
+          (x) =>
+            `<li${x.visto ? "" : ' class="is-nuevo"'}><small>${esc(hora(x.at))}</small><b>${esc(x.titulo)}</b><span>${esc(x.texto)}</span></li>`,
+        )
+        .join("")}</ul>`
+    : '<p class="small muted">Aún no hay avisos.</p>';
+  const ultima = alUltima?.at
+    ? `Última revisión: ${hora(alUltima.at)} · ${alUltima.n} partido${alUltima.n === 1 ? "" : "s"}`
+    : "Todavía no se ha revisado ningún partido.";
+  return `<div class="al-vivo" id="alVivo"><h4>⚽ Avisos durante el partido</h4>
+    <label class="check"><input type="checkbox" data-al-tipo="activo"${t.activo ? " checked" : ""}> Revisar mis partidos en vivo (ESPN, gratis)</label>
+    <div class="al-tipos">${tipos}</div>
+    <p class="small muted">Funcionan mientras KAL está abierta: cada 2 minutos se revisan solo tus partidos con mercados pendientes, desde 90 min antes hasta el final. Si un dato no lo publica ESPN (por ejemplo, córners de una liga pequeña), ese aviso no se da.</p>
+    <p class="small muted">💱 Cambios de cuota: no hay una fuente gratis y confiable de cuotas en vivo, así que ese aviso no está disponible.</p>
+    <div class="row"><button type="button" class="btn sm" data-al-revisar>↻ Revisar ahora</button><span class="small muted al-ultima">${esc(ultima)}</span></div>
+    <h4>🗂️ Historial de avisos</h4>${lista}</div>`;
+}
+
+if (typeof renderAlertsBox === "function") {
+  const alRenderAlertsBoxOriginal = renderAlertsBox;
+  renderAlertsBox = function () {
+    alRenderAlertsBoxOriginal();
+    const el = $("alertsBox");
+    if (!el) return;
+    el.insertAdjacentHTML("beforeend", alVivoHtml());
+    if (activeView === "settings") alMarcarVistos();
+  };
+}
+document.addEventListener("change", (e) => {
+  const c = e.target.closest("[data-al-tipo]");
+  if (!c) return;
+  const t = alLeer(AL_TIPOS_KEY, {}) || {};
+  t[c.dataset.alTipo] = c.checked;
+  alGuardar(AL_TIPOS_KEY, t);
+  renderAlertsBox();
+});
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest("[data-al-revisar]")) return;
+  const b = e.target.closest("[data-al-revisar]");
+  b.disabled = true;
+  const r = await alRevisar(true);
+  b.disabled = false;
+  renderAlertsBox();
+  toast(
+    !alTipos().activo
+      ? "Activa «Revisar mis partidos en vivo» primero."
+      : r.error
+        ? r.error
+        : !r.n
+          ? "Ahora no hay partidos tuyos por empezar o en juego."
+          : r.eventos
+            ? r.eventos + " aviso(s) nuevo(s)."
+            : "Revisado: nada nuevo por ahora.",
+  );
+});
+setInterval(() => alRevisar(), AL_CADA);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && (!alUltima?.at || Date.now() - alUltima.at > 60000)) alRevisar();
+});
+// Primera revisión unos segundos después de abrir (la app termina de cargar antes).
+setTimeout(alBadge, 1500);
+setTimeout(() => alRevisar(), 15000);

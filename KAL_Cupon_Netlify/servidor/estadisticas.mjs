@@ -21,7 +21,7 @@ const ymd = (iso, n) => {
   return d.toISOString().slice(0, 10).replace(/-/g, "");
 };
 
-async function pedir(url, fetchImpl) {
+export async function pedir(url, fetchImpl) {
   const r = await fetchImpl(url, {
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(12000),
@@ -31,7 +31,7 @@ async function pedir(url, fetchImpl) {
 }
 
 // Partidos de un día (todas las ligas). Se guarda 10 minutos en memoria.
-async function delDia(fecha, fetchImpl) {
+export async function delDia(fecha, fetchImpl) {
   const k = "dia:" + fecha,
     hit = memoria.get(k);
   if (hit && hit.hasta > Date.now()) return hit.v;
@@ -157,6 +157,18 @@ export function orientar(r, invertido) {
   };
 }
 
+// El partido en ESPN (mira el día y sus vecinos: la app usa la hora de Honduras). null si no hay uno parecido.
+export async function buscarEspn(home, away, date, fetchImpl = fetch) {
+  let mejor = null;
+  for (const n of [0, 1, -1]) {
+    const dia = await delDia(ymd(date, n), fetchImpl);
+    const m = findMatch(dia, home, away);
+    if (m && (!mejor || m.sc > mejor.sc)) mejor = m;
+    if (mejor?.sc >= 0.75) break;
+  }
+  return mejor && mejor.sc >= 0.5 ? mejor : null;
+}
+
 export async function estadisticas(request, { store, fetchImpl = fetch } = {}) {
   if (request.method !== "GET") return reply(405, { error: "Usa GET." });
   const p = new URL(request.url).searchParams,
@@ -167,14 +179,8 @@ export async function estadisticas(request, { store, fetchImpl = fetch } = {}) {
     return reply(400, { error: "Faltan los equipos o la fecha (AAAA-MM-DD)." });
   try {
     // La fecha de la app es la hora de Honduras; ESPN agrupa por día de EE. UU.: se mira el día y sus vecinos.
-    let mejor = null;
-    for (const n of [0, 1, -1]) {
-      const dia = await delDia(ymd(date, n), fetchImpl);
-      const m = findMatch(dia, home, away);
-      if (m && (!mejor || m.sc > mejor.sc)) mejor = m;
-      if (mejor?.sc >= 0.75) break;
-    }
-    if (!mejor || mejor.sc < 0.5)
+    const mejor = await buscarEspn(home, away, date, fetchImpl);
+    if (!mejor)
       return reply(200, {
         disponible: false,
         motivo: "ESPN no tiene este partido (o lo nombra distinto). Puedes anotar los datos a mano.",

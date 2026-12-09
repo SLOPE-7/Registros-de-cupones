@@ -1,0 +1,283 @@
+// V73 · Avisos durante el partido, con datos de la API pública de ESPN (gratis, sin clave).
+//   POST /api/vivo { partidos: [...], estados: { id: estado }, tipos: { alineacion, ausente, roja, linea, oficial, contra } }
+// Cada partido: { id, home, away, date (AAAA-MM-DD), kickoff (ISO), apuesta: "home"|"away"|null,
+//   lineas: [{ id, texto, cat, dir, line, lado, jugador }] }  (lo arma la app con sus propios lectores de mercados).
+// Responde { resultados: [{ id, disponible, estado, detalle, marcador, eventos: [{ tipo, titulo, texto }], nuevo }] }.
+// `nuevo` es el estado que la app guarda y manda la próxima vez: así un aviso no se repite.
+// Solo se consultan partidos desde 90 min antes hasta 3 h 30 min después del inicio, y cada partido se pide a ESPN
+// como mucho una vez por minuto (se comparte entre todos los que lo consulten). Nada se inventa: si ESPN no trae un
+// dato (por ejemplo, córners), ese aviso no se da.
+import { buscarEspn, pedir, resumir, orientar } from "./estadisticas.mjs";
+
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/";
+const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+const reply = (status, body) => new Response(JSON.stringify(body), { status, headers });
+const memoria = globalThis.__kalVivo || (globalThis.__kalVivo = new Map());
+
+export const TIPOS = ["alineacion", "ausente", "roja", "linea", "oficial", "contra"];
+const MAX_PARTIDOS = 6;
+const ANTES = 90 * 60000,
+  DESPUES = 210 * 60000;
+
+const texto = (v, n) =>
+  String(v ?? "")
+    .replace(/[\u0000-\u001f]/g, " ")
+    .slice(0, n);
+// Nombre sin tildes ni signos, en minúsculas, en palabras.
+const palabras = (s) =>
+  String(s || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .split(" ")
+    .filter((w) => w.length > 1);
+// ¿Es el mismo jugador? Coincide el apellido (última palabra) y, si hay más palabras, al menos otra.
+export function mismoJugador(apuesta, espn) {
+  const a = palabras(apuesta),
+    b = palabras(espn);
+  if (!a.length || !b.length) return false;
+  const ultimo = a.at(-1);
+  if (!b.includes(ultimo)) return a.length === 1 ? false : b.join(" ").includes(a.join(" "));
+  if (a.length === 1) return true;
+  const resto = a.slice(0, -1);
+  return resto.some((w) =>
+    b.some((x) => x === w || (w.length >= 3 && x.startsWith(w)) || (x.length >= 3 && w.startsWith(x))),
+  );
+}
+
+// Valor actual de una línea. null si ESPN no trae ese dato.
+function valorLinea(d, l) {
+  const eq = (lado) => (lado === "home" ? d.local : d.visitante);
+  const tarjetas = (x) =>
+    x?.amarillas == null && x?.rojas == null ? null : (x.amarillas || 0) + 2 * (x.rojas || 0);
+  if (l.jugador) {
+    const j = d.jugadores.find((x) => mismoJugador(l.jugador, x.nombre));
+    if (!j) return null;
+    const v = {
+      goles: j.goles,
+      remates: j.tiros,
+      "a puerta": j.aPuerta,
+      faltas: j.faltas,
+      paradas: j.paradas,
+      tarjetas: tarjetas(j),
+    }[l.cat];
+    return v == null ? null : v;
+  }
+  const campo = (x) =>
+    l.cat === "goles"
+      ? x?.goles
+      : l.cat === "córners"
+        ? x?.corners
+        : l.cat === "tarjetas"
+          ? tarjetas(x)
+          : l.cat === "remates"
+            ? x?.tiros
+            : l.cat === "a puerta"
+              ? x?.aPuerta
+              : l.cat === "faltas"
+                ? x?.faltas
+                : null;
+  if (l.lado === "home" || l.lado === "away") return campo(eq(l.lado)) ?? null;
+  const a = campo(d.local),
+    b = campo(d.visitante);
+  return a == null || b == null ? null : a + b;
+}
+const minuto = (detalle) => Number(String(detalle || "").match(/(\d+)'/)?.[1]) || null;
+
+// Compara lo de ahora con lo que ya se avisó. Devuelve los avisos nuevos y el estado a guardar.
+export function detectar(previo, d, p, tipos = {}) {
+  const ant = previo && typeof previo === "object" ? previo : {};
+  const nuevo = {
+    alin: !!ant.alin,
+    aus: Array.isArray(ant.aus) ? [...ant.aus] : [],
+    rojas: Array.isArray(ant.rojas) ? [...ant.rojas] : [0, 0],
+    lin: { ...(ant.lin || {}) },
+    fin: !!ant.fin,
+    contra: !!ant.contra,
+  };
+  const eventos = [];
+  // Si la primera vez que se mira el partido ya terminó, solo se da el resultado (no una lluvia de avisos viejos).
+  const tarde = d.final && !Object.keys(ant).length;
+  const quiere = (t) => tipos[t] !== false && (!tarde || t === "oficial");
+  const avisar = (tipo, titulo, cuerpo) => quiere(tipo) && eventos.push({ tipo, titulo, texto: cuerpo });
+  const nombre = `${p.home} vs ${p.away}`;
+  const goles = (x) => (x?.goles == null ? "?" : x.goles);
+  const marcador = `${p.home} ${goles(d.local)}-${goles(d.visitante)} ${p.away}`;
+  const jugando = d.estado === "in" || d.final;
+
+  // Alineaciones (y jugadores de tus mercados que no salen de titulares).
+  const titulares = (lado) => d.jugadores.filter((j) => j.lado === lado && j.titular).length;
+  if (!nuevo.alin && titulares("home") >= 11 && titulares("away") >= 11) {
+    nuevo.alin = true;
+    // «Confirmadas» solo tiene sentido antes de empezar; los ausentes de tus mercados se avisan igual.
+    if (d.estado === "pre")
+      avisar("alineacion", "📋 Alineaciones confirmadas", `${nombre}: ya están los onces iniciales.`);
+    const vistos = new Set();
+    for (const l of p.lineas || []) {
+      if (!l.jugador || vistos.has(l.jugador)) continue;
+      vistos.add(l.jugador);
+      const j = d.jugadores.find((x) => mismoJugador(l.jugador, x.nombre));
+      if (!j?.titular && !nuevo.aus.includes(l.jugador)) {
+        nuevo.aus.push(l.jugador);
+        avisar(
+          "ausente",
+          `⚠️ ${l.jugador} no está en el once`,
+          `${nombre} · Tu mercado: ${l.texto}. Puede entrar desde el banco.`,
+        );
+      }
+    }
+  }
+  // Rojas.
+  ["home", "away"].forEach((lado, i) => {
+    const r = (lado === "home" ? d.local : d.visitante)?.rojas;
+    if (r == null || !jugando) return;
+    if (r > nuevo.rojas[i]) {
+      avisar(
+        "roja",
+        `🟥 Roja para ${lado === "home" ? p.home : p.away}`,
+        `${marcador}${d.detalle ? " · " + d.detalle : ""}`,
+      );
+      nuevo.rojas[i] = r;
+    }
+  });
+  // Líneas de tus mercados.
+  if (jugando)
+    for (const l of p.lineas || []) {
+      if (nuevo.lin[l.id]) continue;
+      const v = valorLinea(d, l);
+      if (v == null || !(v > l.line)) continue;
+      nuevo.lin[l.id] = l.dir === "over" ? "ok" : "pasada";
+      const cuenta = `${d.final ? "terminó con" : "van"} ${v} · ${nombre}`;
+      if (l.dir === "over") avisar("linea", "✅ Línea alcanzada", `${l.texto}: ${cuenta}`);
+      else avisar("linea", "❌ Se pasó la línea", `${l.texto}: ${cuenta}`);
+    }
+  // Tu apuesta va en contra (desde el minuto 60).
+  const min = minuto(d.detalle);
+  if (d.estado === "in" && !nuevo.contra && p.apuesta && min >= 60) {
+    const gh = d.local?.goles,
+      ga = d.visitante?.goles;
+    if (gh != null && ga != null) {
+      const pierde = p.apuesta === "home" ? gh < ga : ga < gh;
+      if (pierde) {
+        nuevo.contra = true;
+        avisar(
+          "contra",
+          "📉 El partido va en contra de tu apuesta",
+          `Apostaste a que gana ${p.apuesta === "home" ? p.home : p.away} y va ${marcador} (${d.detalle}).`,
+        );
+      }
+    }
+  }
+  // Resultado oficial.
+  if (d.final && !nuevo.fin) {
+    nuevo.fin = true;
+    avisar("oficial", "🏁 Resultado oficial", marcador);
+  }
+  return { eventos, nuevo };
+}
+
+// Resumen de ESPN de un partido (1 minuto en memoria; si ya terminó, se guarda como las estadísticas oficiales).
+async function resumenVivo(id, { store, fetchImpl }) {
+  const k = "vivo:" + id,
+    hit = memoria.get(k);
+  if (hit && hit.hasta > Date.now()) return hit.v;
+  const oficial = store ? await store.get("est2:" + id).catch(() => null) : null;
+  if (oficial) {
+    memoria.set(k, { v: oficial, hasta: Infinity });
+    return oficial;
+  }
+  const r = resumir(await pedir(ESPN + "summary?event=" + encodeURIComponent(id), fetchImpl));
+  if (r.final && store) await store.put("est2:" + id, r).catch(() => {});
+  memoria.set(k, { v: r, hasta: r.final ? Infinity : Date.now() + 60000 });
+  if (memoria.size > 300) memoria.delete(memoria.keys().next().value);
+  return r;
+}
+
+function limpiarPartido(p) {
+  if (!p || typeof p !== "object") return null;
+  const home = texto(p.home, 80),
+    away = texto(p.away, 80),
+    date = String(p.date || ""),
+    kickoff = Date.parse(p.kickoff);
+  if (home.length < 2 || away.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(kickoff))
+    return null;
+  return {
+    id: texto(p.id, 120),
+    home,
+    away,
+    date,
+    kickoff,
+    apuesta: p.apuesta === "home" || p.apuesta === "away" ? p.apuesta : null,
+    lineas: (Array.isArray(p.lineas) ? p.lineas : [])
+      .slice(0, 30)
+      .map((l) => ({
+        id: texto(l?.id, 160),
+        texto: texto(l?.texto, 120),
+        cat: texto(l?.cat, 20),
+        dir: l?.dir === "under" ? "under" : "over",
+        line: Number(l?.line),
+        lado: l?.lado === "home" || l?.lado === "away" ? l.lado : null,
+        jugador: l?.jugador ? texto(l.jugador, 60) : null,
+      }))
+      .filter((l) => l.id && Number.isFinite(l.line)),
+  };
+}
+
+// Revisa un partido: lo busca en ESPN, lee cómo va y detecta los avisos nuevos.
+export async function revisarPartido(
+  p,
+  previo,
+  tipos,
+  { store, fetchImpl = fetch, ahora = Date.now() } = {},
+) {
+  if (ahora < p.kickoff - ANTES || ahora > p.kickoff + DESPUES)
+    return { id: p.id, disponible: false, motivo: "fuera de horario", eventos: [], nuevo: previo || {} };
+  const m = await buscarEspn(p.home, p.away, p.date, fetchImpl);
+  if (!m)
+    return {
+      id: p.id,
+      disponible: false,
+      motivo: "ESPN no tiene este partido",
+      eventos: [],
+      nuevo: previo || {},
+    };
+  const d = orientar(await resumenVivo(m.m.id, { store, fetchImpl }), m.swapped);
+  const { eventos, nuevo } = detectar(previo, d, p, tipos);
+  const g = (x) => (x?.goles == null ? null : x.goles);
+  return {
+    id: p.id,
+    disponible: true,
+    estado: d.estado,
+    final: d.final,
+    detalle: d.detalle,
+    marcador: [g(d.local), g(d.visitante)],
+    eventos,
+    nuevo,
+  };
+}
+
+export async function vivo(request, { store, fetchImpl = fetch, ahora = () => Date.now() } = {}) {
+  if (request.method !== "POST") return reply(405, { error: "Usa POST." });
+  const body = await request.json().catch(() => null);
+  if (!body || !Array.isArray(body.partidos)) return reply(400, { error: "Faltan los partidos." });
+  const tipos = {};
+  TIPOS.forEach((t) => (tipos[t] = body.tipos?.[t] !== false));
+  const estados = body.estados && typeof body.estados === "object" ? body.estados : {};
+  const partidos = body.partidos.slice(0, MAX_PARTIDOS).map(limpiarPartido).filter(Boolean);
+  const resultados = [];
+  for (const p of partidos) {
+    try {
+      resultados.push(await revisarPartido(p, estados[p.id], tipos, { store, fetchImpl, ahora: ahora() }));
+    } catch (e) {
+      resultados.push({
+        id: p.id,
+        disponible: false,
+        motivo: e?.name === "TimeoutError" ? "ESPN tardó demasiado." : "ESPN no respondió.",
+        eventos: [],
+        nuevo: estados[p.id] || {},
+      });
+    }
+  }
+  return reply(200, { resultados, fuente: "ESPN" });
+}

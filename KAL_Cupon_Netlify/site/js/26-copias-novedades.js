@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "72";
+const APP_VERSION = "73";
 const NOVEDADES = [
+  {
+    v: "73",
+    titulo: "🔔 Avisos durante el partido",
+    items: [
+      "Mientras KAL está abierta, cada 2 minutos revisa tus partidos en juego (datos de ESPN, gratis) y te avisa:",
+      "📋 alineaciones confirmadas · ⚠️ si un jugador de tu mercado no está en el once · 🟥 tarjeta roja · ✅/❌ cuando tu línea de goles, córners, tarjetas o remates se alcanza o se pasa · 📉 si desde el minuto 60 el partido va en contra de tu apuesta · 🏁 resultado oficial.",
+      "Eliges cuáles quieres en Ajustes → 🔔 Avisos. Ahí también está el historial; la campana 🔔 muestra cuántos no has visto.",
+      "Solo avisa, no cambia tus cupones. Si ESPN no publica un dato, ese aviso no se da (no se inventa). Los cambios de cuota no están: no hay una fuente gratis y confiable.",
+    ],
+  },
   {
     v: "72",
     titulo: "🩻 Radiografía del partido",

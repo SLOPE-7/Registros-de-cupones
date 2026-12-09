@@ -939,3 +939,16 @@ VERSIÓN 72 — RADIOGRAFÍA DEL PARTIDO (61-radiografia.js; 60-modelo-ficha.js 
 - Pronóstico aparente: tu apuesta 1X2/doble (rxRespaldo con modelos 0/1 sobre modelProbForMarket); si no, el
   Modelo KAL (≥ 50 %) o el de la ficha. Alerta de riesgo con 2+ motivos en contra; «ojo» con 1.
 - Se agrega arriba de 📊 Resumen envolviendo renderFormPanel (no quita nada).
+
+VERSIÓN 73 — AVISOS DURANTE EL PARTIDO (servidor/vivo.mjs, 62-alertas.js; estadisticas.mjs exporta buscarEspn)
+- POST /api/vivo { partidos (máx. 6), estados, tipos } → por partido { disponible, estado, detalle, marcador,
+  eventos, nuevo }. Busca en ESPN con buscarEspn (scoreboard del día, 10 min) y lee summary (1 min en memoria; si
+  terminó se guarda como est2:<id>, el mismo que usan las estadísticas oficiales). Fuera de 90 min antes a 3 h 30 min
+  después del inicio no consulta nada.
+- detectar(previo, d, p, tipos) es pura: alineacion (solo antes de empezar), ausente (mismoJugador), roja, linea
+  (goles/córners/tarjetas con roja = 2/remates/a puerta/faltas/paradas, del partido, de un equipo o de un jugador),
+  contra (desde el 60'), oficial. El estado se actualiza aunque el tipo esté apagado (no se repite al encenderlo).
+  Si la primera revisión ya es con el partido terminado, solo se da el resultado.
+- La app (alPartidos) manda tus partidos con mercados pendientes y sus líneas (parseLine, marketSide,
+  parsePlayerBet, rxRespaldo). Guarda kal_alertas_estado, kal_alertas_hist (40) y kal_alertas_tipos; muestra el
+  aviso con showLiveAlert, notificación del teléfono si la app está en segundo plano y la 🔔 con los no vistos.
