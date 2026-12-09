@@ -428,10 +428,10 @@ function labCurvaSvg(curva) {
   const fin = curva.at(-1);
   return `<svg class="lab-curva ${fin >= 0 ? "is-up" : "is-down"}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución de la ganancia: ${labU(fin)}"><line class="lab-cero" x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/><polyline points="${pts}"/></svg>`;
 }
-function labTabla(titulo, filas) {
+function labTabla(titulo, filas, porNombre = false) {
   if (filas.length < 2) return "";
   return `<div class="lab-tabla"><h4>${esc(titulo)}</h4><table><thead><tr><th></th><th>Apuestas</th><th>Acierto</th><th>Cuota</th><th>ROI</th></tr></thead><tbody>${filas
-    .sort((a, b) => b.n - a.n)
+    .sort((a, b) => (porNombre ? String(a.k).localeCompare(String(b.k), "es") : b.n - a.n))
     .map(
       (f) =>
         `<tr><td>${esc(f.k)}</td><td>${f.n}</td><td>${labPct(f.acierto, 0)}</td><td>${f.cuotaMedia?.toFixed(2) ?? "—"}</td><td class="${f.roi > 0 ? "is-good" : f.roi < 0 ? "is-bad" : ""}">${labPct(f.roi)}</td></tr>`,
@@ -468,6 +468,7 @@ function labResultadoHtml(r, cfg) {
     ${labTabla(
       "Por temporada",
       labAgrupar(r.apuestas, (x) => x.nombreLiga + " " + x.temp),
+      true,
     )}
     <details class="lab-ultimas"><summary>Ver las últimas ${Math.min(30, r.n)} apuestas</summary><ul>${r.apuestas
       .slice(-30)
