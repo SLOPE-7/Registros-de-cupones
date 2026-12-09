@@ -499,7 +499,8 @@ function v65MarketKpis() {
   const sp = $("splash");
   let listo = false,
     saltar = false,
-    fuera = false;
+    fuera = false,
+    fin = false;
   const quitar = () => {
     const el = $("splash");
     if (!el || fuera) return;
@@ -507,15 +508,25 @@ function v65MarketKpis() {
     el.classList.add("is-leaving");
     setTimeout(() => el.remove(), 420);
   };
+  // Se espera a que se vea el último cuadro (✓ en la libreta) medio segundo; tope 5 s por si algo falla.
+  const intentar = () => {
+    if (listo && (fin || saltar)) quitar();
+  };
+  sp?.querySelector(".f9")?.addEventListener("animationend", () =>
+    setTimeout(() => ((fin = true), intentar()), 500),
+  );
+  setTimeout(() => ((fin = true), intentar()), 5000);
   sp?.addEventListener("click", () => {
     saltar = true;
-    if (listo) quitar();
+    intentar();
   });
   hideSplash = function () {
     if (!$("splash")) return;
+    if (navigator.webdriver || REDUCED_MOTION() || !sp?.classList.contains("sp85")) {
+      setTimeout(quitar, Math.max(0, 600 - performance.now()));
+      return;
+    }
     listo = true;
-    const min = navigator.webdriver || REDUCED_MOTION() ? 600 : sp?.classList.contains("sp85") ? 2900 : 1500,
-      wait = saltar ? 0 : Math.max(0, min - performance.now());
-    setTimeout(quitar, wait);
+    intentar();
   };
 }

@@ -133,7 +133,7 @@ function rsSello(p) {
   if (won && !lost && !pend && won === p.total) return ["ok", "✓ COMPLETO"];
   if (lost && !won && !pend) return ["mal", "✕ FALLADO"];
   if (pend) return ["vivo", "⏳ " + pend + " PENDIENTE" + (pend === 1 ? "" : "S")];
-  return ["mixto", "◐ " + won + "/" + p.total + " GANADOS"];
+  return ["mixto", won + "/" + p.total + " GANADOS"];
 }
 
 function rsTarjeta(p, i) {
@@ -231,7 +231,7 @@ function renderResultados() {
     (filtros ? " has-dot" : "") +
     '" data-rs-filtros aria-expanded="' +
     rsFiltrosVisibles +
-    '">⚲ Filtros</button></div>' +
+    '">☰ Filtros</button></div>' +
     '<div class="rs-filtros"' +
     (rsFiltrosVisibles ? "" : " hidden") +
     '><label>Competición<select class="input" data-rs-liga><option value="">Todas</option>' +

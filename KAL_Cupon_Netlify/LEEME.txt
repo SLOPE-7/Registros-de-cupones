@@ -1053,5 +1053,5 @@ VERSIÓN 85 — GANADOS Y PERDIDOS (pantalla aparte) Y PANTALLA DE CARGA NUEVA (
   (rsAbiertos en memoria; las 3 primeras abiertas); la flecha › abre la ficha. Solo lee.
 - Inicio: el bloque de V84 pasa a ser un resumen de hoy (ganados/perdidos) que abre la vista.
 - Pantalla de carga: los 9 cuadros del GIF de la persona en site/img/carga/c1..c9.webp (248 KB, en el SHELL del
-  service worker). Se muestran con CSS (sin JS) en ~2,4 s; hideSplash espera 2,9 s o se salta tocando. Con
+  service worker). Se muestran con CSS (sin JS) en ~2,4 s; hideSplash espera al último cuadro (+0,5 s, tope 5 s) o se salta tocando. Con
   «reducir movimiento» o en pruebas, lo mínimo. La seguridad que la quita si algo falla pasa a 6 s.
