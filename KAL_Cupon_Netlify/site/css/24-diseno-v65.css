@@ -2333,10 +2333,9 @@ body:not([data-view="seguimiento"]) #segBar {
 /* V76 · Laboratorio: pestañas, tendencias, comparar y ligas */
 .td-pestanas {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
   padding: 4px 0 10px;
-  scrollbar-width: none;
 }
 .td-pest {
   flex: none;
@@ -2483,4 +2482,29 @@ body:not([data-view="seguimiento"]) #segBar {
 }
 .td-mio-tabla td:first-child small {
   display: block;
+}
+
+/* V78 · Fase F */
+.td-mio-q {
+  margin: 0 0 6px;
+}
+.td-ir {
+  font-size: 12px;
+  margin-left: 4px;
+}
+.td-fuentes {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.td-fuentes summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.td-fuentes ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.td-fuentes li {
+  margin-bottom: 6px;
 }

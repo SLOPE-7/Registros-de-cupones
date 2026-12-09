@@ -988,3 +988,14 @@ VERSIÓN 77 — LABORATORIO REDUCIDO A LO QUE APUESTAS (63-tendencias.js)
   busca en esa liga) y conserva el puesto de la tabla completa; Comparar lista solo tus ligas y equipos. Si no tienes
   nada apostado en ligas con datos, no filtra. El botón data-td-mio lo quita/pone.
 
+VERSIÓN 78 — FASE F · CATÁLOGO QUE CRECE, FUENTE Y FECHA, BUSCADOR (63-tendencias.js)
+- tdLigasTuyas incluye las ligas «extra» del catálogo. tdAsegurarExtra pide /api/historico?liga=X&temporadas=2 una
+  vez y reparte por temporada (p.t o año) en las mismas claves que las principales (actual/anterior). Las métricas
+  que la fuente no trae (córners, tarjetas, remates) no salen: nunca un 0.
+- tdDatos guarda actualizado y fuente. tdFuentesHtml (desplegable «📚 Fuente y fecha de los datos») en Tendencias,
+  Comparar y Ligas: liga, temporada, partidos, fuente, fecha, «guardado en el teléfono» y qué trae (tdDisponible:
+  campo presente en ≥ 50 % de los partidos).
+- ⭐ Lo mío: buscador #tdMioQ (kal_td_cfg.mioQ, sin acentos, mantiene el foco), data-td-ir-liga (abre Tendencias con
+  esa liga) y data-td-ir-eq (abre Comparar; cmp.aMio se empareja con kmEmparejar).
+- .td-pestanas con flex-wrap (antes se cortaban en el teléfono).
+

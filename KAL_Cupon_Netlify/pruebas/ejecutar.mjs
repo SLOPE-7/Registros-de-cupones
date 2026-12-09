@@ -651,7 +651,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "77");
+        localStorage.setItem("kal_version_vista", "78");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -11259,7 +11259,7 @@ section("62. V77 · Laboratorio reducido a lo que apuestas: ⭐ Lo mío y «Solo
           ]),
           fx("b", "Equipo 3", "Equipo 12", "LaLiga", [mk("1x2", "1", "pending")]),
           fx("c", "Equipo 3", "Juventus", "UEFA Liga Campeones", [mk("Total de goles", "Más de 1.5", "won")]),
-          fx("d", "América", "Chivas", "Liga MX", [mk("1x2", "1", "lost")]),
+          fx("d", "Equipo 5", "Equipo 9", "Liga MX", [mk("1x2", "1", "lost")]),
         ],
       },
       {
@@ -11319,12 +11319,13 @@ section("62. V77 · Laboratorio reducido a lo que apuestas: ⭐ Lo mío y «Solo
   );
   check(
     "LaLiga marcada con tendencias disponibles",
-    /LaLiga España 📊 con tendencias/.test(fila("LaLiga")),
+    /LaLiga España 📈 Ver tendencias/.test(fila("LaLiga")) &&
+      /Liga MX México 📈 Ver tendencias \(solo goles\)/.test(fila("Liga MX")),
     fila("LaLiga"),
   );
 
   await tap(page, '[data-td-pest="ten"]');
-  await page.waitForFunction(() => document.querySelectorAll(".td-tabla tbody tr").length >= 1, null, {
+  await page.waitForFunction(() => document.querySelectorAll(".td-tabla tbody tr").length >= 5, null, {
     timeout: 15000,
   });
   const ten = await page.evaluate(() => ({
@@ -11335,9 +11336,9 @@ section("62. V77 · Laboratorio reducido a lo que apuestas: ⭐ Lo mío y «Solo
   check(
     "📈 Tendencias con «Solo lo que apuesto»: solo tus ligas (LaLiga) y solo tus equipos con su puesto real",
     ten.mio === "true" &&
-      ten.chips === "SP1" &&
-      ten.eqs.length === 3 &&
-      ["Equipo 3", "Equipo 7", "Equipo 12"].every((x) => ten.eqs.includes(x)),
+      ten.chips === "SP1,MEX" &&
+      ten.eqs.length === 5 &&
+      ["Equipo 3", "Equipo 7", "Equipo 12", "Equipo 5", "Equipo 9"].every((x) => ten.eqs.includes(x)),
     JSON.stringify(ten),
   );
   await tap(page, "[data-td-mio]");
@@ -11350,7 +11351,7 @@ section("62. V77 · Laboratorio reducido a lo que apuestas: ⭐ Lo mío y «Solo
   }));
   check(
     "quitar el filtro vuelve a mostrar todas las ligas y equipos",
-    ten2.chips === 2 && ten2.filas === 20,
+    ten2.chips === 3 && ten2.filas === 20,
     JSON.stringify(ten2),
   );
   await tap(page, "[data-td-mio]");
@@ -11365,8 +11366,145 @@ section("62. V77 · Laboratorio reducido a lo que apuestas: ⭐ Lo mío y «Solo
   }));
   check(
     "🆚 Comparar: solo tus ligas y tus equipos en las listas",
-    cmp.ligas === "SP1" && cmp.eqs === "Equipo 12,Equipo 3,Equipo 7",
+    cmp.ligas === "SP1,MEX" && cmp.eqs === "Equipo 12,Equipo 3,Equipo 7",
     JSON.stringify(cmp),
+  );
+  check("no cambia nada de tus cupones", (await page.evaluate(() => JSON.stringify(db.coupons))) === cupones);
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section(
+  "63. V78 · Fase F: el catálogo crece con tus ligas, fuente y fecha de cada dato, buscador en ⭐ Lo mío",
+);
+{
+  const fx = (id, home, away, competition, markets) => ({
+    id,
+    home,
+    away,
+    competition,
+    dateISO: "2026-11-20",
+    time: "15:00",
+    markets,
+  });
+  const mk = (market, pick, settlement) => ({ market, pick, odd: "1.8", settlement });
+  const db = {
+    coupons: [
+      {
+        id: "F1",
+        name: "F",
+        created: new Date().toISOString(),
+        houseId: "",
+        type: "parlay",
+        stake: 10,
+        odds: 3,
+        payout: 30,
+        fixtures: [
+          fx("a", "Equipo 3", "Equipo 7", "LaLiga", [
+            mk("1x2", "1", "won"),
+            mk("Remates a Puerta (Juan Perez (EQT)) - Incl. suplente", "Más de 0.5", "won"),
+          ]),
+          fx("d", "Equipo 5", "Equipo 9", "Liga MX", [mk("1x2", "1", "lost")]),
+        ],
+      },
+    ],
+    houses: [],
+    transactions: [],
+    resultHistory: [],
+    actionHistory: [],
+  };
+  const { ctx, page } = await open(db);
+  const cupones = await page.evaluate(() => JSON.stringify(db.coupons));
+  await view(page, "lab");
+  await page.waitForSelector("[data-td-pest]", { timeout: 10000 });
+  const anchoOk = await page.evaluate(() =>
+    [...document.querySelectorAll("[data-td-pest]")].every(
+      (b) => b.getBoundingClientRect().right <= innerWidth + 1,
+    ),
+  );
+  check("las 5 pestañas del Laboratorio se ven completas en el teléfono (sin quedar cortadas)", anchoOk);
+  await tap(page, '[data-td-pest="mio"]');
+  await page.waitForSelector("#tdMioQ", { timeout: 15000 });
+  await page.fill("#tdMioQ", "juan");
+  await page.waitForTimeout(300);
+  const b1 = await page.evaluate(() => ({
+    tablas: [...document.querySelectorAll(".td-mio-sec h3")].map((h) => h.innerText),
+    foco: document.activeElement?.id,
+  }));
+  check(
+    "🔎 buscador de ⭐ Lo mío: filtra mientras escribes y no pierde el teclado",
+    b1.tablas.length === 1 && /Jugadores/.test(b1.tablas[0]) && b1.foco === "tdMioQ",
+    JSON.stringify(b1),
+  );
+  await page.fill("#tdMioQ", "méxico");
+  await page.waitForTimeout(300);
+  const b2 = await page.evaluate(() =>
+    [...document.querySelectorAll(".td-mio-tabla tbody tr b")].map((b) => b.innerText),
+  );
+  check(
+    "busca también por país (sin importar acentos)",
+    b2.includes("México") && b2.includes("Liga MX"),
+    JSON.stringify(b2),
+  );
+  await page.fill("#tdMioQ", "zzz");
+  await page.waitForTimeout(300);
+  check(
+    "si nada coincide, lo dice",
+    /Nada de tus cupones coincide/.test(
+      await page.evaluate(() => document.querySelector(".td-panel").innerText),
+    ),
+  );
+  await page.fill("#tdMioQ", "");
+  await page.waitForTimeout(300);
+
+  const antes = seen.length;
+  await tap(page, '[data-td-ir-liga="MEX"]');
+  await page.waitForFunction(() => document.querySelectorAll(".td-tabla tbody tr").length >= 2, null, {
+    timeout: 15000,
+  });
+  const mx = await page.evaluate(() => ({
+    pest: document.querySelector(".td-pest.on")?.dataset.tdPest,
+    chips: [...document.querySelectorAll("[data-td-liga].on")].map((b) => b.dataset.tdLiga).join(","),
+    eqs: [...document.querySelectorAll(".td-tabla tbody tr td:nth-child(2) b")]
+      .map((b) => b.innerText)
+      .sort()
+      .join(","),
+    fuentes: document.querySelector(".td-fuentes")?.textContent.replace(/\s+/g, " ") || "",
+  }));
+  check(
+    "📈 Ver tendencias de una liga «extra» (Liga MX): entra al catálogo con tus equipos",
+    mx.pest === "ten" && mx.chips === "MEX" && mx.eqs === "Equipo 5,Equipo 9",
+    JSON.stringify(mx),
+  );
+  check(
+    "la liga extra se pide una sola vez con sus 2 últimas temporadas",
+    seen.slice(antes).filter((x) => x === "historico:?liga=MEX&temporadas=2").length === 1,
+    JSON.stringify(seen.slice(antes)),
+  );
+  check(
+    "📚 cada tabla dice su fuente, temporada, número de partidos, fecha de actualización y qué datos trae",
+    /Fuente y fecha de los datos/.test(mx.fuentes) &&
+      /Liga MX · temporada 2026 · \d+ partidos · football-data\.co\.uk · actualizado \d\d\/\d\d\/\d{4}/.test(
+        mx.fuentes,
+      ) &&
+      /Trae: goles/.test(mx.fuentes),
+    mx.fuentes,
+  );
+
+  await tap(page, '[data-td-pest="mio"]');
+  await page.waitForSelector('[data-td-ir-eq="Equipo 3"]', { timeout: 10000 });
+  await tap(page, '[data-td-ir-eq="Equipo 3"]');
+  await page.waitForFunction(() => document.querySelector("#tdCmpA")?.value === "Equipo 3", null, {
+    timeout: 15000,
+  });
+  const cm = await page.evaluate(() => ({
+    la: document.querySelector("#tdCmpLa").value,
+    tablas: document.querySelectorAll("#tdCmp .td-cmp").length,
+  }));
+  check(
+    "🆚 desde un equipo de ⭐ Lo mío abre Comparar con ese equipo y su liga",
+    cm.la === "SP1" && cm.tablas === 2,
+    JSON.stringify(cm),
   );
   check("no cambia nada de tus cupones", (await page.evaluate(() => JSON.stringify(db.coupons))) === cupones);
   check("sin errores", !page.errors.length, page.errors.join(" | "));

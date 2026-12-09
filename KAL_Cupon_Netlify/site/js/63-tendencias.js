@@ -6,6 +6,9 @@
 // las ligas: se dice en pantalla. Nada de esto toca tus cupones.
 // V77 · Reducido a lo que apuestas: pestaña ⭐ Lo mío (tus países, competiciones, equipos y jugadores, sacado
 // solo de tus cupones) y filtro «Solo lo que apuesto» (activo por defecto) en Tendencias, Comparar y Ligas.
+// V78 · Fase F: el catálogo crece con lo que apuestas (las ligas «extra» —Liga MX, MLS, Brasil, Argentina…— entran
+// en Tendencias/Comparar/Ligas con lo que la fuente trae: goles y resultados), cada tabla dice su fuente, fecha de
+// actualización y qué datos trae, y ⭐ Lo mío tiene buscador y atajos a Tendencias y Comparar.
 "use strict";
 
 const TD_KEY = "kal_td_cfg";
@@ -141,7 +144,7 @@ function tdGuardar(c) {
 }
 // Ligas por defecto: las de tus cupones que tienen históricos completos; si no, Premier y LaLiga.
 function tdLigasTuyas(cat) {
-  const principales = new Set(cat.ligas.filter((l) => l.tipo === "principal").map((l) => l.code));
+  const principales = new Set(cat.ligas.map((l) => l.code));
   const tuyas = new Map();
   (db.coupons || []).forEach((c) =>
     (c.fixtures || []).forEach((f) => {
@@ -241,7 +244,7 @@ function tdMiosEnLiga(code, partidos, cat) {
   const k = code + "|" + partidos.length + "|" + (db.savedAt || "") + "|" + (db.coupons || []).length;
   if (tdMiosEnLigaCache.has(k)) return tdMiosEnLigaCache.get(k);
   const nombres = [...new Set(partidos.flatMap((p) => [p.h, p.a]))];
-  const principales = new Set(cat.ligas.filter((l) => l.tipo === "principal").map((l) => l.code));
+  const principales = new Set(cat.ligas.map((l) => l.code));
   const set = new Set();
   for (const e of tdMio(cat).equipos) {
     if (findCountryLocal(e.nombre)) continue;
@@ -266,30 +269,47 @@ function tdLoMioHtml(cat, c) {
   if (!d.comps.length)
     return '<section class="lab-res"><div class="empty small">Todavía no tienes cupones. Cuando registres uno, aquí verás tus países, competiciones, equipos y jugadores.</div></section>';
   const todos = c.mioTodos || {};
-  const lista = (id, titulo, filas, cols, fila, limite = 12) => {
+  const q = crestNorm(c.mioQ || "");
+  const busca = (o) =>
+    !q || crestNorm([o.nombre, o.pais, o.equipo, ...(o.comps ? [...o.comps] : [])].join(" ")).includes(q);
+  const lista = (id, titulo, filasTodas, cols, fila, limite = 12) => {
+    const filas = filasTodas.filter(busca);
     if (!filas.length) return "";
-    const ver = todos[id] ? filas : filas.slice(0, limite);
+    const ver = todos[id] || q ? filas : filas.slice(0, limite);
     return `<section class="lab-res td-mio-sec"><h3>${titulo} <small>(${filas.length})</small></h3>
       <table class="td-tabla td-mio-tabla"><thead><tr>${cols.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${ver.map(fila).join("")}</tbody></table>${
-        filas.length > limite
+        filas.length > limite && !q
           ? `<button type="button" class="btn sm" data-td-mio-todos="${id}">${todos[id] ? "Ver menos" : `Ver los ${filas.length}`}</button>`
           : ""
       }</section>`;
   };
   const cols = ["", "Partidos", "Mercados", "Ganados / perdidos"];
-  const datosLiga = (code) =>
-    code && cat.ligas.some((l) => l.code === code && l.tipo === "principal")
-      ? ' <small class="td-tiene">📊 con tendencias</small>'
+  const ligaCat = (code) => code && cat.ligas.find((l) => l.code === code);
+  const datosLiga = (code) => {
+    const l = ligaCat(code);
+    return l
+      ? ` <button type="button" class="linkbtn td-ir" data-td-ir-liga="${esc(code)}">📈 Ver tendencias${l.tipo === "extra" ? " (solo goles)" : ""}</button>`
+      : "";
+  };
+  const codeDe = (o) => [...(o.codes || [])].find((x) => ligaCat(x));
+  const irEquipo = (o) =>
+    codeDe(o) && !findCountryLocal(o.nombre)
+      ? ` <button type="button" class="linkbtn td-ir" data-td-ir-eq="${esc(o.nombre)}" data-td-ir-code="${esc(codeDe(o))}" aria-label="Comparar ${esc(o.nombre)}">🆚</button>`
+      : "";
+  const buscador = `<input class="input td-mio-q" id="tdMioQ" type="search" placeholder="🔎 Buscar equipo, jugador, competición o país" value="${esc(c.mioQ || "")}" autocomplete="off">`;
+  const nada =
+    q && ![...d.paises, ...d.comps, ...d.equipos, ...d.jugadores].some(busca)
+      ? `<p class="lab-msg">Nada de tus cupones coincide con «${esc(c.mioQ)}».</p>`
       : "";
   return `<div class="td-mio-res">
       <div><b>${d.paises.length}</b><span>Países</span></div>
       <div><b>${d.comps.length}</b><span>Competiciones</span></div>
       <div><b>${d.equipos.length}</b><span>Equipos</span></div>
       <div><b>${d.jugadores.length}</b><span>Jugadores</span></div>
-    </div>
+    </div>${buscador}${nada}
     ${lista("pai", "🌎 Países", d.paises, ["País", ...cols.slice(1)], (o) => `<tr><td><b>${esc(o.nombre)}</b></td><td>${o.fks.size}</td><td>${o.n}</td><td>${tdRec(o)}</td></tr>`)}
     ${lista("com", "🏆 Ligas y competiciones", d.comps, ["Competición", ...cols.slice(1)], (o) => `<tr><td><b>${esc(o.nombre)}</b><small>${esc(o.pais)}</small>${datosLiga(o.code)}</td><td>${o.fks.size}</td><td>${o.n}</td><td>${tdRec(o)}</td></tr>`)}
-    ${lista("equ", "👕 Equipos", d.equipos, ["Equipo", ...cols.slice(1)], (o) => `<tr><td><b>${esc(o.nombre)}</b><small>${esc([...o.comps].slice(0, 2).join(" · "))}</small></td><td>${o.fks.size}</td><td>${o.n}</td><td>${tdRec(o)}</td></tr>`, 15)}
+    ${lista("equ", "👕 Equipos", d.equipos, ["Equipo", ...cols.slice(1)], (o) => `<tr><td><b>${esc(o.nombre)}</b>${irEquipo(o)}<small>${esc([...o.comps].slice(0, 2).join(" · "))}</small></td><td>${o.fks.size}</td><td>${o.n}</td><td>${tdRec(o)}</td></tr>`, 15)}
     ${lista("jug", "👤 Jugadores", d.jugadores, ["Jugador", ...cols.slice(1)], (o) => `<tr><td><b>${esc(o.nombre)}</b> <button type="button" class="linkbtn" data-player-card="${esc(o.nombre)}" data-fk="${esc(o.fk)}" aria-label="Ficha de ${esc(o.nombre)}">📇</button>${o.equipo ? `<small>${esc(o.equipo)}</small>` : ""}</td><td>${o.fks.size}</td><td>${o.n}</td><td>${tdRec(o)}</td></tr>`, 15)}
     <p class="small muted">Sale solo de tus cupones: nada inventado. Un mercado repetido en dos cupones cuenta una vez. En «Ganados / perdidos» no cuentan los pendientes ni los anulados. Las tendencias de tus equipos están en 📈 Tendencias y 🆚 Comparar (con «⭐ Solo lo que apuesto»).</p>`;
 }
@@ -305,19 +325,87 @@ async function tdAsegurar(codigos, temp) {
   for (const code of codigos) {
     const k = code + "|" + temp;
     if (tdDatos[k]?.partidos || tdDatos[k]?.cargando) continue;
+    if (cat.ligas.find((l) => l.code === code)?.tipo === "extra") {
+      await tdAsegurarExtra(cat, code);
+      cambio = true;
+      continue;
+    }
     tdDatos[k] = { cargando: true };
     try {
       const j = await labJson(
         `/api/historico?liga=${code}&temporada=${temp}`,
         temp === cat.temporadaActual ? 12 * 3600000 : 30 * 86400000,
       );
-      tdDatos[k] = { partidos: j.partidos || [], sinConexion: !!j.__sinConexion };
+      tdDatos[k] = {
+        partidos: j.partidos || [],
+        sinConexion: !!j.__sinConexion,
+        actualizado: j.actualizado,
+        fuente: j.fuente,
+      };
     } catch (e) {
       tdDatos[k] = { error: e.message };
     }
     cambio = true;
   }
   if (cambio && activeView === "lab") renderLab();
+}
+// Ligas «extra» (temporada de un año, o de dos): una sola descarga con las 2 últimas temporadas, repartidas en
+// «actual» y «anterior» con las mismas claves que las principales.
+async function tdAsegurarExtra(cat, code) {
+  const [t0, t1] = cat.temporadas,
+    k0 = code + "|" + t0,
+    k1 = code + "|" + t1;
+  tdDatos[k0] = tdDatos[k1] = { cargando: true };
+  try {
+    const j = await labJson(`/api/historico?liga=${code}&temporadas=2`, 12 * 3600000);
+    const porT = new Map();
+    for (const p of j.partidos || []) {
+      const t = String(p.t || p.f.slice(0, 4));
+      if (!porT.has(t)) porT.set(t, []);
+      porT.get(t).push(p);
+    }
+    const orden = (t) => Number(String(t).match(/\d{4}/g)?.at(-1)) || 0;
+    const lista = [...porT.keys()].sort((a, b) => orden(b) - orden(a));
+    const base = { sinConexion: !!j.__sinConexion, actualizado: j.actualizado, fuente: j.fuente };
+    tdDatos[k0] = { ...base, partidos: porT.get(lista[0]) || [], temporada: lista[0] };
+    tdDatos[k1] = { ...base, partidos: porT.get(lista[1]) || [], temporada: lista[1] };
+  } catch (e) {
+    tdDatos[k0] = tdDatos[k1] = { error: e.message };
+  }
+}
+// Qué trae la fuente en una liga (dato presente en al menos la mitad de los partidos).
+const TD_CAMPOS = [
+  ["c", "córners"],
+  ["y", "tarjetas"],
+  ["so", "remates"],
+  ["ht", "medio tiempo"],
+  ["ref", "árbitro"],
+];
+function tdDisponible(partidos) {
+  const n = partidos.length || 1;
+  return [
+    "goles",
+    ...TD_CAMPOS.filter(([k]) => partidos.filter((p) => p[k] != null).length / n >= 0.5).map(([, t]) => t),
+  ];
+}
+const tdFecha = (iso) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !isNaN(d)
+    ? d.toLocaleDateString("es", { day: "2-digit", month: "2-digit", year: "numeric" })
+    : "";
+};
+function tdFuentesHtml(listos) {
+  if (!listos.length) return "";
+  return `<details class="td-fuentes"><summary>📚 Fuente y fecha de los datos</summary><ul>${listos
+    .map((l) => {
+      const disp = tdDisponible(l.partidos);
+      return `<li><b>${esc(l.nombre)}</b>${l.temporada ? ` · temporada ${esc(l.temporada)}` : ""} · ${l.partidos.length} partidos · ${esc(l.fuente || "football-data.co.uk")}${
+        l.actualizado ? ` · actualizado ${esc(tdFecha(l.actualizado))}` : ""
+      }${l.sinConexion ? " · guardado en el teléfono" : ""}<br><small>Trae: ${esc(disp.join(", "))}.${
+        disp.length === 1 ? " Córners, tarjetas y remates: la fuente no los da en esta liga." : ""
+      }</small></li>`;
+    })
+    .join("")}</ul></details>`;
 }
 // Partidos de cada equipo (con filtro de casa/fuera y de últimos N), de la más reciente a la más vieja.
 function tdEquipos(partidos, sede = "todos", periodo = 0) {
@@ -405,7 +493,7 @@ const tdSel = (id, opts, val) =>
 function tdLigasChips(cat, sel) {
   const tuyas = tdFiltraMio(tdCfg(), cat) ? new Set(tdLigasTuyas(cat)) : null;
   return `<div class="lab-chips">${cat.ligas
-    .filter((l) => l.tipo === "principal" && (!tuyas || tuyas.has(l.code)))
+    .filter((l) => (!tuyas ? l.tipo === "principal" || sel.includes(l.code) : tuyas.has(l.code)))
     .map(
       (l) =>
         `<button type="button" class="lab-chip${sel.includes(l.code) ? " on" : ""}" data-td-liga="${l.code}" aria-pressed="${sel.includes(l.code)}">${esc(l.nombre)} <small>${esc(l.pais)}</small></button>`,
@@ -421,7 +509,16 @@ function tdEstado(cat, codigos, temp) {
     const d = tdDatos[code + "|" + temp],
       l = cat.ligas.find((x) => x.code === code);
     if (d?.partidos)
-      listos.push({ code, nombre: l ? l.nombre : code, partidos: d.partidos, sinConexion: d.sinConexion });
+      listos.push({
+        code,
+        nombre: l ? l.nombre : code,
+        partidos: d.partidos,
+        sinConexion: d.sinConexion,
+        actualizado: d.actualizado,
+        fuente: d.fuente,
+        temporada: d.temporada ? String(d.temporada) : "", // extras: «2026» o «2025/2026», tal cual
+        extra: l?.tipo === "extra",
+      });
     else if (d?.error) errores.push((l ? l.nombre : code) + ": " + d.error);
     else faltan++;
   }
@@ -497,6 +594,7 @@ function tdTendenciasHtml(c, cat) {
     ${msg}
     <section class="lab-res"><h3>${esc(m.nombre)}${m.mejor === "bajo" ? " <small>(menos es mejor)</small>" : ""}</h3>${mios ? `<p class="small muted">⭐ Solo tus equipos: el puesto es el de la tabla completa de esas ligas.</p>` : ""}${tabla}
     ${filas.length ? '<button type="button" class="btn sm" data-td-csv="ten">⬇️ Descargar tabla (CSV)</button>' : ""}
+    ${tdFuentesHtml(listos)}
     <p class="small muted">Con ${esc(listos.map((x) => x.nombre).join(", ") || "—")} · temporada ${esc(labTempTexto(temp))} · mínimo ${TD_MIN} partidos (o los del periodo). Datos de football-data.co.uk. La fuente no trae el minuto de cada gol (no se puede «después del 75'») ni jugadores de todas las ligas: lo de tus jugadores está en 📒 Tus registros.</p></section>`;
 }
 
@@ -516,11 +614,15 @@ function tdComparar(cat, c) {
   };
   const eqA = equiposDe(la),
     eqB = equiposDe(lb);
-  const a = eqA.includes(cmp.a) ? cmp.a : eqA[0],
+  const a = eqA.includes(cmp.a) ? cmp.a : (cmp.aMio && kmEmparejar([cmp.aMio], eqA)) || eqA[0],
     b = eqB.includes(cmp.b) ? cmp.b : eqB.find((x) => x !== a) || eqB[0];
   const tuyas = filtra ? new Set(tdLigasTuyas(cat)) : null;
   const ligasOpts = cat.ligas
-    .filter((l) => l.tipo === "principal" && (!tuyas || tuyas.has(l.code) || l.code === la || l.code === lb))
+    .filter((l) =>
+      tuyas
+        ? tuyas.has(l.code) || l.code === la || l.code === lb
+        : l.tipo === "principal" || l.code === la || l.code === lb,
+    )
     .map((l) => [l.code, l.nombre + " (" + l.pais + ")"]);
   let cuerpo = "";
   if (a && b && datos(la) && datos(lb)) {
@@ -566,7 +668,8 @@ function tdComparar(cat, c) {
       ${bloque("General", "todos", "todos")}
       ${bloque(`${esc(a)} en casa · ${esc(b)} fuera`, "casa", "fuera")}
       ${h2h ? `<h4>Entre ellos esta temporada</h4><ul class="td-h2h">${h2h}</ul>` : ""}
-      <p class="small muted">En verde, el mejor de los dos en cada estadística. Temporada ${esc(labTempTexto(temp))}, datos de football-data.co.uk.</p>`;
+      <p class="small muted">En verde, el mejor de los dos en cada estadística. Temporada ${esc(labTempTexto(temp))}, datos de football-data.co.uk.</p>
+      ${tdFuentesHtml(listos)}`;
   }
   return `<div class="lab-form">${tdMioBoton(c, cat)}<div class="lab-fila">
       <div class="lab-campo"><label for="tdCmpLa">Liga del equipo 1</label>${tdSel("tdCmpLa", ligasOpts, la)}</div>
@@ -646,7 +749,7 @@ function tdLigas(cat, c) {
     )}</div></div></div>
     ${msg}<section class="lab-res"><h3>🌍 Ligas comparadas</h3>${tabla}${filas.length ? '<button type="button" class="btn sm" data-td-csv="lig">⬇️ Descargar ligas (CSV)</button>' : ""}
     <p class="small muted">Promedios por partido de la temporada ${esc(labTempTexto(temp))} (córners y tarjetas: los dos equipos; roja = 2). Toca una columna para ordenar.</p>
-    ${arbHtml}</section>`;
+    ${arbHtml}${tdFuentesHtml(listos)}</section>`;
 }
 
 // Ligas elegidas que se ven: con «Solo lo que apuesto», solo las tuyas (si no queda ninguna, todas las tuyas).
@@ -767,6 +870,22 @@ document.addEventListener("click", (e) => {
     tdGuardar(c);
     return renderLab();
   }
+  const il = e.target.closest("[data-td-ir-liga]");
+  if (il) {
+    c.pestana = "ten";
+    c.ligas = [il.dataset.tdIrLiga];
+    tdGuardar(c);
+    renderLab();
+    return window.scrollTo?.(0, 0);
+  }
+  const ie = e.target.closest("[data-td-ir-eq]");
+  if (ie) {
+    c.pestana = "cmp";
+    c.cmp = { ...c.cmp, la: ie.dataset.tdIrCode, a: null, aMio: ie.dataset.tdIrEq };
+    tdGuardar(c);
+    renderLab();
+    return window.scrollTo?.(0, 0);
+  }
   const mt = e.target.closest("[data-td-mio-todos]");
   if (mt) {
     c.mioTodos = { ...c.mioTodos, [mt.dataset.tdMioTodos]: !c.mioTodos?.[mt.dataset.tdMioTodos] };
@@ -787,6 +906,21 @@ document.addEventListener("click", (e) => {
   const csv = e.target.closest("[data-td-csv]");
   if (csv) tdCsv(csv.dataset.tdCsv);
 });
+// Buscador de ⭐ Lo mío: filtra mientras escribes sin perder el teclado.
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "tdMioQ") return;
+  const c = tdCfg();
+  c.mioQ = e.target.value;
+  tdGuardar(c);
+  renderLab();
+  const i = $("tdMioQ");
+  if (i) {
+    i.focus();
+    try {
+      i.setSelectionRange(i.value.length, i.value.length);
+    } catch {}
+  }
+});
 document.addEventListener("change", (e) => {
   if (!e.target.closest?.("#view-lab")) return;
   const c = tdCfg(),
@@ -798,7 +932,7 @@ document.addEventListener("change", (e) => {
   else if (id === "tdPeriodo") c.periodo = Number(val) || 0;
   else if (id === "tdCmpLa") c.cmp = { ...c.cmp, la: val, a: null };
   else if (id === "tdCmpLb") c.cmp = { ...c.cmp, lb: val, b: null };
-  else if (id === "tdCmpA") c.cmp = { ...c.cmp, a: val };
+  else if (id === "tdCmpA") c.cmp = { ...c.cmp, a: val, aMio: null };
   else if (id === "tdCmpB") c.cmp = { ...c.cmp, b: val };
   else return;
   tdGuardar(c);

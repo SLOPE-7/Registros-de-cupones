@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "77";
+const APP_VERSION = "78";
 const NOVEDADES = [
+  {
+    v: "78",
+    titulo: "📚 Tu catálogo crece con lo que apuestas",
+    items: [
+      "Las ligas que apuestas fuera de Europa (Liga MX, MLS, Brasil, Argentina, Japón…) ya entran en 📈 Tendencias, 🆚 Comparar y 🌍 Ligas, con lo que la fuente trae de ellas: goles y resultados.",
+      "Cada tabla tiene «📚 Fuente y fecha de los datos»: de dónde sale, de qué temporada, cuántos partidos, cuándo se actualizó y qué datos trae esa liga.",
+      "⭐ Lo mío tiene buscador (equipo, jugador, competición o país) y atajos: 📈 Ver tendencias de una liga y 🆚 para comparar a uno de tus equipos.",
+      "Las pestañas del Laboratorio ahora se ven todas en el teléfono, sin quedar cortadas.",
+    ],
+  },
   {
     v: "77",
     titulo: "⭐ El Laboratorio, solo con lo que apuestas",
