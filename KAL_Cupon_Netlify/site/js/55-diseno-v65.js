@@ -493,35 +493,29 @@ function v65MarketKpis() {
 // (La selección múltiple → IA ya existe: se marcan las casillas y abajo aparece «🤖 Analizar con la IA».)
 
 // ---------- Pantalla de carga ----------
+// V85 · La jugada del GIF (tiro, gol, festejo y ✓ en la libreta) cuadro a cuadro con CSS; dura ~2,8 s y se salta
+// tocando la pantalla. En pruebas automáticas o con «reducir movimiento», lo mínimo.
 {
-  const sp = $("splash"),
-    pct = sp?.querySelector(".sp-pct"),
-    bar = sp?.querySelector(".sp-bar i");
-  if (sp && pct) {
-    const t0 = performance.now();
-    const tick = () => {
-      if (!sp.isConnected) return;
-      const done = sp.classList.contains("is-leaving"),
-        p = done ? 100 : Math.min(95, Math.round(((performance.now() - t0) / 1400) * 95));
-      pct.textContent = p + "%";
-      if (bar) bar.style.width = p + "%";
-      if (!done) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
-}
-hideSplash = function () {
-  const el = $("splash");
-  if (!el) return;
-  // Se deja ver la animación (1,5 s); en pruebas automáticas, lo mínimo.
-  const min = navigator.webdriver || REDUCED_MOTION() ? 600 : 1500,
-    wait = Math.max(0, min - performance.now());
-  setTimeout(() => {
-    const pct = el.querySelector(".sp-pct"),
-      bar = el.querySelector(".sp-bar i");
-    if (pct) pct.textContent = "100%";
-    if (bar) bar.style.width = "100%";
+  const sp = $("splash");
+  let listo = false,
+    saltar = false,
+    fuera = false;
+  const quitar = () => {
+    const el = $("splash");
+    if (!el || fuera) return;
+    fuera = true;
     el.classList.add("is-leaving");
     setTimeout(() => el.remove(), 420);
-  }, wait);
-};
+  };
+  sp?.addEventListener("click", () => {
+    saltar = true;
+    if (listo) quitar();
+  });
+  hideSplash = function () {
+    if (!$("splash")) return;
+    listo = true;
+    const min = navigator.webdriver || REDUCED_MOTION() ? 600 : sp?.classList.contains("sp85") ? 2900 : 1500,
+      wait = saltar ? 0 : Math.max(0, min - performance.now());
+    setTimeout(quitar, wait);
+  };
+}

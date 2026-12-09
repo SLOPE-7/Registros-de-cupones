@@ -671,7 +671,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "84");
+        localStorage.setItem("kal_version_vista", "85");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -11896,18 +11896,18 @@ section("66. V83 · Marcador en vivo desde ESPN: botón en la ficha, solo sube, 
   );
 }
 
-section("67. V84 · Inicio: ✅ Ya ganados (partido y mercados cumplidos, solo control)");
+section("67. V85 · ✅ Ganados y ❌ Perdidos: pantalla aparte con partidos plegables; resumen en Inicio");
 {
   const p2 = (n) => String(n).padStart(2, "0"),
     dIso = (n) => {
       const d = new Date(Date.now() + n * 864e5);
       return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
     };
-  const fx = (id, home, away, dia, time, markets) => ({
+  const fx = (id, home, away, dia, time, markets, competition = "Prueba") => ({
     id,
     home,
     away,
-    competition: "Prueba",
+    competition,
     dateISO: dIso(dia),
     time,
     markets,
@@ -11931,68 +11931,127 @@ section("67. V84 · Inicio: ✅ Ya ganados (partido y mercados cumplidos, solo c
             mk("Remates a Puerta - Kylian Mbappe (RMD) - Incl. suplente", "Más de 0.5", "won"),
             mk("Total de goles", "Más de 2.5", "pending"),
           ]),
-          fx("g2", "Sevilla", "Granada", 0, "00:02", [mk("1x2", "1", "lost")]),
+          fx("g2", "Sevilla", "Granada", 0, "00:02", [mk("1x2", "1", "lost")], "LaLiga"),
+          fx("g4", "Napoli", "Club Brugge", 0, "00:03", [
+            mk("Total de goles", "Más de 1.5", "won"),
+            mk("Ambos equipos marcan", "Sí", "won"),
+          ]),
           fx("g3", "Eibar", "Logroño", -1, "12:00", [mk("Ambos marcan", "Sí", "won")]),
         ],
       },
     ],
   };
-  const { ctx, page } = await open(db0, {
-    init: undefined,
-  });
+  const { ctx, page } = await open(db0);
   await page.evaluate(() => {
     const f = db.coupons[0].fixtures[0],
       fk = fixtureKey(f);
     db.stats = {
       [fk]: { goals: 0, corners: 5, cards: 0, players: {}, auto: { [marketKey(f, f.markets[0])]: "won" } },
     };
-    localStorage.removeItem("kal_hp_ganados");
+    localStorage.removeItem("kal_resultados_cfg");
     renderHomePro();
   });
   const antes = await page.evaluate(() => JSON.stringify(db.coupons));
+  await page.waitForSelector(".hg-resumen", { timeout: 10000 });
+  const ini = await page.evaluate(() => document.querySelector(".hg-resumen").innerText.replace(/\s+/g, " "));
+  check(
+    "🏠 Inicio muestra solo el resumen de hoy (4 ganados, 1 perdido) que lleva a la pantalla aparte",
+    /Hoy 4 ✅ ganados 1 ❌ perdido Ver ›/.test(ini),
+    ini,
+  );
+  await tap(page, ".hg-resumen");
+  await page.waitForSelector("#view-resultados .rs-card", { timeout: 10000 });
   const leer = () =>
     page.evaluate(() => ({
-      partidos: [...document.querySelectorAll(".hg-partido .hg-titulo b")].map((b) => b.textContent),
-      mercados: [...document.querySelectorAll(".hg-mercado")].map((x) =>
-        x.innerText.replace(/\s+/g, " ").trim(),
-      ),
-      total: document.querySelector(".hg-total")?.textContent || "",
-      vacio: document.querySelector(".hg-vacio")?.textContent || "",
+      tarjetas: [...document.querySelectorAll("#view-resultados .rs-card")].map((c) => ({
+        eq: [...c.querySelectorAll(".rs-team b")].map((b) => b.textContent).join(" vs "),
+        n: c.querySelector(".rs-n").textContent,
+        sello: c.querySelector(".rs-sello").textContent,
+        abierta: c.classList.contains("is-open"),
+        ms: [...c.querySelectorAll(".rs-m")].map((x) => x.innerText.replace(/\s+/g, " ").trim()),
+      })),
+      resumen: document.querySelector(".rs-resumen").innerText.replace(/\s+/g, " "),
+      titulo: $("viewTitle").textContent,
+      vacio: document.querySelector(".rs-vacio")?.textContent || "",
     }));
-  await page.waitForSelector(".hp-ganados", { timeout: 10000 });
-  const hoy = await leer();
+  const g = await leer();
   check(
-    "✅ Inicio muestra el partido de hoy con sus mercados ya ganados (no los pendientes ni los perdidos)",
-    hoy.partidos.join() === "Rayo Vallecano vs Athletic Club" &&
-      hoy.mercados.length === 2 &&
-      hoy.total === "2 mercados",
-    JSON.stringify(hoy),
+    "✅ Ganados de hoy: una tarjeta por partido con escudos, «N mercados» y sello (COMPLETO / parcial)",
+    g.titulo === "Ganados y perdidos" &&
+      g.tarjetas.length === 2 &&
+      g.tarjetas.some(
+        (t) => t.eq === "Napoli vs Club Brugge" && /COMPLETO/.test(t.sello) && t.n === "2 mercados",
+      ) &&
+      g.tarjetas.some((t) => t.eq === "Rayo Vallecano vs Athletic Club" && /1 PENDIENTE/.test(t.sello)) &&
+      /2 Partidos 4 Ganados 80% Acierto hoy/.test(g.resumen),
+    JSON.stringify(g),
   );
+  const rayo = g.tarjetas.find((t) => /Rayo/.test(t.eq));
   check(
-    "nombre limpio del mercado y «🤖 auto» en el que marcó solo el marcador",
-    /Total de córners · Más de 4\.5 🤖 auto/.test(hoy.mercados[0]) &&
-      /Kylian Mbappe · Remates a puerta · Más de 0\.5$/.test(hoy.mercados[1]),
-    JSON.stringify(hoy.mercados),
+    "nombre limpio del mercado y 🤖 en el que marcó KAL solo",
+    rayo.ms.includes("✅ Total de córners · Más de 4.5 🤖") &&
+      rayo.ms.includes("✅ Kylian Mbappe · Remates a puerta · Más de 0.5"),
+    JSON.stringify(rayo.ms),
   );
-  await tap(page, '[data-hg-rango="ayer"]');
-  const ayer = await leer();
-  await tap(page, '[data-hg-rango="semana"]');
-  const sem = await leer();
+  await page.evaluate(() => document.querySelector("#view-resultados [data-rs-toggle]").click());
+  const plegada = await page.evaluate(() =>
+    document.querySelector("#view-resultados .rs-card").classList.contains("is-open"),
+  );
+  await tap(page, '[data-rs-todos="0"]');
+  const cerradas = await page.evaluate(
+    () => document.querySelectorAll("#view-resultados .rs-card.is-open").length,
+  );
+  check("cada partido se pliega y despliega; «Cerrar todos» los cierra", plegada === false && cerradas === 0);
+  await tap(page, '[data-rs-modo="lost"]');
+  const l = await leer();
   check(
-    "Ayer y 7 días cambian la lista (y se recuerda la elección)",
-    ayer.partidos.join() === "Eibar vs Logroño" &&
-      sem.partidos.length === 2 &&
-      sem.total === "3 mercados" &&
-      (await page.evaluate(() => localStorage.getItem("kal_hp_ganados"))) === "semana",
-    JSON.stringify({ ayer, sem }),
+    "❌ Perdidos: el partido con su mercado perdido y sello FALLADO",
+    l.tarjetas.length === 1 &&
+      l.tarjetas[0].eq === "Sevilla vs Granada" &&
+      /FALLADO/.test(l.tarjetas[0].sello) &&
+      l.tarjetas[0].ms[0] === "❌ 1x2 · 1",
+    JSON.stringify(l),
   );
-  await tap(page, ".hg-partido");
+  await tap(page, '[data-rs-modo="todos"]');
+  await tap(page, '[data-rs-rango="semana"]');
+  await tap(page, "[data-rs-filtros]");
+  await page.selectOption("[data-rs-liga]", "LaLiga");
+  const f1 = await leer();
+  await tap(page, "[data-rs-limpiar]");
+  await page.fill("[data-rs-q]", "napoli");
+  const f2 = await leer();
+  check(
+    "7 días y filtros (competición, equipo) cambian la lista",
+    f1.tarjetas.length === 1 &&
+      f1.tarjetas[0].eq === "Sevilla vs Granada" &&
+      f2.tarjetas.length === 1 &&
+      /Napoli/.test(f2.tarjetas[0].eq),
+    JSON.stringify({ f1: f1.tarjetas.map((t) => t.eq), f2: f2.tarjetas.map((t) => t.eq) }),
+  );
+  await page.fill("[data-rs-q]", "");
+  await tap(page, "#view-resultados .rs-side");
   await page.waitForSelector("#matchModalTitle", { timeout: 10000 });
-  const t = await page.evaluate(() => $("matchModalTitle").textContent);
-  check("tocar un partido abre su ficha", /vs/.test(t), t);
+  check(
+    "la flecha › abre la ficha del partido",
+    /vs/.test(await page.evaluate(() => $("matchModalTitle").textContent)),
+  );
+  const W = await page.evaluate(() => [
+    document.documentElement.scrollWidth,
+    document.documentElement.clientWidth,
+  ]);
+  check("nada se sale de la pantalla del teléfono", W[0] <= W[1], JSON.stringify(W));
   check("no cambia nada de tus cupones", (await page.evaluate(() => JSON.stringify(db.coupons))) === antes);
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
+}
+{
+  const html = fs.readFileSync(path.join(SITE, "index.html"), "utf8"),
+    sw = fs.readFileSync(path.join(SITE, "sw.js"), "utf8");
+  const cuadros = Array.from({ length: 9 }, (_, i) => "img/carga/c" + (i + 1) + ".webp");
+  check(
+    "🎬 la pantalla de carga usa los 9 cuadros de la jugada y quedan guardados para usar sin conexión",
+    cuadros.every((c) => html.includes(c) && sw.includes("/" + c) && fs.existsSync(path.join(SITE, c))),
+  );
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------

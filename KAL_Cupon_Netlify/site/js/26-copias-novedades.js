@@ -252,8 +252,19 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "84";
+const APP_VERSION = "85";
 const NOVEDADES = [
+  {
+    v: "85",
+    titulo: "✅ Ganados y perdidos · nueva pantalla de carga",
+    items: [
+      "Pantalla aparte (Más → ✅ Ganados y perdidos): cada partido con escudos, fecha, hora y sus mercados, en tarjetas que se pliegan y despliegan.",
+      "Arriba eliges ✅ Ganados, ❌ Perdidos o Todos, y Hoy, Ayer, 7 días o 30 días. En Filtros: competición, equipo o jugador, y solo los que marcó KAL.",
+      "Resumen con partidos, mercados y % de acierto. Cada tarjeta lleva su sello: COMPLETO, FALLADO, PENDIENTES o cuántos ganados.",
+      "En Inicio queda un resumen de hoy (ganados y perdidos) que lleva a esa pantalla.",
+      "Pantalla de carga nueva: la jugada de tu GIF (tiro, gol, festejo y ✓ en la libreta). Tócala para entrar antes.",
+    ],
+  },
   {
     v: "84",
     titulo: "✅ Ya ganados en Inicio",

@@ -1045,3 +1045,13 @@ VERSIÓN 84 — INICIO: ✅ YA GANADOS (site/js/65-ganados.js)
 - Bloque en Inicio bajo «Tus partidos»: cada partido (local vs visitante) con sus mercados en «won», para llevar el
   control. Rangos Hoy / Ayer / 7 días por la fecha del partido (kal_hp_ganados en este teléfono). Nombre limpio con
   shLabel; «🤖 auto» si db.stats[fk].auto[clave] === "won". Solo lee; tocar un partido abre su ficha.
+
+VERSIÓN 85 — GANADOS Y PERDIDOS (pantalla aparte) Y PANTALLA DE CARGA NUEVA (site/js/65-ganados.js)
+- Vista "resultados" (menú Más → ✅ Ganados y perdidos): rsPartidos(rango) toma de agendaGroups los partidos del rango
+  (por fecha del partido) con mercados won/lost/void. Modos Ganados/Perdidos/Todos, rangos Hoy/Ayer/7/30 días y
+  filtros (competición, equipo o jugador, solo «🤖» marcados por KAL) en kal_resultados_cfg. Tarjetas plegables
+  (rsAbiertos en memoria; las 3 primeras abiertas); la flecha › abre la ficha. Solo lee.
+- Inicio: el bloque de V84 pasa a ser un resumen de hoy (ganados/perdidos) que abre la vista.
+- Pantalla de carga: los 9 cuadros del GIF de la persona en site/img/carga/c1..c9.webp (248 KB, en el SHELL del
+  service worker). Se muestran con CSS (sin JS) en ~2,4 s; hideSplash espera 2,9 s o se salta tocando. Con
+  «reducir movimiento» o en pruebas, lo mínimo. La seguridad que la quita si algo falla pasa a 6 s.
