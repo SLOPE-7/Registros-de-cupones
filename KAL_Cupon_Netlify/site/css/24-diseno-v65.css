@@ -2773,7 +2773,6 @@ body:not([data-view="seguimiento"]) #segBar {
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.2),
     0 8px 24px color-mix(in srgb, var(--rs) 14%, transparent);
-  animation: kal-view-in 0.3s ease both;
 }
 .rs-card.rs-mal {
   --rs: #ef4444;
