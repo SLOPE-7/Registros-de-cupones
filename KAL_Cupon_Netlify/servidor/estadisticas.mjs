@@ -134,6 +134,9 @@ export function resumir(d) {
     estado: tipo.state || "",
     final: !!tipo.completed,
     detalle: tipo.shortDetail || "",
+    // Reloj de ESPN mientras se juega ("83'", "45'+2'") y el tiempo (1 o 2; 3-4 prórroga, 5 penales).
+    reloj: String(comp.status?.displayClock || "").slice(0, 12),
+    periodo: Number(comp.status?.period) || 0,
     home: equipo("home"),
     away: equipo("away"),
     goles,
@@ -154,6 +157,8 @@ export function orientar(r, invertido) {
     estado: r.estado,
     final: r.final,
     detalle: r.detalle,
+    reloj: r.reloj || "",
+    periodo: r.periodo || 0,
     invertido: !!invertido,
     local: invertido ? r.away : r.home,
     visitante: invertido ? r.home : r.away,
@@ -180,7 +185,8 @@ export async function estadisticas(request, { store, fetchImpl = fetch } = {}) {
   const p = new URL(request.url).searchParams,
     home = (p.get("home") || "").slice(0, 80),
     away = (p.get("away") || "").slice(0, 80),
-    date = p.get("date") || "";
+    date = p.get("date") || "",
+    vivo = p.get("vivo") === "1";
   if (home.length < 2 || away.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(date))
     return reply(400, { error: "Faltan los equipos o la fecha (AAAA-MM-DD)." });
   try {
@@ -192,6 +198,27 @@ export async function estadisticas(request, { store, fetchImpl = fetch } = {}) {
         motivo: "ESPN no tiene este partido (o lo nombra distinto). Puedes anotar los datos a mano.",
       });
     const ev = mejor.m;
+    // V83 · Mientras se juega (botón «Actualizar con ESPN»): el resumen del momento, guardado 45 s en memoria para
+    // no pedirle a ESPN lo mismo varias veces. No se guarda en el almacén: todavía puede cambiar.
+    if (vivo && !ev.completo) {
+      const k = "vivo:" + ev.id,
+        hit = memoria.get(k);
+      let r = hit && hit.hasta > Date.now() ? hit.v : null;
+      if (!r) {
+        r = resumir(await pedir(ESPN + "summary?event=" + encodeURIComponent(ev.id), fetchImpl));
+        memoria.set(k, { v: r, hasta: Date.now() + 45000 });
+        if (memoria.size > 300) memoria.delete(memoria.keys().next().value);
+        if (r.final && store) await store.put("est2:" + ev.id, r).catch(() => {});
+      }
+      if (r.estado === "pre")
+        return reply(200, {
+          disponible: false,
+          pendiente: true,
+          estado: "pre",
+          motivo: "El partido aún no empieza.",
+        });
+      return reply(200, { ...orientar(r, mejor.swapped), enVivo: !r.final });
+    }
     if (!ev.completo)
       return reply(200, {
         disponible: false,

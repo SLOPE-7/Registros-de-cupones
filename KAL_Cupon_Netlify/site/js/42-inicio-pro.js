@@ -27,7 +27,10 @@ const hpOpenAttrs = (g) => {
   return 'data-open-saved-match="' + esc(first.c.id) + '" data-fixture-index="' + fi + '"';
 };
 // Minuto aproximado (desde la hora de inicio): 1–45, descanso, 46–90, 90+.
-function hpMinute(start) {
+// V83: si ESPN ya dio el minuto (botón «Actualizar con ESPN» o la actualización automática), se usa ese.
+function hpMinute(start, f) {
+  const r = f && typeof mvRelojDe === "function" ? mvRelojDe(fixtureKey(f)) : null;
+  if (r?.vivo) return r.t;
   const m = Math.floor((Date.now() - start.getTime()) / 60000);
   if (m < 0) return "";
   if (m <= 45) return Math.max(1, m) + "'";
@@ -74,7 +77,9 @@ function hpCard(g, i) {
     esc(comp) +
     "</em></span>" +
     (g.live
-      ? '<span class="hp-live">EN VIVO</span><span class="hp-min">≈ ' + esc(hpMinute(g.start)) + "</span>"
+      ? '<span class="hp-live">EN VIVO</span><span class="hp-min">≈ ' +
+        esc(hpMinute(g.start, g.f)) +
+        "</span>"
       : '<span class="hp-when">' + esc(hpWhen(g.start)) + "</span>") +
     '</span><span class="hp-teams"><span class="hp-team">' +
     '<span class="hp-crest">' +

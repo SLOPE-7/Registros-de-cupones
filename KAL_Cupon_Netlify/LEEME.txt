@@ -1028,3 +1028,15 @@ VERSIÓN 82 — AVISOS EN VIVO MÁS FIABLES (servidor/estadisticas.mjs, servidor
 - vivoPorRevisar(matches, now): primero los partidos en juego, luego los próximos por hora; los que aún no empiezan
   y ya avisaron la alineación esperan al inicio. VIVO_POR_VUELTA = 12. Antes se tomaban los 8 primeros en el orden
   guardado y los que estaban en juego (añadidos al final) se quedaban fuera (caso real: Betis–Como, 9/12/2026).
+
+VERSIÓN 83 — MARCADOR EN VIVO DESDE ESPN (site/js/64-marcador-espn.js, servidor/estadisticas.mjs)
+- /api/estadisticas?…&vivo=1: si el partido se está jugando, devuelve el resumen del momento (guardado 45 s en
+  memoria, no en el almacén) con reloj ("83'", "45'+2'") y periodo de ESPN. Sin vivo=1 todo sigue igual.
+- En la ficha, barra sobre el marcador: «🔄 Actualizar con ESPN», el minuto y «Auto cada 2 min» (kal_mv_auto).
+- mvMerge solo SUBE contadores (equipos, goleadores, remates/a puerta/tarjetas/paradas de tus jugadores); si tú llevas
+  más, se deja lo tuyo y se avisa. Luego applyStatsToLines marca los mercados. No pone final ni oficial.
+- Si ESPN ya da el partido por terminado, se cargan las estadísticas oficiales (ofApplyStats, como 🏁 Final).
+- st.espnVivo = { at, estado, detalle, reloj, periodo }: mvReloj() suma el tiempo pasado (tope 45/90/105/120 + hasta
+  15 de añadido; "≈" si pasaron más de 20 min sin actualizar). hpMinute (Inicio) lo usa si existe.
+- Automático: cada 2 min con la app visible y en línea, hasta 4 partidos de tus cupones con mercados pendientes, desde
+  2 min antes hasta 150 min después del inicio. ESPN es gratis y sin clave; no se pide nada sin conexión.

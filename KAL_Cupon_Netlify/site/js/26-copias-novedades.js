@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "82";
+const APP_VERSION = "83";
 const NOVEDADES = [
+  {
+    v: "83",
+    titulo: "🔄 Marcador en vivo desde ESPN",
+    items: [
+      "En la ficha de cada partido, sobre el marcador: «🔄 Actualizar con ESPN». Trae goles, córners, tarjetas, goleadores y los remates de tus jugadores, y marca solos los mercados que ya se cumplieron.",
+      "Toma el minuto de ESPN (p. ej. 83') y el cronómetro sigue corriendo desde ahí, en la ficha y en Inicio.",
+      "Solo sube los números: si tú ya anotaste más que ESPN, se deja lo tuyo. Nunca borra ni baja nada.",
+      "Con KAL abierto se actualiza solo cada 2 min (los partidos en juego con mercados pendientes). Lo puedes apagar en la misma barra. Sin conexión todo sigue a mano.",
+    ],
+  },
   {
     v: "82",
     titulo: "🔔 Avisos en vivo más fiables",

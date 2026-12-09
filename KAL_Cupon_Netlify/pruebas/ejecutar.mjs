@@ -309,6 +309,26 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/api/estadisticas") {
     const h = url.searchParams.get("home");
     seen.push("estadisticas:" + h + "|" + url.searchParams.get("away") + "|" + url.searchParams.get("date"));
+    if (h === "Vivo FC" && url.searchParams.get("vivo") === "1") {
+      seen.push("vivo:" + h);
+      return sendJson({
+        disponible: true,
+        fuente: "ESPN",
+        id: "77",
+        liga: "Prueba",
+        estado: "in",
+        final: false,
+        enVivo: true,
+        detalle: "83'",
+        reloj: "83'",
+        periodo: 2,
+        local: { nombre: "Vivo FC", goles: 1, corners: 5, amarillas: 1, rojas: 0 },
+        visitante: { nombre: "Otro FC", goles: 0, corners: 2, amarillas: 0, rojas: null },
+        goles: [{ jugador: "Kylian Mbappe", lado: "home", min: "30'" }],
+        jugadores: [{ nombre: "Kylian Mbappe", lado: "home", tiros: 3, aPuerta: 2, amarillas: 0, rojas: 0 }],
+        banco: [],
+      });
+    }
     if (h === "Olimpia")
       return sendJson({
         disponible: true,
@@ -651,7 +671,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "82");
+        localStorage.setItem("kal_version_vista", "83");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -11691,6 +11711,188 @@ section("65. V82 · Avisos en vivo: banco tras invertir local/visitante y priori
     "un partido que aún no empieza y ya avisó la alineación espera al pitido inicial",
     !sinAlin.includes("luego0") && sinAlin.length === 10,
     sinAlin.join(),
+  );
+}
+
+section("66. V83 · Marcador en vivo desde ESPN: botón en la ficha, solo sube, minuto y cronómetro");
+{
+  const k0 = new Date(Date.now() - 30 * 60000),
+    p2 = (n) => String(n).padStart(2, "0"),
+    isoK = k0.getFullYear() + "-" + p2(k0.getMonth() + 1) + "-" + p2(k0.getDate()),
+    hk = p2(k0.getHours()) + ":" + p2(k0.getMinutes()),
+    m1 = new Date(Date.now() + 3 * 864e5),
+    isoM = m1.getFullYear() + "-" + p2(m1.getMonth() + 1) + "-" + p2(m1.getDate());
+  const db0 = {
+    ...baseDb(),
+    coupons: [
+      {
+        id: "V",
+        name: "En vivo",
+        created: new Date().toISOString(),
+        houseId: "",
+        type: "combinada",
+        stake: 5,
+        odds: 4,
+        payout: 20,
+        fixtures: [
+          {
+            id: "v1",
+            home: "Vivo FC",
+            away: "Otro FC",
+            competition: "Prueba",
+            dateISO: isoK,
+            time: hk,
+            markets: [
+              { market: "Total de córners", pick: "Más de 6.5", odd: "1.8", settlement: "pending" },
+              {
+                market: "Remates a Puerta - Kylian Mbappe (RMD)",
+                pick: "Más de 1.5",
+                odd: "2",
+                settlement: "pending",
+              },
+              { market: "Total de goles", pick: "Más de 2.5", odd: "2", settlement: "pending" },
+            ],
+          },
+          {
+            id: "v2",
+            home: "Luego FC",
+            away: "Mañana FC",
+            competition: "Prueba",
+            dateISO: isoM,
+            time: "12:00",
+            markets: [{ market: "Total de goles", pick: "Más de 1.5", odd: "1.5", settlement: "pending" }],
+          },
+        ],
+      },
+    ],
+  };
+  const { ctx, page } = await open(db0);
+  const u = await page.evaluate(() => {
+    const now = Date.now(),
+      R = (v) => mvReloj({ estado: "in", ...v }, now)?.t;
+    return {
+      a: R({ reloj: "83'", periodo: 2, at: now }),
+      b: R({ reloj: "83'", periodo: 2, at: now - 5 * 60000 }),
+      c: R({ reloj: "83'", periodo: 2, at: now - 10 * 60000 }),
+      d: R({ reloj: "45'+2'", periodo: 1, at: now }),
+      e: R({ reloj: "45'+13'", periodo: 1, detalle: "HT", at: now }),
+      f: mvReloj({ estado: "post", at: now })?.t,
+      g: mvReloj({ estado: "pre", at: now }),
+      h: R({ reloj: "60'", periodo: 2, at: now - 25 * 60000 }),
+    };
+  });
+  check(
+    "⏱️ el minuto sale del reloj de ESPN y sigue corriendo (83' → 88' → 90'+3, 45'+2, Descanso, Final)",
+    u.a === "83'" &&
+      u.b === "88'" &&
+      u.c === "90'+3" &&
+      u.d === "45'+2" &&
+      u.e === "Descanso" &&
+      u.f === "Final" &&
+      u.g === null &&
+      u.h === "≈ 85'",
+    JSON.stringify(u),
+  );
+  const fk = await page.evaluate(() => {
+    const f = db.coupons[0].fixtures[0],
+      fk = fixtureKey(f);
+    // Lo anotado a mano: el visitante lleva 3 córners (ESPN dirá 2) y un gol sin asignar.
+    db.stats = {
+      [fk]: {
+        goals: 1,
+        corners: 3,
+        cards: 0,
+        teams: { home: { goals: 0, corners: 0, cards: 0 }, away: { goals: 0, corners: 3, cards: 0 } },
+        players: {},
+        auto: {},
+      },
+    };
+    save();
+    return fk;
+  });
+  const cand0 = await page.evaluate(() => mvCandidatos().map((k) => fixtureByKey(k).home));
+  check(
+    "🔁 la actualización automática solo mira partidos en juego con mercados pendientes (no el de dentro de 3 días)",
+    cand0.join() === "Vivo FC",
+    JSON.stringify(cand0),
+  );
+  await page.evaluate(() => openMatchDetails({ couponId: "V", fixtureIndex: 0 }));
+  await page.waitForSelector("[data-mv-sync]", { timeout: 10000 });
+  const antes = seen.length;
+  await tap(page, "[data-mv-sync]");
+  await page.waitForFunction((fk) => db.stats?.[fk]?.espnVivo?.at, fk, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  const r = await page.evaluate((fk) => {
+    const st = db.stats[fk],
+      ms = db.coupons[0].fixtures[0].markets.map((m) => m.settlement);
+    const pk = Object.keys(st.players).find((k) => /mbappe/.test(k));
+    return {
+      teams: st.teams,
+      goals: st.goals,
+      corners: st.corners,
+      scorers: st.scorers.map((s) => s.name + "@" + s.side),
+      pl: pk ? [st.players[pk].onTarget, st.players[pk].shots] : null,
+      ms,
+      oficial: !!st.oficial,
+      final: !!st.final,
+      hero: document.querySelector(".hero-min")?.textContent,
+      bar: document.querySelector(".mv-bar")?.innerText.replace(/\s+/g, " "),
+    };
+  }, fk);
+  check(
+    "🔄 el botón trae de ESPN goles, córners y tarjetas, y el goleador (1 pedido, con vivo=1)",
+    r.teams.home.goals === 1 &&
+      r.teams.home.corners === 5 &&
+      r.teams.home.cards === 1 &&
+      r.scorers.join() === "Kylian Mbappe@home" &&
+      seen.slice(antes).filter((x) => x.startsWith("vivo:")).length === 1,
+    JSON.stringify(r) + " " + JSON.stringify(seen.slice(antes)),
+  );
+  check(
+    "✋ solo sube: el visitante se queda con tus 3 córners (ESPN decía 2) y el gol sin asignar no se duplica",
+    r.teams.away.corners === 3 && r.corners === 8 && r.goals === 1,
+    JSON.stringify(r),
+  );
+  check(
+    "🎯 remates de tu jugador y los mercados se marcan solos (córners 8 > 6.5, a puerta 2 > 1.5; goles sigue pendiente)",
+    r.pl?.[0] === 2 && r.pl?.[1] === 3 && r.ms.join() === "won,won,pending",
+    JSON.stringify(r),
+  );
+  check(
+    "🔴 la ficha muestra el minuto de ESPN y no da el partido por terminado",
+    /83'/.test(r.hero || "") && /ESPN · ahora/.test(r.bar || "") && !r.oficial && !r.final,
+    JSON.stringify(r),
+  );
+  const cand1 = await page.evaluate(() => mvCandidatos().length);
+  check("recién actualizado no se vuelve a pedir en la siguiente vuelta", cand1 === 0, String(cand1));
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+{
+  const E = await import(path.join(ROOT, "servidor/estadisticas.mjs"));
+  const r = E.resumir({
+    header: {
+      id: "5",
+      competitions: [
+        {
+          status: {
+            displayClock: "45'+2'",
+            period: 1,
+            type: { state: "in", completed: false, shortDetail: "45'+2'" },
+          },
+          competitors: [
+            { homeAway: "home", score: "1", team: { id: "1", displayName: "A" } },
+            { homeAway: "away", score: "0", team: { id: "2", displayName: "B" } },
+          ],
+        },
+      ],
+    },
+  });
+  const o = E.orientar(r, true);
+  check(
+    "el servidor pasa el reloj y el tiempo de ESPN (también al invertir local/visitante)",
+    o.reloj === "45'+2'" && o.periodo === 1 && o.estado === "in" && o.final === false,
+    JSON.stringify({ reloj: o.reloj, periodo: o.periodo }),
   );
 }
 
