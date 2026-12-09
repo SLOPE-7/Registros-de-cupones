@@ -952,3 +952,13 @@ VERSIÓN 73 — AVISOS DURANTE EL PARTIDO (servidor/vivo.mjs, 62-alertas.js; est
 - La app (alPartidos) manda tus partidos con mercados pendientes y sus líneas (parseLine, marketSide,
   parsePlayerBet, rxRespaldo). Guarda kal_alertas_estado, kal_alertas_hist (40) y kal_alertas_tipos; muestra el
   aviso con showLiveAlert, notificación del teléfono si la app está en segundo plano y la 🔔 con los no vistos.
+
+
+VERSIÓN 74 — AVISOS EN VIVO CON LA APP CERRADA (cloudflare/avisos.mjs, 62-alertas.js)
+- "guardar" acepta vivo { activo, tipos } y, por partido, vivo { home, away, date, apuesta, lineas } (limpiarPartido).
+  Se conservan vivoEstado (por id de partido) y vivoHist (30) entre guardados. Nuevo: accion "historial".
+- enviarAvisos (cada 5 min): si vivoActivo, revisarPartido para los partidos de 90 min antes a 3 h 30 min después del
+  inicio (máximo 8 por vuelta), manda cada evento como push y lo guarda en vivoHist. revisarPartido recuerda el id de
+  ESPN en el estado (espnId/espnSwap) para no volver a buscar el partido. Los partidos se guardan hasta 4 h después.
+- La app añade vivo a upcomingMatches y a postAlerts("guardar"); con las notificaciones activas (alPushActivo) no
+  revisa por su cuenta (evita avisos dobles) y trae el historial del servidor (alSincHistorial) al abrir.

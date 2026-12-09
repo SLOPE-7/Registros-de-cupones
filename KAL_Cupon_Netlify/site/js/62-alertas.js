@@ -3,7 +3,8 @@
 // antes del inicio hasta 3 h 30 min después (máximo 6 a la vez, una sola consulta para todos). Avisos:
 //   📋 alineación confirmada · ⚠️ jugador de tu mercado fuera del once · 🟥 roja · ✅/❌ línea de tu mercado
 //   (goles, córners, tarjetas, remates…) · 📉 el partido va en contra de tu apuesta (desde el 60') · 🏁 resultado oficial.
-// Se eligen en Ajustes → 🔔 Avisos. Lo ya avisado se recuerda (kal_alertas_estado) para no repetirlo, y todo queda en
+// V74: con las notificaciones activadas, los revisa el servidor cada 5 minutos aunque KAL esté cerrada (cloudflare/
+// avisos.mjs) y la app solo trae el historial. Se eligen en Ajustes → 🔔 Avisos. Lo ya avisado se recuerda (kal_alertas_estado) para no repetirlo, y todo queda en
 // un historial (kal_alertas_hist). No toca tus cupones ni tu progreso: solo avisa.
 "use strict";
 
@@ -38,7 +39,43 @@ function alTipos() {
   return r;
 }
 
-// Tus partidos que se pueden revisar ahora, con lo que cada aviso necesita.
+// Lo que cada aviso necesita de un partido de la agenda (tu apuesta, tus líneas y tus jugadores).
+function alArmar(g, open) {
+  const f = g.f,
+    lineas = [];
+  let apoyo = 0;
+  for (const x of g.markets.filter((y) => marketIsActive(y.m, y.coupons, open))) {
+    const t = crestNorm((x.m.market || "") + " " + (x.m.pick || ""));
+    const li = parseLine(x.m, x.f),
+      bet = parsePlayerBet(x.m, x.f),
+      id = marketKey(x.f, x.m).slice(0, 160),
+      texto = shortMarket(x.m, x.f);
+    if (li && !/mitad|tiempo|half/.test(t)) {
+      const lado = li.player ? null : marketSide(x.m, x.f);
+      if (lado !== "?")
+        lineas.push({
+          id,
+          texto,
+          cat: li.cat,
+          dir: li.dir,
+          line: li.line,
+          lado: lado === "home" || lado === "away" ? lado : null,
+          jugador: li.player?.name || null,
+        });
+    } else if (bet) lineas.push({ id, texto, cat: "jugador", dir: "over", line: 0, jugador: bet.name });
+    apoyo += rxRespaldo(x.m, x.f, "p1") - rxRespaldo(x.m, x.f, "p2");
+  }
+  return {
+    id: fixtureKey(f).slice(0, 120),
+    home: f.home,
+    away: f.away,
+    date: scheduleISO(f),
+    kickoff: g.start.toISOString(),
+    apuesta: apoyo > 0 ? "home" : apoyo < 0 ? "away" : null,
+    lineas: lineas.slice(0, 30),
+  };
+}
+// Tus partidos que se pueden revisar ahora (de 90 min antes a 3 h 30 min después del inicio; máximo 6).
 function alPartidos(now = Date.now()) {
   const open = openCouponIds();
   return agendaGroups()
@@ -51,41 +88,100 @@ function alPartidos(now = Date.now()) {
     )
     .sort((a, b) => a.start - b.start)
     .slice(0, 6)
-    .map((g) => {
-      const f = g.f,
-        lineas = [];
-      let apoyo = 0;
-      for (const x of g.markets.filter((y) => marketIsActive(y.m, y.coupons, open))) {
-        const t = crestNorm((x.m.market || "") + " " + (x.m.pick || ""));
-        const li = parseLine(x.m, x.f),
-          bet = parsePlayerBet(x.m, x.f),
-          id = marketKey(x.f, x.m).slice(0, 160),
-          texto = shortMarket(x.m, x.f);
-        if (li && !/mitad|tiempo|half/.test(t)) {
-          const lado = li.player ? null : marketSide(x.m, x.f);
-          if (lado !== "?")
-            lineas.push({
-              id,
-              texto,
-              cat: li.cat,
-              dir: li.dir,
-              line: li.line,
-              lado: lado === "home" || lado === "away" ? lado : null,
-              jugador: li.player?.name || null,
-            });
-        } else if (bet) lineas.push({ id, texto, cat: "jugador", dir: "over", line: 0, jugador: bet.name });
-        apoyo += rxRespaldo(x.m, x.f, "p1") - rxRespaldo(x.m, x.f, "p2");
+    .map((g) => alArmar(g, open));
+}
+
+// V74 · Con las notificaciones del teléfono activadas, el servidor revisa tus partidos aunque KAL esté cerrada.
+const alPushActivo = () =>
+  alTipos().activo &&
+  alertCfg().enabled &&
+  typeof pushSupported === "function" &&
+  pushSupported() &&
+  Notification.permission === "granted";
+// Cada partido de los avisos de siempre lleva también lo que el servidor necesita para revisarlo en vivo.
+if (typeof upcomingMatches === "function") {
+  const alUpcomingOriginal = upcomingMatches;
+  upcomingMatches = function () {
+    const ms = alUpcomingOriginal();
+    if (!alTipos().activo) return ms;
+    const open = openCouponIds(),
+      extra = new Map();
+    agendaGroups().groups.forEach((g) => {
+      if (g.pending && g.start) {
+        const p = alArmar(g, open);
+        extra.set(p.id, p);
       }
-      return {
-        id: fixtureKey(f).slice(0, 120),
-        home: f.home,
-        away: f.away,
-        date: scheduleISO(f),
-        kickoff: g.start.toISOString(),
-        apuesta: apoyo > 0 ? "home" : apoyo < 0 ? "away" : null,
-        lineas,
-      };
     });
+    const conVivo = (p) => ({
+      home: p.home,
+      away: p.away,
+      date: p.date,
+      apuesta: p.apuesta,
+      lineas: p.lineas,
+    });
+    const lista = ms.map((m) => (extra.has(m.id) ? { ...m, vivo: conVivo(extra.get(m.id)) } : m));
+    // Al guardar en el servidor también van los partidos ya en juego (si no, dejaría de seguirlos a mitad).
+    if (alIncluirEnJuego) {
+      const ya = new Set(lista.map((m) => m.id)),
+        now = Date.now();
+      for (const p of extra.values()) {
+        const t = Date.parse(p.kickoff);
+        if (ya.has(p.id) || now < t || now > t + 210 * 60000) continue;
+        lista.push({
+          id: p.id,
+          name: p.home + " vs " + p.away,
+          title: p.home + " vs " + p.away,
+          body: "",
+          kickoff: p.kickoff,
+          start: new Date(t),
+          vivo: conVivo(p),
+        });
+      }
+    }
+    return lista;
+  };
+}
+let alIncluirEnJuego = false;
+if (typeof syncAlerts === "function") {
+  const alSyncOriginal = syncAlerts;
+  syncAlerts = async function (force) {
+    alIncluirEnJuego = true;
+    try {
+      return await alSyncOriginal(force);
+    } finally {
+      alIncluirEnJuego = false;
+    }
+  };
+}
+if (typeof postAlerts === "function") {
+  const alPostOriginal = postAlerts;
+  postAlerts = function (body) {
+    if (body?.accion === "guardar") {
+      const t = alTipos();
+      body = { ...body, vivo: { activo: t.activo, tipos: t } };
+    }
+    return alPostOriginal(body);
+  };
+}
+// Trae del servidor los avisos que ya te llegaron al teléfono (para el historial y la 🔔).
+async function alSincHistorial() {
+  if (!alPushActivo()) return 0;
+  try {
+    const sub = await pushSubscription(false);
+    if (!sub) return 0;
+    const d = await postAlerts({ accion: "historial", endpoint: sub.endpoint });
+    const hist = alLeer(AL_HIST_KEY, []) || [],
+      ya = new Set(hist.map((x) => x.at + "|" + x.titulo));
+    const nuevos = (d.historial || [])
+      .filter((x) => !ya.has(x.at + "|" + x.titulo))
+      .map((x) => ({ ...x, visto: false, telefono: true }));
+    if (!nuevos.length) return 0;
+    alGuardar(AL_HIST_KEY, [...nuevos, ...hist].sort((a, b) => b.at - a.at).slice(0, 40));
+    alBadge();
+    return nuevos.length;
+  } catch {
+    return 0;
+  }
 }
 
 let alOcupado = false,
@@ -93,6 +189,11 @@ let alOcupado = false,
 async function alRevisar(forzar = false) {
   const t = alTipos();
   if (!t.activo || alOcupado || (document.hidden && !forzar)) return { n: 0, omitido: true };
+  if (alPushActivo()) {
+    // Las revisa el servidor y llegan como notificación; aquí solo se trae el historial.
+    if (!forzar) return { n: 0, omitido: true };
+    return { n: alPartidos().length, eventos: await alSincHistorial(), telefono: true };
+  }
   const ps = alPartidos();
   if (!ps.length) return { n: 0 };
   alOcupado = true;
@@ -196,7 +297,7 @@ function alVivoHtml() {
     });
   const tipos = AL_TIPOS.map(
     ([k, lab, nota]) =>
-      `<label class="check"><input type="checkbox" data-al-tipo="${k}"${t[k] ? " checked" : ""}${t.activo ? "" : " disabled"}> ${esc(lab)}${nota ? ` <small class="muted">(${esc(nota)})</small>` : ""}</label>`,
+      `<label class="check"><input type="checkbox" data-al-tipo="${k}"${t[k] ? " checked" : ""}${t.activo ? "" : " disabled"}> <span>${esc(lab)}${nota ? `<small class="muted al-nota">${esc(nota)}</small>` : ""}</span></label>`,
   ).join("");
   const lista = hist.length
     ? `<ul class="al-hist">${hist
@@ -213,7 +314,12 @@ function alVivoHtml() {
   return `<div class="al-vivo" id="alVivo"><h4>⚽ Avisos durante el partido</h4>
     <label class="check"><input type="checkbox" data-al-tipo="activo"${t.activo ? " checked" : ""}> Revisar mis partidos en vivo (ESPN, gratis)</label>
     <div class="al-tipos">${tipos}</div>
-    <p class="small muted">Funcionan mientras KAL está abierta: cada 2 minutos se revisan solo tus partidos con mercados pendientes, desde 90 min antes hasta el final. Si un dato no lo publica ESPN (por ejemplo, córners de una liga pequeña), ese aviso no se da.</p>
+    ${
+      alPushActivo()
+        ? '<p class="notice ok">📲 Te llegan como notificación del teléfono aunque KAL esté cerrada: el servidor revisa tus partidos en juego cada 5 minutos.</p>'
+        : '<p class="small muted">Funcionan mientras KAL está abierta (cada 2 minutos). Para recibirlos con KAL cerrada, activa arriba «🔔 Activar avisos en este teléfono».</p>'
+    }
+    <p class="small muted">Solo se revisan tus partidos con mercados pendientes, desde 90 min antes hasta el final. Si un dato no lo publica ESPN (por ejemplo, córners de una liga pequeña), ese aviso no se da.</p>
     <p class="small muted">💱 Cambios de cuota: no hay una fuente gratis y confiable de cuotas en vivo, así que ese aviso no está disponible.</p>
     <div class="row"><button type="button" class="btn sm" data-al-revisar>↻ Revisar ahora</button><span class="small muted al-ultima">${esc(ultima)}</span></div>
     <h4>🗂️ Historial de avisos</h4>${lista}</div>`;
@@ -236,6 +342,7 @@ document.addEventListener("change", (e) => {
   t[c.dataset.alTipo] = c.checked;
   alGuardar(AL_TIPOS_KEY, t);
   renderAlertsBox();
+  if (typeof syncAlerts === "function") syncAlerts(true).catch(() => {});
 });
 document.addEventListener("click", async (e) => {
   if (!e.target.closest("[data-al-revisar]")) return;
@@ -253,13 +360,18 @@ document.addEventListener("click", async (e) => {
           ? "Ahora no hay partidos tuyos por empezar o en juego."
           : r.eventos
             ? r.eventos + " aviso(s) nuevo(s)."
-            : "Revisado: nada nuevo por ahora.",
+            : r.telefono
+              ? "Los avisos te llegan al teléfono; no hay nuevos en el historial."
+              : "Revisado: nada nuevo por ahora.",
   );
 });
 setInterval(() => alRevisar(), AL_CADA);
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && (!alUltima?.at || Date.now() - alUltima.at > 60000)) alRevisar();
+  if (document.hidden) return;
+  if (alPushActivo()) alSincHistorial();
+  else if (!alUltima?.at || Date.now() - alUltima.at > 60000) alRevisar();
 });
+setTimeout(alSincHistorial, 4000);
 // Primera revisión unos segundos después de abrir (la app termina de cargar antes).
 setTimeout(alBadge, 1500);
 setTimeout(() => alRevisar(), 15000);

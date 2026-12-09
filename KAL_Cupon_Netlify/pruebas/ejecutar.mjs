@@ -644,7 +644,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "73");
+        localStorage.setItem("kal_version_vista", "74");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -10976,6 +10976,60 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   check("no cambia nada de tus cupones", (await page.evaluate(() => JSON.stringify(db.coupons))) === cupones);
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
+
+  // V74 · Con las notificaciones del teléfono activadas los revisa el servidor: la app no consulta (no hay dobles).
+  const t2 = await open(db1, { init: "push" });
+  const pg = t2.page;
+  await pg.evaluate(async () => {
+    await Notification.requestPermission();
+    localStorage.setItem("kal_alerts_v1", JSON.stringify({ enabled: true, lead: 15, alStart: true }));
+  });
+  const antesV = seen.filter((x) => x.startsWith("vivo:")).length;
+  const m74 = await pg.evaluate(async () => {
+    const r = await alRevisar();
+    let enviado = null;
+    const f0 = window.fetch;
+    window.fetch = async (u, init) => {
+      if (init?.method !== "POST")
+        return new Response(
+          JSON.stringify({
+            publicKey:
+              "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U",
+          }),
+        );
+      enviado = JSON.parse(init.body);
+      return new Response("{}", { status: 200 });
+    };
+    await syncAlerts(true);
+    window.fetch = f0;
+    return {
+      push: alPushActivo(),
+      r,
+      vivo: enviado?.vivo,
+      partido: enviado?.matches?.find((x) => x.vivo?.home === "Girona")?.vivo,
+    };
+  });
+  check(
+    "V74 · con notificaciones: la app no consulta en vivo y manda al servidor tus avisos elegidos y tus líneas",
+    m74.push &&
+      m74.r.omitido &&
+      seen.filter((x) => x.startsWith("vivo:")).length === antesV &&
+      m74.vivo?.activo === true &&
+      m74.vivo?.tipos?.roja === true &&
+      m74.partido?.apuesta === "away" &&
+      m74.partido?.lineas?.some((x) => x.cat === "goles"),
+    JSON.stringify(m74).slice(0, 500),
+  );
+  await tap(pg, "#bellBtn");
+  await pg.waitForSelector("#alVivo", { timeout: 5000 });
+  const txt74 = await pg.$eval("#alVivo", (e) => e.innerText.replace(/\s+/g, " "));
+  check(
+    "V74 · Ajustes dice que llegan como notificación aunque KAL esté cerrada",
+    /aunque KAL esté cerrada: el servidor revisa tus partidos en juego cada 5 minutos/.test(txt74),
+    txt74.slice(0, 300),
+  );
+  check("V74 · sin errores", !pg.errors.length, pg.errors.join(" | "));
+  await t2.ctx.close();
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------
@@ -11679,13 +11733,133 @@ section("16. Cloudflare: notificaciones, avisos y el servidor real (workerd)");
     "avisos: 'Empezó' a la hora del partido",
     pushes.length === 1 && /Empezó/.test(pushes[0].payload.title),
   );
-  await enviarAvisos(store, fakeSend, now + 4 * 3600000);
+  await enviarAvisos(store, fakeSend, now + 5 * 3600000);
   check(
-    "avisos: limpia partidos de hace más de 3 horas",
+    "avisos: limpia partidos de hace más de 4 horas (V74: se siguen hasta el final)",
     (await store.get((await store.list("sub/"))[0])).matches.length === 0,
   );
   const pr = await call({ accion: "prueba", subscription: sub });
   check("avisos: notificación de prueba", pr.status === 200 && pushes.at(-1).payload.tag === "kal-prueba");
+
+  // V74 · Avisos durante el partido desde la tarea programada (ESPN simulado).
+  {
+    const ko = Date.now() - 71 * 60000;
+    // Cachés en memoria de ESPN de otras pruebas: se vacían para que este partido simulado se busque de cero.
+    globalThis.__kalEstadisticas?.clear();
+    globalThis.__kalVivo?.clear();
+    const espnLlamadas = [];
+    const espnFalso = async (u) => {
+      espnLlamadas.push(String(u));
+      if (/scoreboard/.test(u))
+        return new Response(
+          JSON.stringify({
+            events: [
+              {
+                id: "888",
+                date: new Date(ko).toISOString(),
+                competitions: [
+                  {
+                    status: { type: { state: "in", completed: false } },
+                    competitors: [
+                      { homeAway: "home", team: { displayName: "Sevilla FC", shortDisplayName: "Sevilla" } },
+                      { homeAway: "away", team: { displayName: "Real Betis", shortDisplayName: "Betis" } },
+                    ],
+                  },
+                ],
+              },
+            ],
+          }),
+        );
+      return new Response(
+        JSON.stringify({
+          header: {
+            id: "888",
+            competitions: [
+              {
+                status: { type: { state: "in", completed: false, shortDetail: "71'" } },
+                competitors: [
+                  { homeAway: "home", score: "2", team: { id: "1", displayName: "Sevilla FC" } },
+                  { homeAway: "away", score: "1", team: { id: "2", displayName: "Real Betis" } },
+                ],
+              },
+            ],
+          },
+          boxscore: {
+            teams: [
+              { team: { id: "1" }, statistics: [{ name: "redCards", displayValue: "0" }] },
+              { team: { id: "2" }, statistics: [{ name: "redCards", displayValue: "1" }] },
+            ],
+          },
+          rosters: [],
+          keyEvents: [],
+        }),
+      );
+    };
+    const fecha = new Date(ko).toISOString().slice(0, 10);
+    const partido = {
+      id: "sb",
+      title: "Sevilla vs Betis",
+      kickoff: new Date(ko).toISOString(),
+      vivo: {
+        home: "Sevilla",
+        away: "Betis",
+        date: fecha,
+        apuesta: "away",
+        lineas: [{ id: "g", texto: "Más de 2.5 goles", cat: "goles", dir: "over", line: 2.5 }],
+      },
+    };
+    // Sin «vivo.activo» no se consulta a ESPN.
+    await call({ accion: "guardar", subscription: sub, lead: 15, matches: [partido] });
+    pushes.length = 0;
+    let rv = await enviarAvisos(store, fakeSend, Date.now(), espnFalso);
+    check(
+      "V74 · avisos en vivo apagados: la tarea programada no consulta a ESPN",
+      rv.revisados === 0 && espnLlamadas.length === 0 && !pushes.length,
+      JSON.stringify(rv),
+    );
+    await call({
+      accion: "guardar",
+      subscription: sub,
+      lead: 15,
+      matches: [partido],
+      vivo: { activo: true, tipos: { roja: false } },
+    });
+    rv = await enviarAvisos(store, fakeSend, Date.now(), espnFalso);
+    const titulos = pushes.map((x) => x.payload.title).join(" | ");
+    const rec = await store.get((await store.list("sub/"))[0]);
+    check(
+      "V74 · con KAL cerrada: la tarea programada revisa el partido en ESPN y manda los avisos que elegiste",
+      rv.revisados === 1 &&
+        /Línea alcanzada/.test(titulos) &&
+        /va en contra de tu apuesta/.test(titulos) &&
+        !/Roja/.test(titulos) &&
+        rec.matches[0].vivoEstado.espnId === "888" &&
+        rec.vivoHist.length === 2,
+      titulos + " · " + JSON.stringify(rv),
+    );
+    pushes.length = 0;
+    const antes = espnLlamadas.filter((u) => /scoreboard/.test(u)).length;
+    await enviarAvisos(store, fakeSend, Date.now() + 60000, espnFalso);
+    check(
+      "V74 · no repite avisos y ya no vuelve a buscar el partido (recuerda su id de ESPN)",
+      !pushes.length && espnLlamadas.filter((u) => /scoreboard/.test(u)).length === antes,
+      JSON.stringify(pushes),
+    );
+    await call({
+      accion: "guardar",
+      subscription: sub,
+      lead: 15,
+      matches: [partido],
+      vivo: { activo: true, tipos: { roja: false } },
+    });
+    const hs = await (await call({ accion: "historial", endpoint: sub.endpoint })).json();
+    const rec2 = await store.get((await store.list("sub/"))[0]);
+    check(
+      "V74 · al volver a guardar se conserva lo ya avisado, y el historial se puede pedir",
+      hs.historial.length === 2 && rec2.matches[0].vivoEstado.espnId === "888",
+      JSON.stringify(hs),
+    );
+  }
 
   // Servidor real de Cloudflare (workerd) con wrangler dev: archivos, rutas, Analista y tarea programada
   const { spawn } = await import("node:child_process");

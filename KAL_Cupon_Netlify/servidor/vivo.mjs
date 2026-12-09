@@ -194,7 +194,7 @@ async function resumenVivo(id, { store, fetchImpl }) {
   return r;
 }
 
-function limpiarPartido(p) {
+export function limpiarPartido(p) {
   if (!p || typeof p !== "object") return null;
   const home = texto(p.home, 80),
     away = texto(p.away, 80),
@@ -233,7 +233,10 @@ export async function revisarPartido(
 ) {
   if (ahora < p.kickoff - ANTES || ahora > p.kickoff + DESPUES)
     return { id: p.id, disponible: false, motivo: "fuera de horario", eventos: [], nuevo: previo || {} };
-  const m = await buscarEspn(p.home, p.away, p.date, fetchImpl);
+  // El partido de ESPN se busca una vez; luego se recuerda su id en el estado.
+  const m = previo?.espnId
+    ? { m: { id: String(previo.espnId) }, swapped: !!previo.espnSwap }
+    : await buscarEspn(p.home, p.away, p.date, fetchImpl);
   if (!m)
     return {
       id: p.id,
@@ -244,6 +247,8 @@ export async function revisarPartido(
     };
   const d = orientar(await resumenVivo(m.m.id, { store, fetchImpl }), m.swapped);
   const { eventos, nuevo } = detectar(previo, d, p, tipos);
+  nuevo.espnId = String(m.m.id);
+  nuevo.espnSwap = !!m.swapped;
   const g = (x) => (x?.goles == null ? null : x.goles);
   return {
     id: p.id,

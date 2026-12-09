@@ -218,7 +218,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(
       enviarAvisos(almacen(env)).then((r) =>
-        console.log(`avisos: ${r.telefonos} teléfono(s), ${r.enviados} aviso(s) enviados`),
+        console.log(`avisos: ${r.telefonos} teléfono(s), ${r.revisados} en vivo, ${r.enviados} aviso(s) enviados`),
       ),
     );
   },

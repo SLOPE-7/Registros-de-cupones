@@ -2,6 +2,7 @@
 // pero con el almacenamiento de Cloudflare (un Durable Object) y Web Push hecho con WebCrypto.
 // `store` es cualquier objeto con: get(clave), put(clave, valor), delete(clave), list(prefijo) → [claves].
 import { generateVapidKeys, sendWebPush } from "./webpush.mjs";
+import { limpiarPartido, revisarPartido, TIPOS } from "../servidor/vivo.mjs";
 
 const headers = {
   "content-type": "application/json; charset=utf-8",
@@ -54,6 +55,9 @@ async function pushOptions(store) {
 //   POST {accion:"guardar", subscription, matches, lead, alStart}
 //   POST {accion:"prueba", subscription}
 //   POST {accion:"borrar", endpoint}
+//   POST {accion:"historial", endpoint}  → avisos en vivo enviados a ese teléfono (V74)
+// V74 · "guardar" acepta también vivo: { activo, tipos } y, en cada partido, vivo: { home, away, date, apuesta, lineas }:
+// la tarea programada revisa esos partidos en ESPN y manda los avisos de /api/vivo aunque KAL esté cerrada.
 export async function avisosHandler(request, store, send = sendWebPush) {
   try {
     const origin = new URL(request.url).origin;
@@ -67,6 +71,11 @@ export async function avisosHandler(request, store, send = sendWebPush) {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object") return reply(400, { error: "Solicitud no válida." });
 
+    if (body.accion === "historial") {
+      if (typeof body.endpoint !== "string") return reply(400, { error: "Falta el teléfono." });
+      const rec = await store.get(await subKey(body.endpoint));
+      return reply(200, { historial: rec?.vivoHist || [] });
+    }
     if (body.accion === "borrar") {
       if (typeof body.endpoint === "string") await store.delete(await subKey(body.endpoint));
       return reply(200, { ok: true });
@@ -104,12 +113,13 @@ export async function avisosHandler(request, store, send = sendWebPush) {
           if (
             !m?.id ||
             !Number.isFinite(kickoff) ||
-            kickoff < now - 3 * 3600000 ||
+            kickoff < now - 4 * 3600000 ||
             kickoff > now + 8 * 86400000
           )
             return null;
           const old = sent.get(String(m.id));
           const sameTime = old && old.kickoff === kickoff;
+          const vivo = m.vivo ? limpiarPartido({ ...m.vivo, id: m.id, kickoff: m.kickoff }) : null;
           return {
             id: clean(m.id, 120),
             title: clean(m.title, 120),
@@ -117,14 +127,31 @@ export async function avisosHandler(request, store, send = sendWebPush) {
             kickoff,
             preSent: !!(sameTime && old.preSent),
             startSent: !!(sameTime && old.startSent),
+            ...(vivo
+              ? {
+                  vivo: {
+                    home: vivo.home,
+                    away: vivo.away,
+                    date: vivo.date,
+                    apuesta: vivo.apuesta,
+                    lineas: vivo.lineas,
+                  },
+                  vivoEstado: old?.vivoEstado || {},
+                }
+              : {}),
           };
         })
         .filter(Boolean);
+      const vivoTipos = {};
+      TIPOS.forEach((t) => (vivoTipos[t] = body.vivo?.tipos?.[t] !== false));
       await store.put(key, {
         subscription: body.subscription,
         lead,
         alStart: body.alStart !== false,
         matches,
+        vivoActivo: body.vivo?.activo === true,
+        vivoTipos,
+        vivoHist: previous.vivoHist || [],
         updated: now,
       });
       return reply(200, { ok: true, partidos: matches.length });
@@ -136,10 +163,14 @@ export async function avisosHandler(request, store, send = sendWebPush) {
 }
 
 // Tarea programada (cada 5 minutos): envía "Empieza en N min" y "Empezó", y limpia lo viejo.
-export async function enviarAvisos(store, send = sendWebPush, now = Date.now()) {
+// V74 · Además, con vivoActivo, revisa en ESPN los partidos en juego (máximo VIVO_POR_VUELTA por vuelta) y manda
+// los avisos de /api/vivo (alineación, roja, línea, en contra, resultado). Un error de ESPN no frena lo demás.
+const VIVO_POR_VUELTA = 8;
+export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), fetchImpl = fetch) {
   const keys = await store.list("sub/");
   let opts = null,
-    enviados = 0;
+    enviados = 0,
+    revisados = 0;
   for (const key of keys) {
     const rec = await store.get(key);
     if (!rec?.subscription) {
@@ -188,16 +219,63 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now()) 
         if (r === "ok") enviados++;
       }
     }
+    // Avisos durante el partido.
+    if (!gone && rec.vivoActivo)
+      for (const m of rec.matches || []) {
+        if (gone || revisados >= VIVO_POR_VUELTA) break;
+        if (!m.vivo || now < m.kickoff - 90 * 60000 || now > m.kickoff + 210 * 60000) continue;
+        revisados++;
+        let r;
+        try {
+          r = await revisarPartido(
+            { ...m.vivo, id: m.id, kickoff: m.kickoff },
+            m.vivoEstado,
+            rec.vivoTipos || {},
+            {
+              store,
+              fetchImpl,
+              ahora: now,
+            },
+          );
+        } catch {
+          continue;
+        }
+        if (!r.disponible) continue;
+        m.vivoEstado = r.nuevo;
+        changed = true;
+        for (const [i, ev] of r.eventos.entries()) {
+          opts = opts || (await pushOptions(store));
+          const res = await send(
+            rec.subscription,
+            {
+              title: ev.titulo,
+              body: ev.texto,
+              tag: `kal-vivo-${m.id}-${ev.tipo}-${now}-${i}`,
+              url: "/?vista=calendar",
+            },
+            opts,
+          );
+          if (res === "gone") {
+            gone = true;
+            break;
+          }
+          if (res === "ok") enviados++;
+          rec.vivoHist = [
+            { tipo: ev.tipo, titulo: ev.titulo, texto: ev.texto, at: now + i },
+            ...(rec.vivoHist || []),
+          ].slice(0, 30);
+        }
+      }
     if (gone) {
       await store.delete(key);
       continue;
     }
-    const kept = (rec.matches || []).filter((m) => m.kickoff > now - 3 * 3600000);
+    const kept = (rec.matches || []).filter((m) => m.kickoff > now - 4 * 3600000);
     if (kept.length !== (rec.matches || []).length) {
       rec.matches = kept;
       changed = true;
     }
     if (changed) await store.put(key, rec);
   }
-  return { telefonos: keys.length, enviados };
+  return { telefonos: keys.length, enviados, revisados };
 }

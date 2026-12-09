@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "73";
+const APP_VERSION = "74";
 const NOVEDADES = [
+  {
+    v: "74",
+    titulo: "📲 Avisos del partido con KAL cerrada",
+    items: [
+      "Si tienes activadas las notificaciones del teléfono (Ajustes → 🔔 Avisos), los avisos durante el partido te llegan aunque KAL esté cerrada: el servidor revisa tus partidos en juego cada 5 minutos.",
+      "Alineaciones, jugador fuera del once, roja, línea alcanzada o pasada, partido en contra de tu apuesta y resultado oficial: los mismos que eliges en Ajustes.",
+      "Lo que te llega al teléfono aparece también en el historial y en la campana 🔔. Así no recibes el mismo aviso dos veces.",
+    ],
+  },
   {
     v: "73",
     titulo: "🔔 Avisos durante el partido",

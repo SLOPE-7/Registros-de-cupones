@@ -2314,3 +2314,13 @@ body:not([data-view="seguimiento"]) #segBar {
 .al-hist small {
   color: var(--muted);
 }
+.al-tipos label.check {
+  align-items: flex-start;
+}
+.al-tipos input {
+  flex: none;
+}
+.al-nota {
+  display: block;
+  font-size: 11px;
+}
