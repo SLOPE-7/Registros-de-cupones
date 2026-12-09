@@ -493,11 +493,16 @@ function v65MarketKpis() {
 // (La selección múltiple → IA ya existe: se marcan las casillas y abajo aparece «🤖 Analizar con la IA».)
 
 // ---------- Pantalla de carga ----------
-// V85 · La jugada del GIF (tiro, gol, festejo y ✓ en la libreta) cuadro a cuadro con CSS; dura ~2,8 s y se salta
-// tocando la pantalla. En pruebas automáticas o con «reducir movimiento», lo mínimo.
+// V86 · La jugada del GIF (tiro, gol, festejo y ✓ en la libreta) cuadro a cuadro.
+// - La animación empieza cuando los 9 cuadros ya están cargados (en el iPhone, la primera vez, se quedaba en el
+//   primer cuadro o solo se veía el fondo borroso). Si tardan más de 1,5 s, no se espera la animación.
+// - Se entra cuando TUS DATOS ya están cargados (antes se veía un instante Inicio en 0 mientras llegaban del
+//   almacenamiento grande) y la jugada terminó; tocar la pantalla la salta. Tope: 7 s pase lo que pase.
 {
-  const sp = $("splash");
+  const sp = $("splash"),
+    t0 = performance.now();
   let listo = false,
+    datos = false,
     saltar = false,
     fuera = false,
     fin = false;
@@ -508,25 +513,55 @@ function v65MarketKpis() {
     el.classList.add("is-leaving");
     setTimeout(() => el.remove(), 420);
   };
-  // Se espera a que se vea el último cuadro (✓ en la libreta) medio segundo; tope 5 s por si algo falla.
   const intentar = () => {
-    if (listo && (fin || saltar)) quitar();
+    if (listo && datos && (fin || saltar)) quitar();
   };
-  sp?.querySelector(".f9")?.addEventListener("animationend", () =>
-    setTimeout(() => ((fin = true), intentar()), 500),
-  );
-  setTimeout(() => ((fin = true), intentar()), 5000);
-  sp?.addEventListener("click", () => {
-    saltar = true;
-    intentar();
-  });
+  if (sp?.classList.contains("sp85")) {
+    const imgs = [...sp.querySelectorAll(".sp85-f")];
+    const carga = (im) =>
+      im.complete && im.naturalWidth
+        ? Promise.resolve()
+        : new Promise((ok) => {
+            im.addEventListener("load", ok, { once: true });
+            im.addEventListener("error", ok, { once: true });
+          });
+    Promise.all(imgs.map(carga)).then(() => {
+      if (fuera || fin) return;
+      sp.classList.add("go");
+      sp.querySelector(".f9")?.addEventListener(
+        "animationend",
+        () => setTimeout(() => ((fin = true), intentar()), 450),
+        { once: true },
+      );
+    });
+    // Sin los cuadros a tiempo no se hace esperar a nadie.
+    setTimeout(() => {
+      if (!sp.classList.contains("go")) {
+        fin = true;
+        intentar();
+      }
+    }, 1500);
+    setTimeout(() => ((fin = true), (datos = true), (listo = true), quitar()), 7000);
+    sp.addEventListener("click", () => {
+      saltar = true;
+      intentar();
+    });
+  }
   hideSplash = function () {
     if (!$("splash")) return;
     if (navigator.webdriver || REDUCED_MOTION() || !sp?.classList.contains("sp85")) {
-      setTimeout(quitar, Math.max(0, 600 - performance.now()));
+      setTimeout(quitar, Math.max(0, 600 - (performance.now() - t0)));
       return;
     }
     listo = true;
-    intentar();
+    // Espera a que lleguen los cupones guardados (recoverFromMirror en el arranque).
+    const esperar = () => {
+      if (typeof kalDbPending === "undefined" || !kalDbPending) {
+        datos = true;
+        return intentar();
+      }
+      setTimeout(esperar, 120);
+    };
+    esperar();
   };
 }

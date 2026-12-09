@@ -2583,6 +2583,11 @@ body:not([data-view="seguimiento"]) #segBar {
   color: #fff;
 }
 
+/* V86 · El botón grande «Registrar nuevo cupón» de Inicio estorbaba: se queda el acceso «Nuevo cupón». */
+#view-home .big-new {
+  display: none !important;
+}
+
 /* V85 · ✅ Ganados y ❌ Perdidos (pantalla aparte) y resumen en Inicio */
 .hp-ganados {
   margin: 12px 0 4px;
@@ -3013,7 +3018,7 @@ body:not([data-view="seguimiento"]) #segBar {
   overflow: hidden;
   background: #020905;
   /* La seguridad (se quita sola si la app fallara) va después de toda la jugada. */
-  animation: kal-splash-safety 0.4s ease 6s forwards;
+  animation: kal-splash-safety 0.4s ease 8s forwards;
 }
 .sp85 .sp85-bg {
   position: absolute;
@@ -3035,38 +3040,44 @@ body:not([data-view="seguimiento"]) #segBar {
   height: 100%;
   object-fit: cover;
   opacity: 0;
+}
+/* Antes de que carguen todos los cuadros se ve el primero, quieto; con «go» corre la jugada. */
+.sp85 .f1 {
+  opacity: 1;
+}
+.sp85.go .sp85-f {
   animation: sp85-in 0.16s ease forwards;
 }
-.sp85 .f1 {
+.sp85.go .f1 {
   animation-delay: 0s;
 }
-.sp85 .f2 {
-  animation-delay: 0.28s;
+.sp85.go .f2 {
+  animation-delay: 0.24s;
 }
-.sp85 .f3 {
-  animation-delay: 0.56s;
+.sp85.go .f3 {
+  animation-delay: 0.48s;
 }
-.sp85 .f4 {
-  animation-delay: 0.84s;
+.sp85.go .f4 {
+  animation-delay: 0.72s;
 }
-.sp85 .f5 {
-  animation-delay: 1.12s;
+.sp85.go .f5 {
+  animation-delay: 0.96s;
 }
-.sp85 .f6 {
-  animation-delay: 1.45s;
+.sp85.go .f6 {
+  animation-delay: 1.25s;
   animation-name: sp85-zoom;
-  animation-duration: 0.35s;
+  animation-duration: 0.32s;
 }
-.sp85 .f7 {
-  animation-delay: 1.9s;
+.sp85.go .f7 {
+  animation-delay: 1.65s;
 }
-.sp85 .f8 {
-  animation-delay: 2.15s;
+.sp85.go .f8 {
+  animation-delay: 1.88s;
 }
-.sp85 .f9 {
-  animation-delay: 2.4s;
+.sp85.go .f9 {
+  animation-delay: 2.1s;
   animation-name: sp85-zoom;
-  animation-duration: 0.3s;
+  animation-duration: 0.32s;
 }
 .sp85 .sp85-skip {
   position: absolute;

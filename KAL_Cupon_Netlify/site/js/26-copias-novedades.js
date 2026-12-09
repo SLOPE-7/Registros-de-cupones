@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "85";
+const APP_VERSION = "86";
 const NOVEDADES = [
+  {
+    v: "86",
+    titulo: "🛠️ Pantalla de carga arreglada",
+    items: [
+      "La jugada empieza cuando ya cargaron todas las imágenes (antes, en el iPhone, se quedaba en el primer cuadro o solo se veía el fondo borroso).",
+      "Se entra cuando tus cupones ya están cargados: ya no se ve un momento Inicio en 0.",
+      "Si algo tarda, no te hace esperar: como mucho 7 segundos, y tocando la pantalla entras antes.",
+      "Quitado de Inicio el botón grande «Registrar nuevo cupón». Sigue el acceso «🧾 Nuevo cupón» de Inicio.",
+    ],
+  },
   {
     v: "85",
     titulo: "✅ Ganados y perdidos · nueva pantalla de carga",

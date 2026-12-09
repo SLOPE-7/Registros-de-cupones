@@ -671,7 +671,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "85");
+        localStorage.setItem("kal_version_vista", "86");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -12052,6 +12052,31 @@ section("67. V85 · ✅ Ganados y ❌ Perdidos: pantalla aparte con partidos ple
     "🎬 la pantalla de carga usa los 9 cuadros de la jugada y quedan guardados para usar sin conexión",
     cuadros.every((c) => html.includes(c) && sw.includes("/" + c) && fs.existsSync(path.join(SITE, c))),
   );
+}
+
+section("68. V86 · Pantalla de carga que no se traba y sin el botón grande de Inicio");
+{
+  const css = fs.readFileSync(path.join(SITE, "css/24-diseno-v65.css"), "utf8"),
+    js = fs.readFileSync(path.join(SITE, "js/55-diseno-v65.js"), "utf8");
+  check(
+    "la jugada solo corre cuando cargaron los cuadros (clase go) y la entrada espera tus datos, con tope de 7 s",
+    /\.sp85\.go \.sp85-f/.test(css) &&
+      /\.sp85\.go \.f9/.test(css) &&
+      /kalDbPending/.test(js) &&
+      /7000/.test(js),
+  );
+  const { ctx, page } = await open(baseDb());
+  const r = await page.evaluate(() => ({
+    oculto: getComputedStyle(document.querySelector("#view-home .big-new")).display === "none",
+    acceso: !!document.querySelector('#homePro .hp-tile[data-view="new"]'),
+  }));
+  check(
+    "Inicio sin el botón grande «Registrar nuevo cupón»; sigue el acceso «Nuevo cupón»",
+    r.oculto && r.acceso,
+    JSON.stringify(r),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------

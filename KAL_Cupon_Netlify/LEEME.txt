@@ -1055,3 +1055,11 @@ VERSIÓN 85 — GANADOS Y PERDIDOS (pantalla aparte) Y PANTALLA DE CARGA NUEVA (
 - Pantalla de carga: los 9 cuadros del GIF de la persona en site/img/carga/c1..c9.webp (248 KB, en el SHELL del
   service worker). Se muestran con CSS (sin JS) en ~2,4 s; hideSplash espera al último cuadro (+0,5 s, tope 5 s) o se salta tocando. Con
   «reducir movimiento» o en pruebas, lo mínimo. La seguridad que la quita si algo falla pasa a 6 s.
+
+VERSIÓN 86 — PANTALLA DE CARGA ARREGLADA (site/js/55-diseno-v65.js, css/24-diseno-v65.css)
+- En el iPhone la animación CSS empezaba antes de que cargaran los cuadros: se quedaba en el primero o solo se veía
+  el fondo. Ahora .sp85 muestra c1 quieto y la jugada corre al poner la clase "go", cuando cargaron los 9 cuadros.
+  Si no cargan en 1,5 s, no se espera la animación.
+- hideSplash espera además a que lleguen los datos (kalDbPending false; con datos en IndexedDB llegaban después del
+  primer dibujo y se veía Inicio en 0). Tope 7 s (y 8 s la seguridad CSS). Tocar la pantalla la salta.
+- #view-home .big-new oculto (el botón grande «Registrar nuevo cupón»). Queda el acceso «🧾 Nuevo cupón».
