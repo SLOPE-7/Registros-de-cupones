@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "80";
+const APP_VERSION = "81";
 const NOVEDADES = [
+  {
+    v: "81",
+    titulo: "📲 Cupón por código con Atajos del iPhone",
+    items: [
+      "En Nuevo cupón → «🔖 ¿Tienes solo el código?» → «📲 O con Atajos»: los pasos y el botón «📋 Copiar código para Atajos».",
+      "Con el atajo, desde la página de tu casa en Safari: Compartir → Cupón a KAL → escribes el código. Abres KAL y tocas «📋 Cargar cupón copiado».",
+      "Hace lo mismo que el marcador KAL cupón; si algo falla, lo copiado empieza con «ERROR:» y dice el motivo.",
+    ],
+  },
   {
     v: "80",
     titulo: "📱 Ajustes de avisos bien en el teléfono",

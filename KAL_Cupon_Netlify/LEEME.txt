@@ -1013,3 +1013,12 @@ VERSIÓN 80 — AJUSTES DE AVISOS SIN DESBORDE (24-diseno-v65.css, 62-alertas.js
 - Historial: entradas tipo "ausente" con el título antiguo «… no está en el once» muestran .al-viejo (nota de revisar
   la alineación). No se borra nada.
 
+
+
+VERSIÓN 81 — CUPÓN POR CÓDIGO CON ATAJOS (54-reserva.js)
+- rsvAtajo(): el mismo flujo del marcador «KAL cupón» para «Ejecutar JavaScript en página web» de Atajos: el código
+  llega por la variable que el usuario pone en lugar de CODIGO, sin prompt ni botones, y el resultado (el mismo JSON
+  {kal:"reserva",…} que copia el marcador) vuelve con completion(); los errores, como "ERROR: …".
+- En el diálogo «🔖 Cupón por código»: desplegable «📲 O con Atajos» con los pasos y data-rsv-atajo (copia el código).
+  Al volver a KAL, el botón «📋 Cargar cupón copiado» (V59) lo carga.
+

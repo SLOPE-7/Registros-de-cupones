@@ -146,6 +146,61 @@ function rsvBookmarklet() {
   const src = `(async()=>{var I='',C='HN';try{performance.getEntriesByType('resource').some(function(e){var u=e.name;if(!/biahosted/.test(u))return false;var m=u.match(/[?&]integration=([a-z0-9_-]+)/i);if(!m)return false;I=m[1];var c=u.match(/[?&]countryCode=([A-Z]{2})/);if(c)C=c[1];return true})}catch(e){}if(!I){try{var q=[].map.call(document.querySelectorAll('script[src],iframe[src],link[href]'),function(e){return e.src||e.href}).join(' ').match(/biahosted[^ ]*[?&]integration=([a-z0-9_-]+)/i);if(q)I=q[1]}catch(e){}}if(!I){try{var g=JSON.parse(localStorage.getItem('kalAltenar')||'{}');I=g.i||'';C=g.c||C}catch(e){}}if(!I&&/doradobet/.test(location.hostname))I='doradobethonduras';if(!I){alert('KAL: recarga la página de deportes de tu casa y toca el marcador otra vez.');return}try{localStorage.setItem('kalAltenar',JSON.stringify({i:I,c:C}))}catch(e){}var k=prompt('KAL · Código de reserva (ej. M5FB1)');if(!k)return;k=k.trim().toUpperCase().replace(/ +/g,'');try{var r=await fetch('https://sb2betslip-altenar2.biahosted.com/api/Betslip/FindReservedBet?culture=es-ES&timezoneOffset=360&integration='+I+'&deviceType=1&numFormat=en-GB&countryCode='+C+'&key='+encodeURIComponent(k));if(!r.ok)throw new Error('la casa respondió '+r.status);var j=await r.json();var b=j&&j.Result&&j.Result.Betslip;if(typeof b=='string')b=JSON.parse(b);if(!b||!b.selections||!b.selections.length)throw new Error('no encontré ese código');var o=function(x){return{name:(x&&x.name)||'',price:(x&&x.price)||0}},m=function(x){return{name:(x&&x.name)||'',shortName:(x&&x.shortName)||''}};var t=JSON.stringify({kal:'reserva',code:k,casa:I,betslip:{stake:(b.stakes&&b.stakes[0]&&b.stakes[0].value)||0,selections:b.selections.map(function(s){return{event:{name:s.event&&s.event.name,startDate:s.event&&s.event.startDate},competitors:(s.competitors||[]).map(function(c){return{name:c.name}}),championship:{name:s.championship&&s.championship.name},category:{name:s.category&&s.category.name},odd:o(s.odd),market:m(s.market),bbSelections:(s.bbSelections||[]).map(function(x){return{odd:o(x.odd),market:m(x.market)}})}})}});var d=document.createElement('div');d.style.cssText='position:fixed;left:12px;right:12px;bottom:24px;z-index:2147483647;background:#0f172a;color:#fff;padding:16px;border-radius:16px;font:16px system-ui;box-shadow:0 8px 30px #0008;text-align:center';d.innerHTML='<b>Cupón '+k+' listo ('+b.selections.length+' partidos)</b><br><button style="margin-top:10px;font:bold 18px system-ui;padding:12px 18px;border-radius:12px;border:0;background:#f5c542;color:#111">📋 Copiar para KAL</button>';d.querySelector('button').onclick=function(){navigator.clipboard.writeText(t).then(function(){d.innerHTML='✅ Copiado. En KAL → Nuevo cupón, pega en el cuadro.';setTimeout(function(){d.remove()},5000)},function(e){alert('KAL: no se pudo copiar ('+e.message+')')})};document.body.appendChild(d)}catch(e){alert('KAL: '+e.message)}})()`;
   return "javascript:" + src;
 }
+// V81 · Lo mismo que el marcador, para un atajo de Atajos (iPhone) que se lanza desde Compartir en Safari:
+// «Ejecutar JavaScript en página web» no admite prompt ni botones, así que el código lo pide el atajo (variable
+// en lugar de CODIGO) y el resultado vuelve con completion(); el atajo lo copia y en KAL se carga con un toque.
+function rsvAtajo() {
+  return `var k = "CODIGO".trim().toUpperCase().replace(/ +/g, "");
+(async function () {
+  try {
+    var I = "", C = "HN";
+    performance.getEntriesByType("resource").some(function (e) {
+      var m = e.name.match(/biahosted.*[?&]integration=([a-z0-9_-]+)/i);
+      if (!m) return false;
+      I = m[1];
+      var c = e.name.match(/[?&]countryCode=([A-Z]{2})/);
+      if (c) C = c[1];
+      return true;
+    });
+    if (!I) { try { var g = JSON.parse(localStorage.getItem("kalAltenar") || "{}"); I = g.i || ""; C = g.c || C; } catch (e) {} }
+    if (!I && /doradobet/.test(location.hostname)) I = "doradobethonduras";
+    if (!I) return completion("ERROR: abre la página de deportes de tu casa y vuelve a probar.");
+    var r = await fetch("https://sb2betslip-altenar2.biahosted.com/api/Betslip/FindReservedBet?culture=es-ES&timezoneOffset=360&integration=" + I + "&deviceType=1&numFormat=en-GB&countryCode=" + C + "&key=" + encodeURIComponent(k));
+    if (!r.ok) return completion("ERROR: la casa respondió " + r.status);
+    var j = await r.json(), b = j && j.Result && j.Result.Betslip;
+    if (typeof b == "string") b = JSON.parse(b);
+    if (!b || !b.selections || !b.selections.length) return completion("ERROR: no encontré el código " + k);
+    var o = function (x) { return { name: (x && x.name) || "", price: (x && x.price) || 0 }; };
+    var m = function (x) { return { name: (x && x.name) || "", shortName: (x && x.shortName) || "" }; };
+    completion(JSON.stringify({ kal: "reserva", code: k, casa: I, betslip: {
+      stake: (b.stakes && b.stakes[0] && b.stakes[0].value) || 0,
+      selections: b.selections.map(function (s) { return {
+        event: { name: s.event && s.event.name, startDate: s.event && s.event.startDate },
+        competitors: (s.competitors || []).map(function (c) { return { name: c.name }; }),
+        championship: { name: s.championship && s.championship.name },
+        category: { name: s.category && s.category.name },
+        odd: o(s.odd), market: m(s.market),
+        bbSelections: (s.bbSelections || []).map(function (x) { return { odd: o(x.odd), market: m(x.market) }; }),
+      }; }),
+    } }));
+  } catch (e) { completion("ERROR: " + e.message); }
+})();`;
+}
+async function rsvCopiarAtajo() {
+  const code = rsvAtajo();
+  try {
+    await navigator.clipboard.writeText(code);
+    toast("✅ Código del atajo copiado. Pégalo en «Ejecutar JavaScript en página web».");
+  } catch {
+    const ta = $("rsvBmCode");
+    if (ta) {
+      ta.hidden = false;
+      ta.value = code;
+      ta.select();
+    }
+    toast("No pude copiarlo solo: mantén pulsado el cuadro y elige Copiar.");
+  }
+}
 async function rsvCopiarBoton() {
   const code = rsvBookmarklet();
   try {
@@ -199,6 +254,14 @@ function rsvAbrir() {
     "<li>En la casa (en Safari) abre <b>Deportes</b> → menú → <b>Marcadores</b> → <b>KAL cupón</b>.</li>" +
     "<li>Escribe el código → <b>📋 Copiar para KAL</b>.</li>" +
     "<li>En KAL → Nuevo cupón: mantén pulsado el cuadro → <b>Pegar</b>. Se lee solo; toca <b>Guardar cupón</b>.</li></ol>" +
+    '<details class="rsv-atajo"><summary class="small"><b>📲 O con Atajos (sin abrir el marcador)</b></summary>' +
+    '<ol class="small rsv-steps">' +
+    "<li>Atajos → nuevo atajo «Cupón a KAL» → ⓘ → activa <b>Mostrar en hoja de compartir</b> y deja solo <b>Páginas web de Safari</b>.</li>" +
+    "<li>Acción <b>Pedir entrada</b> (Texto): «Código de reserva».</li>" +
+    '<li>Acción <b>Ejecutar JavaScript en página web</b>: toca «Página web» y elige <b>Entrada del atajo</b>. Borra su código y pega este: <button type="button" class="btn sm gold" data-rsv-atajo>📋 Copiar código para Atajos</button></li>' +
+    "<li>En la 1.ª línea borra <b>CODIGO</b> (deja las comillas) y pon ahí la variable <b>Entrada proporcionada</b>.</li>" +
+    "<li>Acciones <b>Copiar al portapapeles</b> (Resultado de JavaScript) y <b>Mostrar notificación</b>.</li></ol>" +
+    '<p class="small muted">Para usarlo: en la casa (Safari) → Compartir → <b>Cupón a KAL</b> → escribe el código. Abre KAL desde su icono y toca <b>📋 Cargar cupón copiado</b>. Si sale «ERROR: …», ahí dice el motivo.</p></details>' +
     '<textarea class="input" id="rsvBmCode" rows="3" hidden readonly></textarea>' +
     '<div class="row share-actions"><button type="button" class="btn" data-rsv-close>Cerrar</button></div></div>';
   document.body.appendChild(w);
@@ -208,6 +271,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("[data-rsv-open]")) rsvAbrir();
   else if (e.target.closest("[data-rsv-close]")) rsvCerrar();
   else if (e.target.closest("[data-rsv-bm]")) rsvCopiarBoton();
+  else if (e.target.closest("[data-rsv-atajo]")) rsvCopiarAtajo();
   else if (e.target.closest("#saveBtn") && rsvPending) {
     // Al guardar, el código queda en el cupón (y aparece al compartirlo).
     const p = rsvPending;

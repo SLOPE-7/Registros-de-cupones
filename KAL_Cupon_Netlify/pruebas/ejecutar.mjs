@@ -651,7 +651,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "80");
+        localStorage.setItem("kal_version_vista", "81");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9773,6 +9773,52 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       bmRes.n === 2,
     JSON.stringify({ ...bmRes, copiado: bmRes.copiado.length }),
   );
+  // V81 · El mismo marcador para Atajos (iPhone): el código lo pone el atajo y el resultado vuelve con completion().
+  const atajo = await page.evaluate(async (envText) => {
+    const f0 = window.fetch,
+      g0 = performance.getEntriesByType;
+    let pedido = "",
+      estado = 200;
+    window.fetch = async (u) => {
+      pedido = String(u);
+      return new Response(envText, { status: estado, headers: { "content-type": "application/json" } });
+    };
+    const correr = (cod) =>
+      new Promise((resolve) => new Function("completion", rsvAtajo().replace("CODIGO", cod))(resolve));
+    performance.getEntriesByType = () => [
+      {
+        name: "https://sb2frontend-altenar2.biahosted.com/api/widget/GetClickableSportMenu?culture=es-ES&integration=catraplayhn&countryCode=HN&period=0",
+      },
+    ];
+    const ok = await correr(" pjoyr ");
+    const pedidoOk = pedido;
+    estado = 403;
+    const prohibido = await correr("PJOYR");
+    estado = 200;
+    performance.getEntriesByType = () => [];
+    localStorage.removeItem("kalAltenar");
+    const sinCasa = await correr("PJOYR");
+    window.fetch = f0;
+    performance.getEntriesByType = g0;
+    const dialogo = (() => {
+      rsvAbrir();
+      const b = !!document.querySelector(".rsv-sheet [data-rsv-atajo]");
+      rsvCerrar();
+      return b;
+    })();
+    return { ok, pedidoOk, prohibido, sinCasa, dialogo, uno: rsvAtajo().split("CODIGO").length - 1 };
+  }, rsvRaw);
+  check(
+    "📲 código para Atajos: con el código del atajo da exactamente lo mismo que el marcador; los errores vuelven como «ERROR: …»",
+    atajo.ok === bmRes.copiado &&
+      /key=PJOYR/.test(atajo.pedidoOk) &&
+      /integration=catraplayhn/.test(atajo.pedidoOk) &&
+      atajo.prohibido === "ERROR: la casa respondió 403" &&
+      /^ERROR: abre la página de deportes/.test(atajo.sinCasa) &&
+      atajo.dialogo &&
+      atajo.uno === 1,
+    JSON.stringify({ ...atajo, ok: atajo.ok.slice(0, 60) }),
+  );
   await view(page, "new");
   await page.evaluate(() => {
     db.houses.push({ id: "hcat", name: "CatraPlay", initial: 0 });
@@ -11580,7 +11626,9 @@ section("64. V80 · Ajustes de avisos sin salirse de la pantalla del teléfono")
       return b.width > 0 && b.right > W + 1;
     });
     const fuera = fueraEls.length;
-    window.__fuera = fueraEls.map((e) => e.tagName + "." + e.className + ":" + Math.round(e.getBoundingClientRect().right));
+    window.__fuera = fueraEls.map(
+      (e) => e.tagName + "." + e.className + ":" + Math.round(e.getBoundingClientRect().right),
+    );
     const notas = [...document.querySelectorAll(".al-hist .al-viejo")].length;
     return { fuera, notas, sw: document.documentElement.scrollWidth, W, cuales: window.__fuera };
   });
