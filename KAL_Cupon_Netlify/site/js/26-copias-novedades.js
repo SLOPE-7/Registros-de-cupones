@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "63";
+const APP_VERSION = "64";
 const NOVEDADES = [
+  {
+    v: "64",
+    titulo: "📊 Marcador en vivo como lista de estadísticas",
+    items: [
+      "En la ficha del partido → Mercados, arriba está el marcador como en la pestaña Final: Goles, Córners y Tarjetas, una fila cada uno, con − y ＋ para el local y para el visitante.",
+      "Debajo de cada fila van tus líneas (+1.5 · 1/2) y en Goles el botón de goleador. Jugadores, 1X2 y Hándicap y Otros quedan abajo.",
+      "Tus apuestas para marcar salen justo debajo de sus botones (antes de «Terminó el partido» y del Analista), y el botón «Goles» de abajo solo aparece si tienes apuestas de goles.",
+    ],
+  },
   {
     v: "63",
     titulo: "🟢 Nuevo diseño «Casa de apuestas»",

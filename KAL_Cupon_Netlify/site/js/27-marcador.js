@@ -548,6 +548,96 @@ function liveBoardHtml(f, part) {
   return html + trackButtonsHtml(fk, f) + "</section>";
 }
 
+// V64 · Marcador como lista de estadísticas (igual que la pestaña 🏁 Final): una fila por dato, el local a la
+// izquierda y el visitante a la derecha, cada uno con − y ＋; el número se toca para escribirlo.
+function statsListHtml(f) {
+  if (currentMatchRef?.draft) return "";
+  const fk = fixtureKey(f),
+    st = statsOf(f),
+    E = esc(fk);
+  const btn = (target, step, txt, label) =>
+    '<button type="button" class="sl-btn' +
+    (step > 0 ? " plus" : "") +
+    '" data-st-step="' +
+    step +
+    '" data-st-fk="' +
+    E +
+    '" data-st-target="' +
+    target +
+    '" aria-label="' +
+    label +
+    '">' +
+    txt +
+    "</button>";
+  const side = (type, s, label) => {
+    const t = type + ":" + s,
+      who = esc(s === "home" ? f.home : f.away);
+    return (
+      '<div class="sl-side sl-' +
+      s +
+      '">' +
+      btn(t, -1, "−", "Restar " + label + " a " + who) +
+      '<button type="button" class="sl-num" data-st-set data-st-fk="' +
+      E +
+      '" data-st-target="' +
+      t +
+      '" aria-label="Escribir ' +
+      label +
+      " de " +
+      who +
+      '">' +
+      teamStat(st, s, type) +
+      "</button>" +
+      btn(t, 1, "＋", "Sumar " + label + " a " + who) +
+      "</div>"
+    );
+  };
+  const row = ([type, label]) => {
+    const h = teamStat(st, "home", type),
+      a = teamStat(st, "away", type),
+      tot = h + a,
+      ph = tot ? Math.round((h / tot) * 100) : 50,
+      lines = linesFor(fk, (k) => k.type === type);
+    return (
+      '<div class="sl-row" data-sl="' +
+      type +
+      '">' +
+      side(type, "home", label.toLowerCase()) +
+      '<div class="sl-mid"><span class="sl-label">' +
+      label +
+      (tot ? " <b>" + tot + "</b>" : "") +
+      '</span><div class="sl-bar"><i class="h" style="width:' +
+      ph +
+      '%"></i><i class="a" style="width:' +
+      (100 - ph) +
+      '%"></i></div></div>' +
+      side(type, "away", label.toLowerCase()) +
+      (lines ? '<div class="sl-lines">' + lines + "</div>" : "") +
+      (type === "goals" ? '<div class="sl-scorers">' + scorersHtml(fk, f, st) + "</div>" : "") +
+      "</div>"
+    );
+  };
+  return (
+    '<section class="stats-list live-board"><header class="sl-head"><span class="sl-team">' +
+    crestHTML(f.homeCrest, f.home) +
+    "<b>" +
+    esc(f.home) +
+    '</b></span><small>📊 Marcador en vivo</small><span class="sl-team away"><b>' +
+    esc(f.away) +
+    "</b>" +
+    crestHTML(f.awayCrest, f.away) +
+    "</span></header>" +
+    [
+      ["goals", "Goles"],
+      ["corners", "Córners"],
+      ["cards", "Tarjetas"],
+    ]
+      .map(row)
+      .join("") +
+    '<p class="sl-hint small muted">Toca un número para escribirlo · la roja suma 2 tarjetas</p></section>'
+  );
+}
+
 // Escribe directamente un valor (p. ej. lo que dice Sofascore): se aplica como la diferencia con el actual.
 function statSet(fk, target) {
   const st = db.stats?.[fk] || {};

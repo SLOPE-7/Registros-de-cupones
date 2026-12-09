@@ -537,7 +537,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "63");
+        localStorage.setItem("kal_version_vista", "64");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -3570,8 +3570,7 @@ section("26. Ficha del partido: marcador por equipo, resultado automático, IA y
   );
   check(
     "marcador por equipo: goles y córners de Sudan y de Senegal, y botón del Analista",
-    /Goles Total: 0 .*Sudan.*Senegal/.test(ui.board) &&
-      /Córners Total: 0/.test(ui.board) &&
+    /Sudan.*Marcador en vivo.*Senegal.*Goles.*Córners.*Tarjetas/.test(ui.board) &&
       ui.vs === "VS" &&
       ui.finish &&
       ui.ai,
@@ -3615,6 +3614,7 @@ section("26. Ficha del partido: marcador por equipo, resultado automático, IA y
   );
   // Desmarcar tocando de nuevo
   await page.evaluate(() => {
+    document.querySelector('[data-msub="goals"]')?.click();
     if (!document.querySelector(".marked-fold.is-open"))
       document.querySelector("[data-marked-toggle]").click();
   });
@@ -3841,7 +3841,10 @@ section("27. Registros propios de equipos y jugadores (promedios y goleadores)")
   await page.waitForTimeout(150);
   check("tocar un goleador lo quita", (await page.$$(".scorer-chip")).length === 0);
   // Seguir a un jugador sin mercado, anotar goleadores y goles por jugador
-  const bd = (await sweepTexts(page, ".msub-body")).join(" ");
+  const sl = (await sweepTexts(page, ".stats-list")).join(" ");
+  await page.evaluate(() => document.querySelector('[data-msub="players"]')?.click());
+  await page.waitForTimeout(150);
+  const bd = sl + " " + (await sweepTexts(page, ".msub-body")).join(" ");
   check(
     "el marcador siempre ofrece '＋ Goleador' y '＋ Seguir jugador' (aunque no haya goles ni mercados del jugador)",
     /＋ Goleador/.test(bd) &&
@@ -6446,7 +6449,8 @@ section("41. Mercados por subpestañas y por equipo");
   );
   check(
     "Jugadores: hay botones para seguir a un jugador de cada equipo y no salen los contadores de goles",
-    (await page.$$("[data-track-add]")).length === 2 && !(await page.$('[data-st-target="goals:home"]')),
+    (await page.$$("[data-track-add]")).length === 2 &&
+      !(await page.$('.msub-body [data-st-target="goals:home"]')),
   );
   await sub(page, "goals");
   const gol = await info();
@@ -6511,7 +6515,7 @@ section("41. Mercados por subpestañas y por equipo");
   );
   check(
     "la ficha de Mercados no mezcla: en 1X2 no hay marcador de goles ni mercados de jugadores",
-    !(await page.$("[data-st-target]")) && !(await page.$(".lb-player")),
+    !(await page.$(".msub-body [data-st-target]")) && !(await page.$(".lb-player")),
   );
   // Seguir a un jugador del PSV: su ficha sale bajo el PSV en Jugadores
   await page.evaluate(() => {
@@ -6932,21 +6936,20 @@ section("43. La ficha del partido muestra solo lo que falta");
     return {
       arriba: !!body.querySelector(":scope > .live-board"),
       fold: !!body.querySelector(".marked-fold .live-board [data-st-target='corners:home']"),
+      lista: !!document.querySelector(".stats-list [data-st-target='corners:home']"),
       todo: /Todo marcado/.test(body.innerText),
       chip: document.querySelector('[data-msub="corners"]').innerText.replace(/\s+/g, " ").trim(),
     };
   });
   check(
-    "Córners sin pendientes: el contador pasa a «Ya marcados» (para corregir) y el botón muestra ✓",
-    !cor.arriba && cor.fold && cor.todo && /✓/.test(cor.chip),
+    "Córners sin pendientes: el contador queda en la lista de estadísticas de arriba (para corregir) y el botón muestra ✓",
+    !cor.arriba && !cor.fold && cor.lista && cor.todo && /✓/.test(cor.chip),
     JSON.stringify(cor),
   );
   await sub(page, "goals");
   check(
     "Goles: el marcador del partido se queda arriba aunque sus mercados ya estén ganados",
-    await page.evaluate(
-      () => !!document.querySelector(".msub-body > .live-board [data-st-target='goals:home']"),
-    ),
+    await page.evaluate(() => !!document.querySelector(".stats-list [data-st-target='goals:home']")),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
@@ -8897,7 +8900,11 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
       boton: !!document.querySelector('[data-estilo-choice="casa"]'),
     };
     setEstilo(a || "clasico");
-    return { a, casa, vuelta: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() };
+    return {
+      a,
+      casa,
+      vuelta: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+    };
   });
   check(
     "🟢 estilo «Casa de apuestas»: verde como color principal y se puede volver al clásico",

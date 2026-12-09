@@ -833,3 +833,11 @@ VERSIÓN 63 — DISEÑO «CASA DE APUESTAS» (css/23-estilo-casa.css, js/12-tema
   (--gold/--accent = verde #1fe07a, --odd = amarillo #ffc62b, fondo #0b0d10) y los componentes con colores fijos.
 - 12-tema.js: kal_estilo_v1 ("casa" por defecto | "clasico"); Ajustes → Apariencia → [data-estilo-choice].
   Elegir «Casa» pasa a tema oscuro.
+
+VERSIÓN 64 — MARCADOR EN VIVO COMO LISTA DE ESTADÍSTICAS (27-marcador.js, 10-ficha-partido.js, 22-ia.css)
+- statsListHtml(f): filas Goles / Córners / Tarjetas con [− n ＋] local | dato + barra | [− n ＋] visitante
+  (data-st-step / data-st-set con target "goals:home" etc.), líneas de los cupones (linesFor) y goleadores.
+- renderMatchMarkets la pone arriba de las subpestañas; ya no dibuja liveBoardHtml de goles/córners/tarjetas
+  dentro de cada subpestaña (Jugadores, 1X2 y Hándicap y Otros siguen abajo).
+- El cuerpo de la subpestaña (msub-body) va justo bajo los chips; «Terminó el partido» y el Analista al final.
+  El chip «Goles» ya no se fuerza: solo aparece si hay apuestas de goles (Jugadores sigue siempre).

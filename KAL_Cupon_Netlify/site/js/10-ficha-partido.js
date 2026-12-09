@@ -227,8 +227,7 @@ function renderMatchMarkets(merged) {
     players = draft ? new Map() : statsPlayers(fk),
     groups = Object.fromEntries(MARKET_GROUPS.map(([id]) => [id, []]));
   all.forEach((x) => groups[marketGroupOf(x)].push(x));
-  const avail = (id) =>
-      groups[id].length > 0 || (!draft && (id === "goals" || (id === "players" && players.size >= 0))),
+  const avail = (id) => groups[id].length > 0 || (!draft && id === "players"),
     pendingOf = (id) => groups[id].filter(alive),
     tabs = MARKET_GROUPS.filter(([id]) => avail(id));
   let active = tabs.find(([id]) => id === matchSubTab)?.[0];
@@ -266,8 +265,7 @@ function renderMatchMarkets(merged) {
   let body = "";
   // Solo lo que aún falta: el marcador de goles siempre (es el resultado), los de córners y tarjetas solo
   // mientras quede algún mercado suyo pendiente, y las fichas de jugadores solo si les queda algo por cumplir.
-  if (!draft && (active === "goals" || (["corners", "cards"].includes(active) && pend.length)))
-    body += liveBoardHtml(f0, active);
+  // V64 · Goles, córners y tarjetas se llevan en la lista de estadísticas de arriba (statsListHtml).
   const pendingPlayers = new Set();
   pend.forEach((x) => {
     const k = statKind(x.m, x.f),
@@ -307,9 +305,7 @@ function renderMatchMarkets(merged) {
           .filter(([pk, pl]) => !showPlayer(pk, pl))
           .map(([pk, pl]) => playerBlockHtml(fk, f0, st, pk, pl))
           .join("")
-      : ["corners", "cards"].includes(active) && !pend.length
-        ? liveBoardHtml(f0, active)
-        : "";
+      : "";
   if (marked.length || doneBoard)
     body +=
       '<section class="fold marked-fold' +
@@ -337,16 +333,18 @@ function renderMatchMarkets(merged) {
     (draft
       ? '<div class="notice">Vista previa del cupón. Guarda el cupón para marcar resultados.</div>'
       : "") +
+    (draft ? "" : statsListHtml(f0)) +
     '<nav class="msub-nav" aria-label="Tipos de mercado">' +
     tabs.map(chip).join("") +
     "</nav>" +
-    finishMatchButton(f0, allPending) +
-    matchAiHtml(f0) +
     '<div class="msub-body" data-msub-body="' +
     active +
     '">' +
     body +
-    "</div></section>"
+    "</div>" +
+    finishMatchButton(f0, allPending) +
+    matchAiHtml(f0) +
+    "</section>"
   );
 }
 function renderMatchDataPanel(tab, f, merged) {
