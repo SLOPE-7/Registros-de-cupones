@@ -259,9 +259,9 @@ const NOVEDADES = [
     titulo: "⚡ Mercados del partido en una sola lista",
     items: [
       "En la ficha del partido → Mercados todo está en una sola lista: arriba Hándicap, pago anticipado y 1X2; luego Goles, Córners y Tarjetas con tus líneas debajo; y al final solo los Jugadores.",
-      "Ya no hay botones «Ganado» / «Perdido»: los mercados se marcan solos con el marcador. Queda «＝ Nulo» por si te lo anulan y, solo en lo que el marcador no decide (hándicap, primer tiempo…), un ✓ pequeño.",
-      "«Ambos marcan» se da por ganado en cuanto cada equipo tiene un gol.",
-      "Al tocar «Terminó el partido», lo que no se cumplió queda como perdido (si se pone el marcador final).",
+      "Ya no hay botones «Ganado» / «Perdido»: las filas no llevan botones: todo se marca solo con el marcador. Arriba hay un solo «＝ Nulo»: abre la lista de los mercados de tus cupones con ese partido, eliges cuáles fueron nulos y das Aceptar.",
+      "«Ambos marcan» se gana solo en cuanto cada equipo tiene un gol, y se pierde solo si el partido acaba sin gol de los dos (1-0, 0-0…). El hándicap también se resuelve con el marcador final.",
+      "Al tocar «Terminó el partido», lo que no se cumplió queda como perdido. Si hay algo que el marcador no decide (p. ej. primer tiempo), te pregunta una sola vez cuáles se cumplieron.",
     ],
   },
   {

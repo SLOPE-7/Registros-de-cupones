@@ -857,8 +857,12 @@ VERSIÓN 65 — NUEVO DISEÑO «KAL FÚTBOL PRO» (55-diseno-v65.js, 24-diseno-v
 VERSIÓN 66 — MERCADOS DE LA FICHA EN UNA SOLA LISTA (56-lista-mercados.js, 27-marcador.js, 17-progreso.js, 30-partido-en-vivo.js, 24-diseno-v65.css)
 - renderMatchMarkets (fuera del borrador) pinta .ml66: sección «Resultado y hándicap» (pago anticipado → hándicap → 1X2/DC/DNB → otros),
   luego statsListHtml con filas .mkr bajo Goles/Córners/Tarjetas (Ambos marcan y gol de equipo van en Goles) y al final .ml-players.
-- Cada fila .mkr: icono, nombre/selección, cuota, progreso (mlProgress), cuota de cierre y el botón «＝ Nulo» (data-value="void");
-  lo que no se decide solo (mlAuto falso: hándicap, primer tiempo…) lleva además ✓ (.mkr-won).
+- Cada fila .mkr (data-mkr = clave, .is-pend si está pendiente): icono, nombre/selección, cuota, progreso (mlProgress) y cuota de cierre;
+  sin botones de estado. Arriba .ml-actions: «Terminó el partido» y un solo «＝ Nulo» [data-ml-null] que abre mlPicker con los
+  pendientes de los cupones abiertos que llevan el partido (este partido primero) y los marca void con Aceptar.
+- outcomeSpec reconoce el hándicap del partido completo (handicapSpec): «2 (0:2)» europeo (hcp3) y «PSV (+1,5)» asiático (hcp;
+  entero empatado = nulo; líneas de cuarto no). outcomeResult lo resuelve; ofSettle (ESPN) y finishMatch lo cierran solos.
+- finishMatch(fk, manualWon): lo que no se calcula (sin línea ni resultado) se pregunta una vez con mlPicker; lo elegido se gana.
   Los ya cerrados van en «Ya marcados y cerrados» con ↺ para deshacer.
 - applyStatsToLines marca solo «Ambos marcan»/«Equipo marca» (outcomeSpec btts/tts) en cuanto hay gol(es) y lo revierte si se corrige el marcador.
 - finishMatch: con marcador final, todo lo pendiente del partido en cupones abiertos pasa a perdido («→ sin cumplir»);

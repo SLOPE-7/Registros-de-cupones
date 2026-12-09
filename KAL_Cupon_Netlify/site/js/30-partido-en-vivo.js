@@ -41,10 +41,6 @@ function outcomeSpec(m, f) {
   const market = crestNorm(m.market),
     pick = crestNorm(m.pick),
     all = market + " " + pick;
-  if (
-    /mitad|tiempo|half|corner|esquina|tarjeta|handicap|remate|tiro|exacto|marcador|minuto|cualquier/.test(all)
-  )
-    return null;
   const home = crestNorm(f.home),
     away = crestNorm(f.away);
   const tok = (s) => {
@@ -54,6 +50,13 @@ function outcomeSpec(m, f) {
     if (s === "x" || s === "empate" || s === "draw") return "X";
     return null;
   };
+  // V66 · Hándicap del partido completo: se resuelve con el marcador final.
+  if (/handicap/.test(market) && !/mitad|tiempo|half|corner|esquina|tarjeta|remate|tiro|minuto/.test(all))
+    return handicapSpec(m, tok);
+  if (
+    /mitad|tiempo|half|corner|esquina|tarjeta|handicap|remate|tiro|exacto|marcador|minuto|cualquier/.test(all)
+  )
+    return null;
   const yesNo = /^(si|yes)$/.test(pick) ? true : /^no$/.test(pick) ? false : null;
   if (/ambos( equipos)? (marcan|anotan)|both teams/.test(market))
     return yesNo === null ? null : { t: "btts", yes: yesNo };
@@ -87,7 +90,30 @@ function outcomeSpec(m, f) {
   }
   return null;
 }
+// «2 (0:2)» (hándicap europeo, 3 resultados) o «PSV (+1,5)» / «Liverpool (-1)» (asiático; entero empatado = nulo).
+// Líneas de cuarto (±0.25, ±0.75) pagan a medias: no se resuelven solas.
+function handicapSpec(m, tok) {
+  const raw = String(m.pick || ""),
+    base = raw.replace(/\(.*$/, "").trim(),
+    who = tok(crestNorm(/^[12x]$/i.test(base) ? base : base.replace(/[+\-−–]?\s*\d+([.,]\d+)?\s*$/, ""))),
+    eu = (raw + " " + (m.market || "")).match(/(\d+)\s*:\s*(\d+)/);
+  if (eu) return who ? { t: "hcp3", picks: [who], adj: [Number(eu[1]), Number(eu[2])] } : null;
+  const as = raw.match(/([+\-−–]\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*\)?\s*$/);
+  if (!as || !who || who === "X") return null;
+  const line = Number(as[1].replace(/[−–]/, "-").replace(",", ".").replace(/\s/g, ""));
+  if (!Number.isFinite(line) || (line * 4) % 2) return null;
+  return { t: "hcp", picks: [who], line };
+}
 function outcomeResult(spec, gh, ga) {
+  if (spec.t === "hcp3") {
+    const a = gh + spec.adj[0],
+      b = ga + spec.adj[1];
+    return spec.picks.includes(a > b ? "1" : a < b ? "2" : "X") ? "won" : "lost";
+  }
+  if (spec.t === "hcp") {
+    const d = (spec.picks[0] === "1" ? gh - ga : ga - gh) + spec.line;
+    return d > 0 ? "won" : d < 0 ? "lost" : "void";
+  }
   const r = gh > ga ? "1" : gh < ga ? "2" : "X";
   if (spec.t === "btts") return (gh > 0 && ga > 0) === spec.yes ? "won" : "lost";
   if (spec.t === "tts") return (spec.side === "home" ? gh : ga) > 0 === spec.yes ? "won" : "lost";
@@ -97,7 +123,15 @@ function outcomeResult(spec, gh, ga) {
 // Clave para juntar el mismo mercado de resultado escrito de formas distintas.
 const outcomeKey = (spec) =>
   spec
-    ? "res|" + spec.t + "|" + (spec.picks || []).join("") + "|" + (spec.side || "") + "|" + (spec.yes ?? "")
+    ? "res|" +
+      spec.t +
+      "|" +
+      (spec.picks || []).join("") +
+      "|" +
+      (spec.side || "") +
+      "|" +
+      (spec.yes ?? "") +
+      (spec.line != null ? "|" + spec.line : spec.adj ? "|" + spec.adj.join(":") : "")
     : "";
 
 // ---------- Marcador ----------

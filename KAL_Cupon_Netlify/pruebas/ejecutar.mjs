@@ -605,13 +605,13 @@ const markRow = async (page, txt, status) => {
   await page.evaluate(
     ([txt, status]) => {
       const row = [...document.querySelectorAll(".ml66 .mkr")].find((e) => e.innerText.includes(txt));
-      setMarketStatus(row.querySelector("[data-status]").dataset.status, status);
+      setMarketStatus(row.dataset.mkr, status);
     },
     [txt, status],
   );
   await page.waitForTimeout(120);
 };
-const PEND = ".ml66 .mkr:has(.mkr-null)";
+const PEND = ".ml66 .mkr.is-pend";
 const sub = async (page, id) => {
   await page.evaluate((id) => document.querySelector(`[data-msub="${id}"]`)?.click(), id);
   await page.waitForTimeout(80);
@@ -1336,6 +1336,9 @@ section("9. Barra de progreso de mercados");
   await tap(page, stBtn("cards:home"));
   await page.waitForTimeout(80);
   await page.click("[data-pg-finish]");
+  await page.waitForTimeout(200);
+  const pregunta = await page.$$eval(".ml-pick-item", (e) => e.map((x) => x.innerText.replace(/\s+/g, " ")));
+  if (pregunta.length) await page.click("[data-ml-pick-ok]");
   await page.waitForTimeout(200);
   const st = await page.evaluate(() => db.coupons[0].fixtures[0].markets.map((m) => m.settlement).join(","));
   check(
@@ -2961,7 +2964,7 @@ section("23. Marcador en vivo compartido entre cupones (goles y jugadores)");
   await page.click('[data-agenda-range="all"]');
   await page.evaluate(() => document.querySelector("#agendaList .agenda-match").click());
   await page.waitForTimeout(200);
-  const cards = await sweepTexts(page, ".ml66 .mkr:has(.mkr-null)");
+  const cards = await sweepTexts(page, ".ml66 .mkr.is-pend");
   check(
     "'Total · Más de 1.5' y 'Total de goles · Más de 1.5' de cupones distintos se ven en una sola tarjeta",
     cards.filter(
@@ -3504,12 +3507,12 @@ section("26. Ficha del partido: marcador por equipo, resultado automático, IA y
         outcomeResult(sp("Apuesta sin empate", "2"), 1, 1),
         outcomeResult(sp("2 marcará", "Sí"), 0, 1),
       ].join(),
-      none: [
-        sp("1x2 - 1ª mitad", "1"),
-        sp("Total de goles", "Más de 1.5"),
-        sp("Hándicap", "2 (+0.5)"),
-        sp("Argelia gana cualquier mitad", "Sí"),
-      ].every((x) => x === null),
+      none:
+        [
+          sp("1x2 - 1ª mitad", "1"),
+          sp("Total de goles", "Más de 1.5"),
+          sp("Argelia gana cualquier mitad", "Sí"),
+        ].every((x) => x === null) && sp("Hándicap", "2 (+0.5)")?.t === "hcp",
       side: [
         marketSide({ market: "Total de goles - Senegal", pick: "Más de 1.5" }, f),
         marketSide({ market: "1 total de goles", pick: "Más de 0.5" }, f),
@@ -3555,7 +3558,7 @@ section("26. Ficha del partido: marcador por equipo, resultado automático, IA y
   await page.click('[data-agenda-range="all"]');
   await page.evaluate(() => document.querySelector("#agendaList .agenda-match").click());
   await page.waitForTimeout(250);
-  const cardsAll = await sweepTexts(page, ".ml66 .mkr:has(.mkr-null)", 60),
+  const cardsAll = await sweepTexts(page, ".ml66 .mkr.is-pend", 60),
     boardAll = (await sweepTexts(page, ".live-board")).join(" ");
   const ui = await page.evaluate(() => ({
     crests: [...document.querySelectorAll(".hero-team img.team-crest")].map((i) => i.dataset.crestUrl),
@@ -3612,7 +3615,9 @@ section("26. Ficha del partido: marcador por equipo, resultado automático, IA y
   await page.waitForTimeout(150);
   page.promptAnswer = "1-2";
   await tap(page, "[data-pg-finish]");
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(300);
+  if (await page.$(".ml-pick")) await page.click("[data-ml-pick-ok]");
+  await page.waitForTimeout(300);
   await page.evaluate(() => document.querySelector(".result-card-wrap")?.click());
   check(
     "Terminó el partido 1-2: doble oportunidad (en los dos cupones) y ambos marcan ganados; córners sin llegar, perdido",
@@ -6426,7 +6431,7 @@ section("41. Mercados por subpestañas y por equipo");
   await page.evaluate(() => openMatchDetails({ couponId: "S1", fixtureIndex: 0 }));
   await page.waitForSelector(".ml66");
   const rowsOf = (sel) =>
-    page.$$eval(sel + " .mkr:has(.mkr-null) .mkr-name", (e) =>
+    page.$$eval(sel + " .mkr.is-pend .mkr-name", (e) =>
       e.map((x) => x.innerText.replace(/\s+/g, " ").trim()),
     );
   const lista = await page.evaluate(() => ({
@@ -6434,8 +6439,11 @@ section("41. Mercados por subpestañas y por equipo");
     orden: [...document.querySelectorAll(".ml66 > section, .ml66 > .stats-list")].map(
       (x) => x.className.split(" ").find((c) => /^ml-(top|players)$|^stats-list$/.test(c)) || "",
     ),
-    pend: document.querySelectorAll(".ml66 .mkr-null").length,
-    ganarPerder: document.querySelectorAll(".ml66 .mk-btn.won, .ml66 .mk-btn.lost").length,
+    pend: document.querySelectorAll(".ml66 .mkr.is-pend").length,
+    ganarPerder: document.querySelectorAll(
+      ".ml66 .mkr.is-pend button:not([data-close-odd]):not(.pg-btn):not(.pg-add-sub)",
+    ).length,
+    nulos: document.querySelectorAll(".ml66 [data-ml-null]").length,
   }));
   check(
     "V66: una sola lista sin subpestañas — resultado y hándicap arriba, marcador en medio, jugadores al final",
@@ -6445,19 +6453,25 @@ section("41. Mercados por subpestañas y por equipo");
     JSON.stringify(lista),
   );
   check(
-    "V66: sin botones Ganado/Perdido (solo «＝ Nulo»)",
-    lista.ganarPerder === 0,
-    String(lista.ganarPerder),
+    "V66: las filas no llevan botones; hay un solo «＝ Nulo» general",
+    lista.ganarPerder === 0 && lista.nulos === 1,
+    JSON.stringify(lista),
   );
-  const conCheck = await page.$$eval(".ml66 .mkr:has(.mkr-won) .mkr-name", (e) =>
-    e.map((x) => x.innerText.replace(/\s+/g, " ").trim()),
-  );
+  const hcp = await page.evaluate(() => {
+    const f = { home: "Real Madrid", away: "PSV" },
+      r = (market, pick, gh, ga) => outcomeResult(outcomeSpec({ market, pick }, f), gh, ga);
+    return [
+      r("Hándicap", "PSV (+1,5)", 2, 1),
+      r("Hándicap", "PSV (+1,5)", 3, 1),
+      r("Hándicap 1x2", "2 (0:2)", 1, 0),
+      r("Hándicap 1x2", "2 (0:2)", 2, 0),
+      r("Hándicap", "Real Madrid (-1)", 2, 1),
+    ].join(",");
+  });
   check(
-    "V66: solo lo que no se decide con el marcador (hándicap, primer tiempo) trae ✓",
-    conCheck.some((t) => /Hándicap/.test(t)) &&
-      conCheck.some((t) => /Primer tiempo/.test(t)) &&
-      !conCheck.some((t) => /1x2|Ambos|Total de goles Más/.test(t)),
-    conCheck.join(" | "),
+    "V66: el hándicap se resuelve solo con el marcador final (+1,5 · 0:2 · −1 empatado = nulo)",
+    hcp === "won,lost,won,lost,void",
+    hcp,
   );
   const arriba = await rowsOf(".ml-top");
   check(
@@ -6502,22 +6516,31 @@ section("41. Mercados por subpestañas y por equipo");
     "Jugadores: hay botones para seguir a un jugador de cada equipo",
     (await page.$$("[data-track-add]")).length === 2,
   );
-  // «＝ Nulo» en el hándicap: sale de la lista y aparece «Ya marcados»
+  // «＝ Nulo» general: lista de los mercados del cupón, se elige el hándicap y se acepta
+  await page.click("[data-ml-null]");
+  await page.waitForSelector(".ml-pick");
+  const nl = await page.$$eval(".ml-pick-item", (e) => e.map((x) => x.innerText.replace(/\s+/g, " ").trim()));
+  check(
+    "V66: «＝ Nulo» abre la lista con los 12 mercados pendientes del cupón",
+    nl.length === 12,
+    nl.join(" | "),
+  );
   await page.evaluate(() =>
-    [...document.querySelectorAll(".ml-top .mkr")]
+    [...document.querySelectorAll(".ml-pick-item")]
       .find((e) => /Hándicap/.test(e.innerText))
-      .querySelector(".mkr-null")
+      .querySelector("input")
       .click(),
   );
+  await page.click("[data-ml-pick-ok]");
   await page.waitForTimeout(150);
   const tras = await page.evaluate(() => ({
-    top: document.querySelectorAll(".ml-top .mkr-null").length,
+    top: document.querySelectorAll(".ml-top .mkr.is-pend").length,
     marcados: !!document.querySelector(".marked-fold"),
     nulo: db.coupons[0].fixtures[0].markets.filter((m) => m.settlement === "void").length,
   }));
   check(
-    "V66: «＝ Nulo» marca el mercado como nulo y lo pasa a «Ya marcados»",
-    tras.top === 2 && tras.marcados && tras.nulo === 1,
+    "V66: al aceptar, el elegido queda nulo y pasa a «Ya marcados»",
+    tras.top === 2 && tras.marcados && tras.nulo === 1 && !(await page.$(".ml-pick")),
     JSON.stringify(tras),
   );
   // «Ambos marcan» se marca solo al haber un gol de cada lado
@@ -6947,7 +6970,7 @@ section("43. La ficha del partido muestra solo lo que falta");
   );
   const cor = await page.evaluate(() => ({
     lista: !!document.querySelector(".stats-list [data-st-target='corners:home']"),
-    pend: document.querySelectorAll('[data-sl="corners"] .mkr-null').length,
+    pend: document.querySelectorAll('[data-sl="corners"] .mkr.is-pend').length,
     goles: !!document.querySelector(".stats-list [data-st-target='goals:home']"),
   }));
   check(

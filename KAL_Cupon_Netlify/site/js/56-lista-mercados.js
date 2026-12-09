@@ -2,8 +2,9 @@
 // 1. Arriba: resultado, hándicap, pago anticipado y lo demás que se decide con el marcador final.
 // 2. El marcador (Goles, Córners, Tarjetas) con sus líneas debajo de cada fila; «Ambos marcan» va con Goles.
 // 3. Abajo, solo los jugadores.
-// Ya no hay botones de Ganado / Perdido: todo se marca solo (marcador, ESPN o «Terminó el partido», que da por
-// perdido lo que quedó sin cumplir). Solo queda «＝ Nulo» y, en «Ya marcados», ↺ para deshacer.
+// Las filas no llevan botones: todo se marca solo (marcador, ESPN o «Terminó el partido», que da por perdido lo
+// que quedó sin cumplir). Arriba hay UN botón «＝ Nulo» que abre la lista de los mercados de tus cupones de este
+// partido para elegir cuáles fueron nulos. En «Ya marcados» queda ↺ para deshacer.
 "use strict";
 
 const ML_SIDES = { home: 0, away: 1, both: 2, none: 3 };
@@ -21,7 +22,8 @@ function mlIcon(x) {
             ? "🥅"
             : "⚽";
 }
-// ¿Se decide solo (marcador, ESPN o marcador final)? Si no (hándicap, primer tiempo…), lleva un ✓ pequeño.
+// ¿Se decide solo (marcador, ESPN o marcador final)? Lo que no (primer tiempo, hándicap de cuarto…) se pregunta
+// al tocar «Terminó el partido».
 function mlAuto(x) {
   const info = parseLine(x.m, x.f);
   return !!((info && statKind(x.m, x.f, info)) || outcomeSpec(x.m, x.f));
@@ -62,11 +64,16 @@ function mlProgress(x) {
           : [(spec.side === "home" ? s.gh : s.ga) ? "" : spec.side === "home" ? x.f.home : x.f.away].filter(
               Boolean,
             );
-    return "<small>⚡ Se marca solo · falta gol de " + esc(need.join(" y ")) + "</small>";
+    return (
+      "<small>⚡ " +
+      (spec.yes ? "Se gana solo con gol de " : "Se pierde si marca ") +
+      esc(need.join(" y ")) +
+      " · si no, al terminar se decide</small>"
+    );
   }
   return mlAuto(x)
     ? "<small>🏁 Se marca con el marcador final</small>"
-    : "<small>✋ Toca ✓ si se cumplió</small>";
+    : "<small>🏁 Al terminar te pregunto si se cumplió</small>";
 }
 function mlRow(x, done) {
   const odd = Number(
@@ -76,9 +83,11 @@ function mlRow(x, done) {
     key = esc(x.statusKey || x.key),
     badge = { won: "✓ Ganado", lost: "✕ Perdido", void: "＝ Nulo", cashout: "💰 Cobrado" }[s] || "";
   return (
-    '<article class="mkr st-' +
+    '<article data-mkr="' +
+    key +
+    '" class="mkr st-' +
     esc(s) +
-    (x.closed ? " is-closed" : "") +
+    (x.closed ? " is-closed" : done ? "" : " is-pend") +
     '"><span class="mkr-ic">' +
     mlIcon(x) +
     '</span><div class="mkr-main"><div class="mkr-top"><span class="mkr-name"><b>' +
@@ -110,14 +119,7 @@ function mlRow(x, done) {
           '" data-value="' +
           esc(s) +
           '" aria-label="Volver a pendiente">↺</button>'
-      : (mlAuto(x)
-          ? ""
-          : '<button type="button" class="mkr-btn mkr-won" data-status="' +
-            key +
-            '" data-value="won" aria-label="Marcar como ganado">✓</button>') +
-        '<button type="button" class="mkr-btn mkr-null mk-btn void" data-status="' +
-        key +
-        '" data-value="void" aria-label="Marcar como nulo">＝ Nulo</button>') +
+      : "") +
     "</article>"
   );
 }
@@ -156,7 +158,15 @@ function mlPlace(x) {
       x.m.earlyPayout ? 0 : /h[aá]ndicap/i.test(x.m.market) ? 1 : outcomeSpec(x.m, x.f) ? 2 : 3;
     by.top.sort((a, b) => rank(a) - rank(b));
     const rows = (list) => list.map((x) => mlRow(x, false)).join("");
-    let html = '<section class="match-tab-content ml66">';
+    let html =
+      '<section class="match-tab-content ml66">' +
+      (pend.length
+        ? '<div class="ml-actions">' +
+          finishMatchButton(f0, pend) +
+          '<button type="button" class="btn sm ml-null-btn" data-ml-null="' +
+          esc(fk) +
+          '">＝ Nulo</button></div>'
+        : "");
     if (by.top.length)
       html +=
         '<section class="ml-sec ml-top"><header class="ml-head"><b>⚖️ Resultado y hándicap</b><small>' +
@@ -210,7 +220,7 @@ function mlPlace(x) {
         '<p class="small muted ml-empty">No tienes mercados de jugadores pendientes en este partido.</p>') +
       trackButtonsHtml(fk, f0) +
       "</section>";
-    html += finishMatchButton(f0, pend) + matchAiHtml(f0);
+    html += matchAiHtml(f0);
     // Ya marcados y cerrados (con ↺ para deshacer) y las fichas de jugadores ya terminadas.
     const doneBoard = [...players]
         .filter(([pk, pl]) => !showPlayer(pk, pl))
@@ -236,3 +246,99 @@ function mlPlace(x) {
     return html + "</section>";
   };
 }
+
+// ---------- Lista para elegir (nulos y lo que no se sabe con el marcador) ----------
+// groups: [{ title, items: [{ key, name, pick, odd }] }] · onOk(keys elegidas)
+function mlPicker({ title, hint, groups, okLabel, onOk }) {
+  document.querySelector(".ml-pick")?.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "ml-pick";
+  wrap.innerHTML =
+    '<div class="ml-pick-backdrop" data-ml-pick-cancel></div><section class="ml-pick-sheet" role="dialog" aria-modal="true" aria-label="' +
+    esc(title) +
+    '"><header><b>' +
+    esc(title) +
+    "</b>" +
+    (hint ? '<small class="muted">' + esc(hint) + "</small>" : "") +
+    '</header><div class="ml-pick-list">' +
+    groups
+      .filter((g) => g.items.length)
+      .map(
+        (g) =>
+          (g.title ? '<h4 class="ml-pick-group">' + esc(g.title) + "</h4>" : "") +
+          g.items
+            .map(
+              (it) =>
+                '<label class="ml-pick-item"><input type="checkbox" value="' +
+                esc(it.key) +
+                '"><span><b>' +
+                esc(it.name) +
+                "</b>" +
+                (it.pick ? "<em>" + esc(it.pick) + "</em>" : "") +
+                "</span>" +
+                (it.odd ? '<span class="mkr-odd">' + esc(it.odd) + "</span>" : "") +
+                "</label>",
+            )
+            .join(""),
+      )
+      .join("") +
+    '</div><footer><button type="button" class="btn" data-ml-pick-cancel>Cancelar</button><button type="button" class="btn gold" data-ml-pick-ok>' +
+    esc(okLabel || "Aceptar") +
+    "</button></footer></section>";
+  wrap.addEventListener("click", (e) => {
+    if (e.target.closest("[data-ml-pick-cancel]")) wrap.remove();
+    else if (e.target.closest("[data-ml-pick-ok]")) {
+      const keys = [...wrap.querySelectorAll("input:checked")].map((i) => i.value);
+      wrap.remove();
+      onOk(keys);
+    }
+  });
+  document.body.appendChild(wrap);
+}
+const mlOdd = (f, m) => {
+  const o = Number(String(m.odd || m.builderOdd || "").replace(",", "."));
+  return o > 1 ? o.toFixed(2) : "";
+};
+// «＝ Nulo»: los mercados pendientes de los cupones (abiertos) que llevan este partido; este partido primero.
+function openNullPicker(fk) {
+  const open = openCouponIds(),
+    groups = new Map(),
+    seen = new Map();
+  db.coupons
+    .filter((c) => open.has(c.id) && c.fixtures.some((f) => fixtureKey(f) === fk))
+    .forEach((c) =>
+      c.fixtures.forEach((f) =>
+        f.markets.forEach((m) => {
+          if ((m.settlement || "pending") !== "pending") return;
+          const key = marketKey(f, m),
+            gk = fixtureKey(f);
+          if (seen.has(key)) return;
+          seen.set(key, true);
+          if (!groups.has(gk))
+            groups.set(gk, { title: gk === fk ? "Este partido" : f.home + " vs " + f.away, items: [] });
+          groups
+            .get(gk)
+            .items.push({ key, name: m.market || "Mercado", pick: m.pick || "", odd: mlOdd(f, m) });
+        }),
+      ),
+    );
+  if (!seen.size) return toast("No hay mercados pendientes en tus cupones de este partido.");
+  const list = [...groups.entries()]
+    .sort((a, b) => (a[0] === fk ? -1 : b[0] === fk ? 1 : 0))
+    .map((g) => g[1]);
+  mlPicker({
+    title: "¿Cuál fue nulo?",
+    hint: "Elige uno o varios mercados de tus cupones con este partido.",
+    groups: list,
+    okLabel: "Aceptar",
+    onOk: (keys) => {
+      if (!keys.length) return toast("No elegiste ningún mercado.");
+      setMarketStatus(keys.join("||"), "void");
+      toast("＝ " + keys.length + " mercado(s) marcado(s) como nulo(s).");
+    },
+  });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ml-null]");
+  if (b) openNullPicker(b.dataset.mlNull);
+});

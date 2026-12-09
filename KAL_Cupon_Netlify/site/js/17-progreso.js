@@ -263,7 +263,7 @@ function adjustProgress(key, delta, who = "main") {
 }
 
 // "Terminó el partido": los "Más de" que no llegaron se pierden y los "Menos de" que no se pasaron se ganan.
-function finishMatch(fixtureKeyValue) {
+function finishMatch(fixtureKeyValue, manualWon) {
   // Mercados de resultado (1X2, doble oportunidad, ambos marcan…): se pide confirmar el marcador final.
   const outcomes = pendingOutcomeMarkets(fixtureKeyValue),
     fx = fixtureByKey(fixtureKeyValue);
@@ -294,17 +294,37 @@ function finishMatch(fixtureKeyValue) {
       });
     }),
   );
-  // V66 · Lo que no se pudo calcular y sigue sin marcar se da por perdido (así quedó el partido).
+  // V66 · Lo que no se puede calcular (primer tiempo…) se pregunta una vez: lo elegido se gana, el resto se pierde.
+  const manual = new Map();
   db.coupons.forEach((c) =>
     c.fixtures.forEach((f) => {
       if (fixtureKey(f) !== fixtureKeyValue || !open.has(c.id)) return;
       f.markets.forEach((m) => {
         const key = marketKey(f, m);
-        if ((m.settlement || "pending") !== "pending" || todo.has(key)) return;
-        todo.set(key, { status: "lost", label: m.market + " " + (m.pick || "") + " → sin cumplir" });
+        if ((m.settlement || "pending") !== "pending" || todo.has(key) || manual.has(key)) return;
+        manual.set(key, m);
       });
     }),
   );
+  if (manual.size && !manualWon && typeof mlPicker === "function")
+    return mlPicker({
+      title: "¿Cuáles se cumplieron?",
+      hint: "Estos no se saben con el marcador. Marca los que ganaste; los demás quedan perdidos.",
+      groups: [
+        {
+          items: [...manual].map(([key, m]) => ({ key, name: m.market || "Mercado", pick: m.pick || "" })),
+        },
+      ],
+      okLabel: "Aceptar y cerrar",
+      onOk: (keys) => finishMatch(fixtureKeyValue, new Set(keys)),
+    });
+  for (const [key, m] of manual)
+    todo.set(
+      key,
+      manualWon?.has(key)
+        ? { status: "won", label: m.market + " " + (m.pick || "") + " → se cumplió" }
+        : { status: "lost", label: m.market + " " + (m.pick || "") + " → sin cumplir" },
+    );
   if (!todo.size) {
     if (final) save();
     toast("No hay mercados que se puedan marcar solos en este partido.");
