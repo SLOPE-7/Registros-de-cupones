@@ -2211,3 +2211,45 @@ html[data-estilo="casa"][data-theme="dark"] .rsv-chip .btn {
 body:not([data-view="seguimiento"]) #segBar {
   display: none;
 }
+
+/* V72 · Radiografía del partido */
+.rx-card h3 {
+  margin-bottom: 8px;
+}
+.rx-alerta {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--gold) 60%, var(--line));
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rx-alerta.is-riesgo {
+  border-color: color-mix(in srgb, var(--red) 65%, var(--line));
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+}
+.rx-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.rx-lista li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 8px;
+  align-items: start;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rx-lista li.rx-riesgo {
+  border-color: color-mix(in srgb, var(--red) 60%, var(--line));
+}
+.rx-lista li.rx-ojo {
+  border-color: color-mix(in srgb, var(--gold) 55%, var(--line));
+}

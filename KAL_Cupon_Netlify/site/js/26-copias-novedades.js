@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "71";
+const APP_VERSION = "72";
 const NOVEDADES = [
+  {
+    v: "72",
+    titulo: "🩻 Radiografía del partido",
+    items: [
+      "En la ficha del partido → 📊 Resumen, arriba del todo, la Radiografía: señales automáticas con datos reales.",
+      "Detecta mala racha, buenos resultados con remates a puerta flojos, equipos que reciben muchos goles, muchos córners o tarjetas, diferencias de casa y fuera, tendencias de goles opuestas y descanso desigual.",
+      "⚠️ Alerta de riesgo cuando los datos contradicen el pronóstico aparente (lo que apuestas o el favorito del modelo), y aviso si tu mercado de goles va contra la tendencia de los dos equipos.",
+      "Cada señal dice de dónde sale; si falta un dato no se inventa. Bajas y alineaciones solo con información confirmada.",
+    ],
+  },
   {
     v: "71",
     titulo: "⭐ Seguimiento: partidos de tus competiciones",

@@ -612,7 +612,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "71");
+        localStorage.setItem("kal_version_vista", "72");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -10231,12 +10231,27 @@ section("57. V70 · Modelo KAL en la ficha del partido (probabilidad, confianza 
   const k = await page.evaluate(() => ({
     txt: [...document.querySelectorAll(".km-card")].map((e) => e.innerText.replace(/\s+/g, " ")).join(" ## "),
     filas: document.querySelectorAll(".km-mercados li").length,
-    primero: document.querySelector("#matchTabPanel .rs-card")?.classList.contains("km-card"),
+    primero:
+      [...document.querySelectorAll("#matchTabPanel .rs-card")]
+        .slice(0, 2)
+        .map((e) =>
+          e.classList.contains("rx-card") ? "rx" : e.classList.contains("km-card") ? "km" : "otro",
+        )
+        .join() === "rx,km",
+    rx: document.querySelector(".rx-card")?.innerText.replace(/\s+/g, " ") || "",
     log: predLog().find((x) => x.src === "kal"),
     fuentes: AUD_SOURCES.map((x) => x[0]),
   }));
   check(
-    "📊 Resumen empieza con el Modelo KAL: reconoce la liga y los equipos y da 1X2 con rango 10–90 %",
+    "V72 · la 🩻 Radiografía va arriba del Modelo KAL, con datos de football-data.co.uk y sin números rotos",
+    /Radiografía del partido/.test(k.rx) &&
+      /football-data\.co\.uk/.test(k.rx) &&
+      /Bajas y alineaciones: sin información confirmada/.test(k.rx) &&
+      !/NaN|undefined|null/.test(k.rx),
+    k.rx.slice(0, 500),
+  );
+  check(
+    "📊 Resumen sigue con el Modelo KAL: reconoce la liga y los equipos y da 1X2 con rango 10–90 %",
     k.primero &&
       /LaLiga \(España\)/.test(k.txt) &&
       /Equipo 3 vs Equipo 7/.test(k.txt) &&
@@ -10443,6 +10458,147 @@ section("58. V71 · Seguimiento: partidos de tus competiciones y barra de elegid
     "la barra de elegidos queda fija sobre el menú, en una línea, y no tapa el último «Elegir/Quitar todos»",
     barra.fija && barra.unaLinea && barra.noTapa && barra.dentro && /\d+ elegidos?\b/.test(barra.texto),
     JSON.stringify(barra),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("59. V72 · Radiografía del partido (señales con datos reales y alerta de riesgo)");
+{
+  const { ctx, page } = await open(baseDb());
+  const r = await page.evaluate(() => {
+    // Liga: 40 partidos «normales» entre otros equipos para tener promedios.
+    const conj = [];
+    for (let i = 0; i < 40; i++)
+      conj.push({
+        f: "2026-10-" + String(1 + (i % 28)).padStart(2, "0"),
+        h: "C" + (i % 5),
+        a: "D" + (i % 5),
+        g: [1, 1],
+        so: [4, 4],
+        c: [4, 4],
+        y: [1, 1],
+      });
+    // A (local): pierde siempre 1-3 en casa y remata menos. B (visitante): gana 1-0 fuera con pocos remates a
+    // puerta, muchos córners y muchas tarjetas.
+    for (let i = 0; i < 8; i++) {
+      conj.push({
+        f: "2026-11-" + String(1 + i).padStart(2, "0"),
+        h: "A",
+        a: "Z" + i,
+        g: [1, 3],
+        so: [3, 6],
+        c: [4, 4],
+        y: [1, 1],
+      });
+      conj.push({
+        f: "2026-11-" + String(10 + i).padStart(2, "0"),
+        h: "Y" + i,
+        a: "B",
+        g: [0, 1],
+        so: [4, 2],
+        c: [3, 9],
+        y: [1, 4],
+      });
+    }
+    const f = { home: "Atlético A", away: "Club B", dateISO: "2026-12-09", time: "20:00" };
+    const d = {
+      encontrado: true,
+      alReves: false,
+      forma: {
+        local: ["P", "P", "E", "P", "G"].map((x, i) => ({
+          fecha: i ? "2026-11-2" + i : "2026-12-07",
+          resultado: x,
+        })),
+        visitante: ["G", "G", "G", "G", "E"].map((x, i) => ({
+          fecha: i ? "2026-11-2" + i : "2026-12-02",
+          resultado: x,
+        })),
+      },
+    };
+    const k = { rx: { conjuntos: [conj], real: ["A", "B"], fecha: "2026-12-09" } };
+    const mk = (market, pick) => ({ m: { market, pick, odd: "2.00", settlement: "pending" }, f });
+    const merged = new Map([
+      [1, mk("1x2", "1")],
+      [2, mk("Total de goles", "Menos de 2.5")],
+    ]);
+    const a = rxAnalizar(f, d, k, merged);
+    const txt = a.senales.map((x) => x.nivel + ":" + x.texto.replace(/<[^>]+>/g, "")).join(" ## ");
+    // Mismo partido con el cupón al revés: el local real es «Club B».
+    const b = rxAnalizar({ ...f }, { ...d, alReves: true }, { rx: { ...k.rx, real: ["B", "A"] } }, merged);
+    const vacio = rxAnalizar(f, { encontrado: false }, undefined, new Map());
+    return { txt, alerta: a.alerta, b: b.alerta, fuentes: a.fuentes, vacio, liga: a.liga };
+  });
+  check(
+    "detecta mala racha (sin ganar en 4) y buena racha del rival",
+    /ojo:Atlético A está en mala racha: no gana en sus últimos 4 \(PPEPG\)/.test(r.txt) &&
+      /info:Club B viene en buena racha \(GGGGE\)/.test(r.txt),
+    r.txt,
+  );
+  check(
+    "detecta descanso desigual con los días de cada uno",
+    /Descanso desigual: Atlético A 2 días y Club B 7 días/.test(r.txt),
+    r.txt,
+  );
+  check(
+    "buenos resultados con remates a puerta flojos (Club B gana pero remata menos)",
+    /Club B suma 3\.0 puntos por partido, pero remata a puerta igual o menos que sus rivales \(2\.0 contra 4\.0\)/.test(
+      r.txt,
+    ),
+    r.txt,
+  );
+  check(
+    "equipos que reciben muchos goles, generan muchos córners o reciben tarjetas (contra el promedio de la liga)",
+    /Atlético A recibe muchos goles: 3\.0 por partido en sus últimos 8 \(la liga: 1\.\d\)/.test(r.txt) &&
+      /Club B genera muchos córners: 9\.0 por partido \(la liga: \d\.\d\)/.test(r.txt) &&
+      /Club B suele recibir tarjetas: 4\.0 por partido/.test(r.txt),
+    r.txt,
+  );
+  check(
+    "tendencias de goles opuestas y aviso si tu mercado de goles va contra la de los dos",
+    /Tendencias de goles opuestas: con Atlético A hubo más de 2\.5 goles en 8 de 8 y con Club B en 0 de 8/.test(
+      r.txt,
+    ) && !/riesgo:Tu mercado/.test(r.txt),
+    r.txt,
+  );
+  check(
+    "⚠️ alerta de riesgo: apuestas a Atlético A y los datos lo contradicen (varios motivos)",
+    r.alerta?.nivel === "riesgo" &&
+      r.alerta.nombre === "Atlético A" &&
+      r.alerta.porque === "tu apuesta" &&
+      r.alerta.motivos.length >= 3 &&
+      r.alerta.motivos.some((m) => /mala racha/.test(m)) &&
+      r.alerta.motivos.some((m) => /buena racha/.test(m)),
+    JSON.stringify(r.alerta),
+  );
+  check(
+    "si el cupón tiene los equipos al revés, el favorito sigue siendo el que apostaste",
+    r.b?.nombre === "Atlético A",
+    JSON.stringify(r.b),
+  );
+  check(
+    "sin datos no inventa nada (sin señales ni fuentes)",
+    !r.vacio.senales.length && !r.vacio.fuentes.length && !r.vacio.alerta,
+    JSON.stringify(r.vacio),
+  );
+  const r2 = await page.evaluate(() => {
+    const conj = [];
+    for (let i = 0; i < 40; i++)
+      conj.push({ f: "2026-10-" + String(1 + (i % 28)).padStart(2, "0"), h: "C", a: "D", g: [1, 1] });
+    for (let i = 0; i < 8; i++) {
+      conj.push({ f: "2026-11-" + String(1 + i).padStart(2, "0"), h: "A", a: "Z", g: [0, 0] });
+      conj.push({ f: "2026-11-" + String(10 + i).padStart(2, "0"), h: "Y", a: "B", g: [1, 0] });
+    }
+    const f = { home: "Atlético A", away: "Club B", dateISO: "2026-12-09" };
+    const merged = new Map([[1, { m: { market: "Total de goles", pick: "Más de 2.5" }, f }]]);
+    const a = rxAnalizar(f, { encontrado: false }, { rx: { conjuntos: [conj], real: ["A", "B"] } }, merged);
+    return a.senales.map((x) => x.nivel + ":" + x.texto.replace(/<[^>]+>/g, "")).join(" ## ");
+  });
+  check(
+    "sin datos de remates, córners ni tarjetas no los menciona; avisa si tu Más de 2.5 va contra los dos",
+    /riesgo:Tu mercado Total de goles · Más de 2\.5 va contra la tendencia/.test(r2) &&
+      !/remata|córners|tarjetas/.test(r2),
+    r2,
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

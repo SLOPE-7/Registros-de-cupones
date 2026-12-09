@@ -929,3 +929,13 @@ VERSIÓN 71 — SEGUIMIENTO CON TUS COMPETICIONES (46-seguimiento.js, cloudflare
   (de tus cupones), segCompsToQuery (menos db.seguimiento.compsOff). Chips [data-seg-comp] para quitar/poner.
 - .seg-bar fija (como la de Guardar cupón) + .seg-bar-space al final de la lista.
 
+VERSIÓN 72 — RADIOGRAFÍA DEL PARTIDO (61-radiografia.js; 60-modelo-ficha.js guarda rx)
+- kmCalcular guarda en kmFicha[fk].rx { conjuntos, real, fecha }: los mismos históricos del Modelo KAL. No hay
+  consultas nuevas: forma/fechas de football-data.org (matchFormCache) + football-data.co.uk.
+- rxAnalizar(f, d, k, merged) → { senales[{nivel riesgo|ojo|info, icono, texto}], alerta, fuentes, liga, res }.
+  Umbrales: últimos 8 partidos de liga (mínimo 5 con el dato); mala racha = sin ganar en 4 o 3 derrotas en 5;
+  resultados vs remates a puerta (ppg ≥ 1.8 y diferencia ≤ 0); recibe ≥ 1.7 goles (o 1.4× la liga); córners y
+  tarjetas ≥ 1.25× la liga; casa/fuera ±0.6 pts; over 2.5 ≥ 5/8 contra ≤ 3/8; descanso con ≥ 3 días de diferencia.
+- Pronóstico aparente: tu apuesta 1X2/doble (rxRespaldo con modelos 0/1 sobre modelProbForMarket); si no, el
+  Modelo KAL (≥ 50 %) o el de la ficha. Alerta de riesgo con 2+ motivos en contra; «ojo» con 1.
+- Se agrega arriba de 📊 Resumen envolviendo renderFormPanel (no quita nada).

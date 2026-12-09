@@ -297,9 +297,11 @@ async function kmCalcular(f, fk) {
     // En la vida real el local del cupón puede ser el visitante (football-data.org lo indica con alReves).
     const real = sw ? [eqV, eqL] : [eqL, eqV];
     const pr = kmPronostico(st, real[0], real[1], fecha, 3);
-    if (!pr) return (kmFicha[fk] = { ...base, pocosDatos: true, ultimo });
+    // V72 · La Radiografía del partido usa los mismos partidos (sin pedir nada más).
+    const rx = { conjuntos, real, fecha };
+    if (!pr) return (kmFicha[fk] = { ...base, pocosDatos: true, ultimo, rx });
     const probs = kmProbabilidades(pr, { metodo: "mc", n: 4000 });
-    kmFicha[fk] = { ...base, pr, probs, sw, ultimo, marcadores: kmMarcadores(pr, 5) };
+    kmFicha[fk] = { ...base, pr, probs, sw, ultimo, marcadores: kmMarcadores(pr, 5), rx };
     kmRegistrar(f, fk, probs, sw);
   } catch (e) {
     kmFicha[fk] = { ...estado, error: "No se pudieron cargar los históricos: " + e.message };
