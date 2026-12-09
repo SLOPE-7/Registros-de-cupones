@@ -252,8 +252,19 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "66";
+const APP_VERSION = "67";
 const NOVEDADES = [
+  {
+    v: "67",
+    titulo: "🧪 Auditoría de pronósticos",
+    items: [
+      "En 🤖 IA → 📈 Resultados hay una auditoría: compara lo que se pronosticó con lo que pasó, con números que miden calidad y no suerte.",
+      "Mide por separado el modelo de goles, los picks de la IA, el Analista y la cuota de la casa (la referencia a superar).",
+      "Brier y Log Loss (menos es mejor), calibración («cuando dice 70 %, ¿acierta el 70 %?») con su gráfica, evolución por mes, por mercado y por competición.",
+      "El pronóstico del modelo se guarda solo al abrir 📊 Resumen antes del partido y se resuelve con el marcador final.",
+      "La IA recibe su propia auditoría y ya no saca lecciones de rachas cortas: solo cuando hay casos suficientes.",
+    ],
+  },
   {
     v: "66",
     titulo: "⚡ Mercados del partido en una sola lista",

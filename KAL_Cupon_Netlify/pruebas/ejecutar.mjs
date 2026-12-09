@@ -537,7 +537,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "66");
+        localStorage.setItem("kal_version_vista", "67");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9773,6 +9773,161 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------
+section("54. V67 · Auditoría de pronósticos (registro, Brier, calibración, frente a la cuota)");
+{
+  const { ctx, page } = await open(baseDb());
+  const reg = await page.evaluate(() => {
+    const man = new Date(Date.now() + 86400000);
+    const f = {
+      home: "Alfa",
+      away: "Beta",
+      dateISO: man.toISOString().slice(0, 10),
+      time: "20:00",
+      competition: "Liga Prueba",
+      markets: [],
+    };
+    const d = {
+      encontrado: true,
+      alReves: true,
+      modelo: {
+        p1: 0.2,
+        px: 0.3,
+        p2: 0.5,
+        over15: 0.8,
+        over25: 0.55,
+        over35: 0.3,
+        btts: 0.6,
+        base: "prueba",
+      },
+    };
+    const antes = audLogModel(f, d);
+    const repetido = audLogModel(f, d);
+    const tarde = audLogModel({ ...f, home: "Gamma", dateISO: "2020-01-01" }, d);
+    const e = predLog().find((x) => x.home === "Alfa");
+    save();
+    return { antes, repetido, tarde, n: predLog().length, uno: e?.probs?.["1"], dos: e?.probs?.["2"] };
+  });
+  check(
+    "el modelo se registra solo antes del partido, una vez por partido y con el local de tu cupón (al revés en la API)",
+    reg.antes && reg.repetido && !reg.tarde && reg.n === 1 && reg.uno === 0.5 && reg.dos === 0.2,
+    JSON.stringify(reg),
+  );
+  await page.reload();
+  await page.waitForTimeout(500);
+  check(
+    "el registro del modelo se conserva al volver a abrir la app",
+    (await page.evaluate(() => predLog().length)) === 1,
+  );
+  const res = await page.evaluate(() => {
+    const x = predLog()[0];
+    const st = { goals: 3, corners: 0, cards: 0, players: {}, auto: {}, teams: emptyTeams(), final: true };
+    st.teams.home.goals = 2;
+    st.teams.away.goals = 1;
+    db.stats[x.fk] = st;
+    const n = audResolveModel();
+    const r = audReport("modelo");
+    return { n, score: x.score, eventos: r.m.n, brier: r.m.brier, hit: r.m.hit };
+  });
+  check(
+    "con el marcador final (2-1) se resuelven sus 7 pronósticos y el Brier es el esperado (0.125)",
+    res.n === 1 &&
+      res.score.join("-") === "2-1" &&
+      res.eventos === 7 &&
+      Math.abs(res.brier - 0.8725 / 7) < 1e-9 &&
+      Math.abs(res.hit - 4 / 7) < 1e-9,
+    JSON.stringify(res),
+  );
+  const ia = await page.evaluate(() => {
+    for (let i = 0; i < 12; i++)
+      aiPicksList().push({
+        id: "au" + i,
+        partido: "C" + i + " vs D" + i,
+        home: "C" + i,
+        away: "D" + i,
+        fecha: "2026-0" + (i < 6 ? 5 : 6) + "-1" + (i % 9),
+        competicion: "Liga Prueba",
+        mercado: "Total de goles",
+        seleccion: "Más de 1.5",
+        p: 0.7,
+        cuota: 1.6,
+        unidades: 1,
+        result: i % 2 ? "won" : "lost",
+      });
+    const r = audReport("ia"),
+      pay = picksPayload();
+    return {
+      n: r.m.n,
+      brier: r.m.brier,
+      skill: r.skill?.skill,
+      meses: r.months.map((m) => m.k + ":" + m.n).join(","),
+      pay: pay?.auditoria,
+    };
+  });
+  check(
+    "picks de la IA: Brier 0.29 y peor que la cuota de la casa (−9 %), separado por mes",
+    ia.n === 12 &&
+      Math.abs(ia.brier - 0.29) < 1e-9 &&
+      Math.abs(ia.skill - (1 - 0.29 / 0.265625)) < 1e-9 &&
+      ia.meses === "2026-05:6,2026-06:6",
+    JSON.stringify(ia),
+  );
+  check(
+    "la IA recibe su auditoría (Brier, log loss, calibración) en cada análisis",
+    ia.pay?.resueltos === 12 && ia.pay.brier === 0.29 && ia.pay.calibracion?.[0]?.n === 12,
+    JSON.stringify(ia.pay),
+  );
+  const lec = await page.evaluate(() => {
+    const pocos = aprWilson(1, 4),
+      muchos = aprWilson(30, 60);
+    return { pocos, muchos };
+  });
+  check(
+    "lecciones sin sobreajuste: con 1 de 4 el rango es ancho y con 30 de 60 se estrecha",
+    lec.pocos[1] - lec.pocos[0] > 0.5 && lec.muchos[1] - lec.muchos[0] < 0.25,
+    JSON.stringify(lec),
+  );
+  await view(page, "analyst");
+  await page.evaluate(() => iaShowTab("resultados"));
+  await page.evaluate(() => renderAll());
+  await page.waitForTimeout(150);
+  const pantalla = async () =>
+    page.evaluate(() => {
+      const c = document.getElementById("audCard");
+      return {
+        txt: c?.innerText.replace(/\s+/g, " ") || "",
+        puntos: c?.querySelectorAll(".aud-cal circle").length || 0,
+        activo: c?.querySelector(".aud-chip.active")?.dataset.audSrc,
+      };
+    });
+  await page.evaluate(() => document.querySelector('[data-aud-src="modelo"]')?.click());
+  await page.waitForTimeout(100);
+  const pm = await pantalla();
+  check(
+    "IA → Resultados: 🧪 Auditoría del modelo con resueltos, Brier, log loss, calibración y su gráfica",
+    /Auditoría de pronósticos/.test(pm.txt) &&
+      /Resueltos 7/.test(pm.txt) &&
+      /Brier 0\.125/.test(pm.txt) &&
+      /Log Loss/.test(pm.txt) &&
+      /Calibración/.test(pm.txt) &&
+      pm.puntos >= 3 &&
+      pm.activo === "modelo",
+    JSON.stringify(pm).slice(0, 500),
+  );
+  await page.evaluate(() => document.querySelector('[data-aud-src="ia"]').click());
+  await page.waitForTimeout(100);
+  const pi = await pantalla();
+  check(
+    "al elegir 🤖 Picks IA: «Peor que la cuota de la casa» y la evolución por mes",
+    pi.activo === "ia" && /Peor que la cuota de la casa/.test(pi.txt) && /Brier por mes/.test(pi.txt),
+    pi.txt.slice(0, 500),
+  );
+  await page.evaluate(() => {
+    db.aiPicks = aiPicksList().filter((p) => !/^au/.test(p.id));
+  });
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
 section("8. Funciones del servidor (API-Football y TheSportsDB)");
 {
   process.env.API_FOOTBALL_KEY = "x";

@@ -1604,3 +1604,168 @@ html[data-estilo="casa"][data-theme="dark"] .rsv-chip .btn {
   grid-template-columns: 1fr 1.4fr;
   gap: 8px;
 }
+
+/* ---------- V67 · Auditoría de pronósticos ---------- */
+.aud-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.aud-chip {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel2);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.aud-chip.active {
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green) 18%, var(--panel2));
+}
+.aud-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.aud-kpi {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel2);
+}
+.aud-kpi small,
+.aud-kpi span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.aud-kpi b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.aud-kpi.is-good b {
+  color: var(--green);
+}
+.aud-kpi.is-warn b {
+  color: var(--void, #ffc62b);
+}
+.aud-kpi.is-bad b {
+  color: var(--red);
+}
+.aud-skill {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--panel2);
+  font-weight: 700;
+  font-size: 13.5px;
+}
+.aud-skill.pos {
+  color: var(--green);
+}
+.aud-skill.neg {
+  color: var(--red);
+}
+.aud-h {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+.aud-cal {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+}
+.aud-cal text {
+  fill: var(--muted);
+  font-size: 10px;
+}
+.aud-cal .aud-diag {
+  stroke: var(--muted);
+  stroke-dasharray: 4 4;
+  stroke-width: 1;
+}
+.aud-cal circle {
+  fill: color-mix(in srgb, var(--green) 70%, transparent);
+  stroke: var(--green);
+}
+.aud-months {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  align-items: end;
+}
+.aud-month {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-size: 12px;
+}
+.aud-month small {
+  color: var(--muted);
+  font-size: 10.5px;
+  text-align: center;
+}
+.aud-mbar {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 34px;
+  height: 70px;
+}
+.aud-mbar i {
+  display: block;
+  width: 100%;
+  height: var(--h);
+  border-radius: 6px 6px 2px 2px;
+  background: color-mix(in srgb, var(--green) 65%, transparent);
+}
+.aud-fold summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 6px 0;
+}
+.aud-table {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+.aud-tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px 46px 50px 46px;
+  gap: 6px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.aud-tr span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aud-tr span:not(:first-child) {
+  text-align: right;
+}
+.aud-th {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.aud-tr .pos {
+  color: var(--green);
+}
+.aud-tr .neg {
+  color: var(--red);
+}
+.aud-month.is-warn .aud-mbar i {
+  background: color-mix(in srgb, var(--void, #ffc62b) 70%, transparent);
+}
+.aud-month.is-bad .aud-mbar i {
+  background: color-mix(in srgb, var(--red) 70%, transparent);
+}

@@ -24,6 +24,16 @@ const aprBucket = (p) => {
   return x >= 0.8 ? "80 % o más" : x >= 0.7 ? "70–79 %" : x >= 0.6 ? "60–69 %" : "menos de 60 %";
 };
 const aprPct = (x) => Math.round(x * 100);
+// V67 · Intervalo de Wilson (90 %): con pocos casos el rango es ancho y no se saca una lección de una racha.
+// Solo hay lección cuando TODO el rango queda por debajo (o por encima) de lo que dijo la IA.
+function aprWilson(won, n, z = 1.645) {
+  if (!n) return [0, 1];
+  const p = won / n,
+    d = 1 + (z * z) / n,
+    c = (p + (z * z) / (2 * n)) / d,
+    h = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+  return [Math.max(0, c - h), Math.min(1, c + h)];
+}
 function aprGroup(list, keyOf) {
   const g = new Map();
   list.forEach((p) => {
@@ -61,7 +71,8 @@ function aprendizajeIA() {
   porTipo
     .filter((e) => e.n >= APR_MIN)
     .forEach((e) => {
-      if (e.hit < e.pMedia - 0.1)
+      const [lo, hi] = aprWilson(e.won, e.n);
+      if (hi < e.pMedia)
         lecciones.push(
           "En " +
             e.tipo +
@@ -75,7 +86,7 @@ function aprendizajeIA() {
             aprPct(e.pMedia) +
             " % de media: baja tus probabilidades ahí o evítalo.",
         );
-      else if (e.hit >= e.pMedia && e.units > 0)
+      else if (lo >= e.pMedia - 0.1 && e.hit >= e.pMedia && e.units > 0)
         lecciones.push(
           e.tipo +
             " es tu punto fuerte: " +
@@ -90,7 +101,7 @@ function aprendizajeIA() {
         );
     });
   porProb
-    .filter((e) => e.n >= APR_MIN && e.hit < e.pMedia - 0.12)
+    .filter((e) => e.n >= APR_MIN && aprWilson(e.won, e.n)[1] < e.pMedia)
     .forEach((e) =>
       lecciones.push(
         "Cuando das " +

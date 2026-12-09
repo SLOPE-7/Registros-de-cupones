@@ -40,6 +40,10 @@ function mergeDatabases(local, remote) {
     ...((local.aiPicks || []).length || (remote.aiPicks || []).length
       ? { aiPicks: merge(local.aiPicks, remote.aiPicks, "aiPicks") }
       : {}),
+    // V67 · Registro de pronósticos del modelo (auditoría): por id, el más reciente gana.
+    ...((local.predLog || []).length || (remote.predLog || []).length
+      ? { predLog: merge(local.predLog, remote.predLog, "predLog") }
+      : {}),
     resultHistory: list(local.resultHistory, remote.resultHistory),
     actionHistory: (local.actionHistory || []).slice(-100),
     deleted,

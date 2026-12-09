@@ -867,3 +867,16 @@ VERSIÓN 66 — MERCADOS DE LA FICHA EN UNA SOLA LISTA (56-lista-mercados.js, 27
 - applyStatsToLines marca solo «Ambos marcan»/«Equipo marca» (outcomeSpec btts/tts) en cuanto hay gol(es) y lo revierte si se corrige el marcador.
 - finishMatch: con marcador final, todo lo pendiente del partido en cupones abiertos pasa a perdido («→ sin cumplir»);
   si se cancela el marcador no cierra nada. askFinalScore usa el marcador ya cargado (o ESPN) sin preguntar.
+
+VERSIÓN 67 — FASE A: AUDITORÍA DE PRONÓSTICOS (57-auditoria.js, 52-aprendizaje.js, 09-nube.js, 11-navegacion-eventos.js)
+- db.predLog: pronósticos del modelo de goles (1, X, 2, más de 1.5/2.5/3.5, ambos marcan), con el local del cupón.
+  audLogModel envuelve loadMatchForm y registra solo ANTES del inicio (kickoffDate); se actualiza hasta el inicio y
+  se resuelve (audResolveModel) con el marcador final (st.final o st.oficial). Tope 3000. Se conserva al cargar
+  (lista de 11-navegacion-eventos) y se combina en la nube por id (09-nube).
+- audEvents junta eventos sí/no de: modelo, picks de la IA (db.aiPicks), Analista (m.ai.p en tus cupones) y la cuota
+  de la casa (1/cuota). audMetrics: Brier, Log Loss, acierto, calibración por rangos y ECE. audSkill: Brier skill
+  frente a la cuota sobre los mismos pronósticos con cuota (>0 = mejor que la casa).
+- Pantalla en IA → Resultados (#audCard): fuentes, KPIs, gráfica de calibración (SVG), Brier por mes, por mercado y
+  por competición. picksPayload lleva «auditoria» (sus propios números) a la IA.
+- 52-aprendizaje: lecciones con intervalo de Wilson al 90 % (aprWilson): sin lección hasta que todo el rango queda
+  por debajo/encima de lo que dijo la IA (evita sobreajustar a rachas).
