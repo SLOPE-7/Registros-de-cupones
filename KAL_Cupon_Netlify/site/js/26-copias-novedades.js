@@ -252,8 +252,20 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "64";
+const APP_VERSION = "65";
 const NOVEDADES = [
+  {
+    v: "65",
+    titulo: "🎨 KAL Fútbol Pro: nuevo diseño",
+    items: [
+      "Nueva pantalla de carga animada y cabecera con el logo, tu saldo, 🔔 avisos y ⚙️ ajustes. Arriba, una fila con todas las secciones.",
+      "Abajo ya no está «Mercados» (sigue en la fila de arriba y en «Más»).",
+      "Inicio: tarjetas con color, anillo de % de acierto, ROI, racha y mejor mercado, filtro de periodo, y mejor momento / mayor caída / resultado total bajo la gráfica.",
+      "Agenda: buscador, vista en lista o cuadrícula y tarjetas con escudos grandes y el marcador al centro.",
+      "Mercados: cuatro indicadores (partidos, pendientes, ganados, perdidos) y ⭐ para marcar partidos favoritos (también en la ficha).",
+      "Ficha del partido: nueva pestaña «Todos» con todos tus mercados juntos; los de goles se marcan solos con el marcador o con ESPN.",
+    ],
+  },
   {
     v: "64",
     titulo: "📊 Marcador en vivo como lista de estadísticas",

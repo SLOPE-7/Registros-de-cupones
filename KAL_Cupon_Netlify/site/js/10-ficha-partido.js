@@ -167,6 +167,7 @@ function matchMarketCard(x) {
 // ---- Subpestañas de «Mercados»: Jugadores · Goles · Córners · Tarjetas · 1X2 y Hándicap · Otros ----
 let matchSubTab = null;
 const MARKET_GROUPS = [
+  ["all", "🗂️ Todos"],
   ["players", "👤 Jugadores"],
   ["goals", "🥅 Goles"],
   ["corners", "⛳ Córners"],
@@ -227,6 +228,8 @@ function renderMatchMarkets(merged) {
     players = draft ? new Map() : statsPlayers(fk),
     groups = Object.fromEntries(MARKET_GROUPS.map(([id]) => [id, []]));
   all.forEach((x) => groups[marketGroupOf(x)].push(x));
+  // V65 · «Todos»: todos los mercados del partido juntos (es la pestaña que se abre primero).
+  groups.all = all.slice();
   const avail = (id) => groups[id].length > 0 || (!draft && id === "players"),
     pendingOf = (id) => groups[id].filter(alive),
     tabs = MARKET_GROUPS.filter(([id]) => avail(id));
@@ -258,7 +261,12 @@ function renderMatchMarkets(merged) {
           : "<b>" + (active === "result" ? "⚖️ Resultado del partido" : "🏟️ Partido") + "</b>") +
       (n ? "<small>" + n + "</small>" : "") +
       "</header>";
-  const sideOrder = active === "players" ? ["home", "away", "none"] : ["both", "home", "away"],
+  const sideOrder =
+      active === "players"
+        ? ["home", "away", "none"]
+        : active === "all"
+          ? ["both", "home", "away", "none"]
+          : ["both", "home", "away"],
     pend = pendingOf(active),
     marked = groups[active].filter((x) => !alive(x)),
     count = (stt) => marked.filter((x) => x.m.settlement === stt).length;

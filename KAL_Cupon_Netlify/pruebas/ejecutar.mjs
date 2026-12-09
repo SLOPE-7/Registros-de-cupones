@@ -537,7 +537,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "64");
+        localStorage.setItem("kal_version_vista", "65");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -581,7 +581,10 @@ const sweepTexts = (page, sel, max = 9999) =>
   page.evaluate(
     ([sel, max]) => {
       const out = [];
-      for (const id of [...document.querySelectorAll("[data-msub]")].map((c) => c.dataset.msub)) {
+      // «Todos» repite lo de las demás pestañas: no se cuenta dos veces.
+      for (const id of [...document.querySelectorAll("[data-msub]")]
+        .map((c) => c.dataset.msub)
+        .filter((id) => id !== "all")) {
         document.querySelector(`[data-msub="${id}"]`)?.click();
         document
           .querySelectorAll(sel)
@@ -1183,7 +1186,9 @@ section("9. Barra de progreso de mercados");
   await page.waitForTimeout(150);
   const card = (txt) => `.mk-card:has-text("${txt}")`;
   let barras = 0;
-  for (const id of await page.$$eval("[data-msub]", (e) => e.map((x) => x.dataset.msub))) {
+  for (const id of await page.$$eval("[data-msub]", (e) =>
+    e.map((x) => x.dataset.msub).filter((id) => id !== "all"),
+  )) {
     await sub(page, id);
     barras += (await page.$$(".match-tab-content .pg")).length;
   }
@@ -5044,6 +5049,7 @@ section("35. Ficha del jugador: tarjetas, paradas y probabilidades");
 
   // --- ficha del jugador abierta desde el partido
   await page.evaluate(() => openMatchDetails({ couponId: "P1", fixtureIndex: 5 }));
+  await sub(page, "players");
   await page.waitForSelector(".live-board [data-player-card]");
   const contadores = await page.$$eval(".live-board .lb-counter span", (e) =>
     e.map((x) => x.textContent.trim()),
@@ -6419,8 +6425,9 @@ section("41. Mercados por subpestañas y por equipo");
   await page.waitForSelector(".msub-nav");
   const chips = await page.$$eval(".msub-chip", (e) => e.map((x) => x.innerText.replace(/\s+/g, " ").trim()));
   check(
-    "Mercados trae subpestañas con la cuenta de pendientes: Jugadores, Goles, Córners, Tarjetas y 1X2 y Hándicap",
-    chips.join("|") === "👤 Jugadores 3|🥅 Goles 4|⛳ Córners 1|🟨 Tarjetas 1|⚖️ 1X2 y Hándicap 3",
+    "Mercados trae subpestañas con la cuenta de pendientes: Todos, Jugadores, Goles, Córners, Tarjetas y 1X2 y Hándicap",
+    chips.join("|") ===
+      "🗂️ Todos 12|👤 Jugadores 3|🥅 Goles 4|⛳ Córners 1|🟨 Tarjetas 1|⚖️ 1X2 y Hándicap 3",
     chips.join("|"),
   );
   const info = async () =>
@@ -6434,8 +6441,15 @@ section("41. Mercados por subpestañas y por equipo");
       lb: [...e.querySelectorAll(".lb-player-head b")].map((x) => x.innerText.replace(/\s+/g, " ").trim()),
       active: document.querySelector(".msub-chip.active")?.dataset.msub,
     }));
+  const todos = await info();
+  check(
+    "abre en «Todos» con los 12 mercados del partido juntos",
+    todos.active === "all" && todos.secciones.flat().length === 12,
+    JSON.stringify(todos),
+  );
+  await sub(page, "players");
   const jug = await info();
-  check("abre en la primera subpestaña con pendientes (Jugadores)", jug.active === "players", jug.active);
+  check("Jugadores sigue teniendo su propia subpestaña", jug.active === "players", jug.active);
   check(
     "Jugadores: por equipo — los de Real Madrid arriba (Mbappé y Cucurella) y los del PSV después (De Jong)",
     jug.heads.length === 2 &&

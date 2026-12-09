@@ -841,3 +841,15 @@ VERSIÓN 64 — MARCADOR EN VIVO COMO LISTA DE ESTADÍSTICAS (27-marcador.js, 10
   dentro de cada subpestaña (Jugadores, 1X2 y Hándicap y Otros siguen abajo).
 - El cuerpo de la subpestaña (msub-body) va justo bajo los chips; «Terminó el partido» y el Analista al final.
   El chip «Goles» ya no se fuerza: solo aparece si hay apuestas de goles (Jugadores sigue siempre).
+
+VERSIÓN 65 — NUEVO DISEÑO «KAL FÚTBOL PRO» (55-diseno-v65.js, 24-diseno-v65.css, index.html, 10-ficha-partido.js)
+- Pantalla de carga (#splash.sp65): estadio, logo, portería en SVG, balón con estela y barra con %. hideSplash
+  se redefine: 1,5 s mínimo (0,6 s con navigator.webdriver o «reducir movimiento»).
+- Cabecera: .top-brand con logo; en Casa se ocultan #viewTitle (solo visual), el tema y «＋ Nuevo cupón»; se
+  ven 🔔 (#bellBtn → Ajustes, avisos) y ⚙️. Fila #topNav con las secciones (≤620 px).
+- Barra de abajo: sin Mercados (5 botones); Mercados pasa a «Más» (MORE_VIEWS incluye "markets").
+- Inicio: periodo del resumen (localStorage kal_periodo_v65) filtra renderDashboard; anillo (v65Ring),
+  ROI / racha / mejor mercado, extremos de la gráfica, % del objetivo, barra de aciertos, aviso ilustrado de hoy.
+- Agenda: #agendaSearch filtra tarjetas; lista / cuadrícula (kal_agenda_vista_v65); tarjeta en rejilla CSS.
+- Mercados: #marketKpis y ⭐ favoritos (db.settings.favPartidos, data-fav-match), también en la ficha.
+- Ficha: MARKET_GROUPS empieza con "all" (🗂️ Todos), que es la pestaña por defecto.
