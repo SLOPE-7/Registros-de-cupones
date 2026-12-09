@@ -1006,3 +1006,10 @@ VERSIÓN 79 — AVISOS DE ALINEACIÓN MÁS PRECISOS (servidor/vivo.mjs, servidor
   «ausente» dice «empieza en el banco» si está en el banco y «❓ No encuentro a X en la alineación» si no aparece con
   ningún nombre parecido (apodos), sin afirmar que no juega.
 
+VERSIÓN 80 — AJUSTES DE AVISOS SIN DESBORDE (24-diseno-v65.css, 62-alertas.js)
+- .alerts-box es grid: un <b> con nowrap en .alert-next (sin min-width: 0) fijaba el ancho mínimo de la columna y
+  toda la caja (incluido «Avisos durante el partido») se salía por la derecha en el iPhone. grid-template-columns:
+  minmax(0, 1fr) y min-width: 0 en los hijos.
+- Historial: entradas tipo "ausente" con el título antiguo «… no está en el once» muestran .al-viejo (nota de revisar
+  la alineación). No se borra nada.
+

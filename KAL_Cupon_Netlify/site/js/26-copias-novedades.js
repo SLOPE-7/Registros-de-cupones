@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "79";
+const APP_VERSION = "80";
 const NOVEDADES = [
+  {
+    v: "80",
+    titulo: "📱 Ajustes de avisos bien en el teléfono",
+    items: [
+      "Arreglado: un partido con nombre largo en «Próximos avisos» hacía que toda la sección de avisos se saliera por la derecha y se cortaran los textos.",
+      "En el historial, los avisos antiguos de «no está en el once» llevan una nota: eran de antes del arreglo de nombres con dos apellidos (Nico Paz sí era titular).",
+    ],
+  },
   {
     v: "79",
     titulo: "🔔 Avisos de alineación más precisos",

@@ -339,7 +339,11 @@ function alVivoHtml() {
         .slice(0, 15)
         .map(
           (x) =>
-            `<li${x.visto ? "" : ' class="is-nuevo"'}><small>${esc(hora(x.at))}</small><b>${esc(x.titulo)}</b><span>${esc(x.texto)}</span>${x.marcado ? '<i class="al-marcado">🏷️ Marcado en tu cupón (se puede deshacer)</i>' : ""}</li>`,
+            `<li${x.visto ? "" : ' class="is-nuevo"'}><small>${esc(hora(x.at))}</small><b>${esc(x.titulo)}</b><span>${esc(x.texto)}</span>${x.marcado ? '<i class="al-marcado">🏷️ Marcado en tu cupón (se puede deshacer)</i>' : ""}${
+              x.tipo === "ausente" && / no está en el once$/.test(x.titulo || "")
+                ? '<i class="al-viejo">ℹ️ Aviso anterior a la V79: con nombres de dos apellidos podía fallar (Nico Paz sí era titular). Revisa la alineación.</i>'
+                : ""
+            }</li>`,
         )
         .join("")}</ul>`
     : '<p class="small muted">Aún no hay avisos.</p>';

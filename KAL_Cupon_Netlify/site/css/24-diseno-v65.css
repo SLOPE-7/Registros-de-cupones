@@ -2508,3 +2508,28 @@ body:not([data-view="seguimiento"]) #segBar {
 .td-fuentes li {
   margin-bottom: 6px;
 }
+
+/* V80 · La caja de avisos no se sale de la pantalla: un nombre largo en «Próximos avisos» la ensanchaba entera. */
+.alerts-box,
+.alert-next {
+  grid-template-columns: minmax(0, 1fr);
+}
+.alerts-box > *,
+.alert-next > *,
+.alert-next b {
+  min-width: 0;
+}
+.alert-next span {
+  flex: none;
+}
+.al-hist li,
+.al-tipos span,
+.al-vivo p {
+  overflow-wrap: anywhere;
+}
+.al-viejo {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}

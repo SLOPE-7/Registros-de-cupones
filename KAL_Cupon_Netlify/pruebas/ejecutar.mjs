@@ -651,7 +651,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "79");
+        localStorage.setItem("kal_version_vista", "80");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -11536,6 +11536,64 @@ section(
     JSON.stringify(cm),
   );
   check("no cambia nada de tus cupones", (await page.evaluate(() => JSON.stringify(db.coupons))) === cupones);
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("64. V80 · Ajustes de avisos sin salirse de la pantalla del teléfono");
+{
+  const { ctx, page } = await open(baseDb(), { ctxOpts: { viewport: { width: 390, height: 844 } } });
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "kal_alertas_hist",
+      JSON.stringify([
+        {
+          at: Date.now() - 60000,
+          tipo: "ausente",
+          titulo: "⚠️ Nicolas Paz Martinez no está en el once",
+          texto:
+            "Real Betis vs Como · Tu mercado: Nicolas Paz Martinez: Más de 2.5. Puede entrar desde el banco.",
+          visto: true,
+        },
+        {
+          at: Date.now(),
+          tipo: "ausente",
+          titulo: "⚠️ Cucho Hernández empieza en el banco",
+          texto: "Real Betis vs Como",
+          visto: true,
+        },
+      ]),
+    );
+  });
+  await view(page, "settings");
+  await page.waitForSelector(".al-vivo", { timeout: 10000 });
+  await page.evaluate(() =>
+    $("alertsBox").insertAdjacentHTML(
+      "afterbegin",
+      '<div class="alert-next"><small>Próximos avisos</small><div><b>SK Slovan Bratislava vs Shakhtar Donetsk (prueba de nombre largo)</b><span>mié 9, 11:45 a. m.</span></div></div>',
+    ),
+  );
+  const r = await page.evaluate(() => {
+    const W = document.documentElement.clientWidth;
+    const fueraEls = [...document.querySelectorAll("#view-settings *")].filter((e) => {
+      const b = e.getBoundingClientRect();
+      return b.width > 0 && b.right > W + 1;
+    });
+    const fuera = fueraEls.length;
+    window.__fuera = fueraEls.map((e) => e.tagName + "." + e.className + ":" + Math.round(e.getBoundingClientRect().right));
+    const notas = [...document.querySelectorAll(".al-hist .al-viejo")].length;
+    return { fuera, notas, sw: document.documentElement.scrollWidth, W, cuales: window.__fuera };
+  });
+  check(
+    "un nombre largo en «Próximos avisos» ya no ensancha la caja: nada se sale por la derecha",
+    r.fuera === 0 && r.sw <= r.W,
+    JSON.stringify(r),
+  );
+  check(
+    "los avisos antiguos de «no está en el once» llevan una nota para revisar la alineación (solo esos)",
+    r.notas === 1,
+    JSON.stringify(r),
+  );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }
