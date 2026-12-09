@@ -2208,3 +2208,6 @@ html[data-estilo="casa"][data-theme="dark"] .rsv-chip .btn {
     bottom: 16px;
   }
 }
+body:not([data-view="seguimiento"]) #segBar {
+  display: none;
+}

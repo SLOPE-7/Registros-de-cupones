@@ -359,12 +359,7 @@ function proxHtml() {
       : "") +
     ".</p>" +
     body +
-    (n
-      ? '<div class="seg-bar-space" aria-hidden="true"></div><div class="seg-bar"><b>' +
-        n +
-        (n === 1 ? " elegido" : " elegidos") +
-        '</b><button type="button" class="btn sm" data-seg-copy>📋 Copiar</button><button type="button" class="btn gold sm" data-seg-to-ia>🤖 Analizar</button></div>'
-      : "")
+    (n ? '<div class="seg-bar-space" aria-hidden="true"></div>' : "")
   );
 }
 
@@ -692,4 +687,33 @@ document.addEventListener("input", (e) => {
 function renderSeguimientoView() {
   renderSeguimiento();
   if (segTab === "proximos") loadProximos();
+}
+
+// V71 · La barra «N elegidos · Copiar · Analizar» va directo en la página (fuera de los paneles, que con el
+// diseño V65 impiden que algo quede fijo en la pantalla): siempre visible sobre el menú de abajo.
+function segBarSync() {
+  const n =
+    segTab === "proximos" && typeof activeView !== "undefined" && activeView === "seguimiento"
+      ? pickedMatches().length
+      : 0;
+  let b = $("segBar");
+  if (!n) return b?.remove();
+  if (!b) {
+    b = document.createElement("div");
+    b.id = "segBar";
+    b.className = "seg-bar";
+    document.body.append(b);
+  }
+  b.innerHTML =
+    "<b>" +
+    n +
+    (n === 1 ? " elegido" : " elegidos") +
+    '</b><button type="button" class="btn sm" data-seg-copy>📋 Copiar</button><button type="button" class="btn gold sm" data-seg-to-ia>🤖 Analizar</button>';
+}
+{
+  const segRenderBase = renderSeguimiento;
+  renderSeguimiento = function () {
+    segRenderBase();
+    segBarSync();
+  };
 }

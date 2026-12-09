@@ -8336,7 +8336,7 @@ section("50. Seguimiento: clubes, selecciones y jugadores; próximos partidos po
     (await page.$$("#segPanel .seg-slot")).length === 3,
   );
   await tap(page, "[data-seg-slot-all]");
-  const bar = await page.$eval("#segPanel .seg-bar", (e) => e.innerText.replace(/\s+/g, " "));
+  const bar = await page.$eval("#segBar", (e) => e.innerText.replace(/\s+/g, " "));
   check(
     "«Elegir todos» marca la franja y aparece la barra con Copiar y «Analizar»",
     /2 elegidos/.test(bar) && /Analizar/.test(bar) && !(await page.$("#segPanel .seg-ai")),
@@ -10432,7 +10432,7 @@ section("58. V71 · Seguimiento: partidos de tus competiciones y barra de elegid
     const ultimo = [...document.querySelectorAll(".seg-slot-actions .btn")].at(-1)?.getBoundingClientRect();
     const r2 = b?.getBoundingClientRect();
     return {
-      fija: cs?.position === "fixed",
+      fija: cs?.position === "fixed" && b.parentElement === document.body,
       texto: b?.innerText.replace(/\s+/g, " "),
       unaLinea: r && r.height < 70,
       noTapa: ultimo && r2 && ultimo.bottom <= r2.top,
