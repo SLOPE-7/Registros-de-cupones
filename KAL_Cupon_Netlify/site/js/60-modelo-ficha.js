@@ -360,10 +360,30 @@ function kmTusMercados(f, merged, k) {
     over25: p.o25,
     over35: p.o35,
   };
+  // Modelos con los extremos del rango 10–90 % (para saber si la diferencia con la casa es clara).
+  const conRango = (i) =>
+    p.rango && {
+      p1: p.rango[1][i],
+      px: p.rango.X[i],
+      p2: p.rango[2][i],
+      btts: p.rango.btts[i],
+      over05: p.rango.o05[i],
+      over15: p.rango.o15[i],
+      over25: p.rango.o25[i],
+      over35: p.rango.o35[i],
+    };
+  const lo = conRango(0),
+    hi = conRango(1);
   const filas = [];
   for (const x of merged?.values?.() || []) {
     let prob = modelProbForMarket(x.m, x.f, modelo, false),
-      aprox = false;
+      aprox = false,
+      rango = null;
+    if (prob != null && lo && hi) {
+      const a = modelProbForMarket(x.m, x.f, lo, false),
+        b = modelProbForMarket(x.m, x.f, hi, false);
+      if (a != null && b != null) rango = [Math.min(a, b, prob), Math.max(a, b, prob)];
+    }
     if (prob == null) {
       // Córners y tarjetas del partido (no de un equipo): aproximación con el promedio de cada equipo.
       const t = crestNorm((x.m.market || "") + " " + (x.m.pick || "")),
@@ -382,18 +402,24 @@ function kmTusMercados(f, merged, k) {
       casa = odd ? 1 / odd : null,
       ev = kmEV(prob, odd),
       conf = kmConfianza(k.pr, prob, casa);
+    const evTxt = ev == null ? "" : `EV ${ev > 0 ? "+" : ""}${Math.round(ev * 100)} %`,
+      dentro = rango && casa != null && casa >= rango[0] && casa <= rango[1];
     const valor =
       ev == null
         ? '<span class="km-ev">sin cuota</span>'
         : conf.nivel === "baja"
-          ? `<span class="km-ev">EV ${ev > 0 ? "+" : ""}${Math.round(ev * 100)} % · confianza baja: no fiable</span>`
-          : `<span class="km-ev ${ev > 0 ? "is-good" : "is-bad"}">EV ${ev > 0 ? "+" : ""}${Math.round(ev * 100)} %</span>`;
+          ? `<span class="km-ev">${evTxt} · confianza baja: no fiable</span>`
+          : dentro
+            ? `<span class="km-ev">${evTxt} · la casa está dentro del rango del modelo: no es una diferencia clara</span>`
+            : aprox
+              ? `<span class="km-ev">${evTxt} · aproximado: tómalo con cuidado</span>`
+              : `<span class="km-ev ${ev > 0 ? "is-good" : "is-bad"}">${evTxt}${ev > 0 ? " · valor" : " · sin valor"}</span>`;
     filas.push(
-      `<li><div><b>${esc(x.m.market)}</b>${x.m.pick ? " · " + esc(x.m.pick) : ""}</div><div class="km-fila"><span>Modelo <b>${kmPct(prob)}</b>${aprox ? " (aprox.)" : ""}</span>${odd ? `<span>Cuota ${odd.toFixed(2)} → casa ${kmPct(casa)}</span>` : ""}<span class="km-conf is-${conf.nivel}">Confianza ${conf.nivel}</span>${valor}</div></li>`,
+      `<li><div><b>${esc(x.m.market)}</b>${x.m.pick ? " · " + esc(x.m.pick) : ""}</div><div class="km-fila"><span>Modelo <b>${kmPct(prob)}</b>${rango ? ` <small>(${kmPct(rango[0])}–${kmPct(rango[1])})</small>` : ""}${aprox ? " (aprox.)" : ""}</span>${odd ? `<span>Cuota ${odd.toFixed(2)} → casa ${kmPct(casa)}</span>` : ""}<span class="km-conf is-${conf.nivel}">Confianza ${conf.nivel}</span>${valor}</div></li>`,
     );
   }
   return filas.length
-    ? `<section class="rs-card km-card"><h3>💰 Tus mercados según el Modelo KAL</h3><ul class="km-mercados">${filas.join("")}</ul><p class="small muted">Probabilidad, confianza y valor esperado (EV = probabilidad × cuota − 1) van por separado. Un EV positivo con confianza baja no es una recomendación.</p></section>`
+    ? `<section class="rs-card km-card"><h3>💰 Tus mercados según el Modelo KAL</h3><ul class="km-mercados">${filas.join("")}</ul><p class="small muted">Probabilidad, confianza y valor esperado (EV = probabilidad × cuota − 1) van por separado. Solo se marca «valor» cuando la cuota de la casa queda fuera del rango 10–90 % del modelo y la confianza no es baja; aun así no es una garantía.</p></section>`
     : "";
 }
 function kmFichaHtml(f, merged) {

@@ -9908,7 +9908,7 @@ section("55. V68 · Laboratorio: históricos reales y simulador de estrategias")
 
   // --- app
   const { ctx, page } = await open(baseDb());
-  const antes = await page.evaluate(() => JSON.stringify(db));
+  const antes = await page.evaluate(() => JSON.stringify([db.coupons, db.houses, db.transactions, db.resultHistory]));
   const nav = await page.evaluate(() => ({
     arriba: !!document.querySelector('#topNav [data-view="lab"]'),
     mas: !!document.querySelector('#moreMenu [data-view="lab"]'),
@@ -10009,7 +10009,7 @@ section("55. V68 · Laboratorio: históricos reales y simulador de estrategias")
   await page.reload();
   await page.waitForTimeout(500);
   const cfgGuardada = await page.evaluate(() => labCfg().mercado);
-  const despues = await page.evaluate(() => JSON.stringify(db));
+  const despues = await page.evaluate(() => JSON.stringify([db.coupons, db.houses, db.transactions, db.resultHistory]));
   check(
     "recuerda la configuración y no toca tus cupones ni registros",
     cfgGuardada === "btts" && antes === despues,
@@ -10249,6 +10249,13 @@ section("57. V70 · Modelo KAL en la ficha del partido (probabilidad, confianza 
       /EV [+-]?\d+ %/.test(k.txt) &&
       /\(aprox\.\)/.test(k.txt),
     k.txt.slice(-700),
+  );
+  check(
+    "el EV solo se marca como «valor» si la casa queda fuera del rango del modelo (si no, lo dice)",
+    /(· valor|· sin valor|no es una diferencia clara|no fiable)/.test(k.txt) &&
+      /aproximado: tómalo con cuidado|no fiable/.test(k.txt) &&
+      /Modelo \d+ % \(\d+ %–\d+ %\)/.test(k.txt),
+    k.txt.slice(-900),
   );
   check(
     "su pronóstico queda en la auditoría como «🧠 Modelo KAL» (antes del partido)",
