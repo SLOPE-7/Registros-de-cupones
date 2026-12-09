@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "70";
+const APP_VERSION = "71";
 const NOVEDADES = [
+  {
+    v: "71",
+    titulo: "⭐ Seguimiento: partidos de tus competiciones",
+    items: [
+      "En ⭐ Seguimiento → 📅 Próximos ya no salen solo tus equipos: también todos los partidos de las competiciones donde apuestas (marcados con 🏆).",
+      "Arriba ves tus competiciones (Champions, Premier, LaLiga…): toca una para quitarla o volver a ponerla.",
+      "La barra «N elegidos · Copiar · Analizar» ahora queda fija sobre el menú, en una sola línea, y ya no tapa la lista.",
+    ],
+  },
   {
     v: "70",
     titulo: "🧠 Modelo KAL en cada partido",

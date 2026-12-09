@@ -249,7 +249,9 @@ const server = http.createServer((req, res) => {
   }
   if (url.pathname === "/api/proximos") {
     const eq = (url.searchParams.get("equipos") || "").split("|");
+    const comps = (url.searchParams.get("comps") || "").split("|").filter(Boolean);
     seen.push("proximos:" + eq.join(","));
+    seen.push("proximosComps:" + comps.join(","));
     const base = new Date();
     base.setHours(0, 0, 0, 0);
     const at = (dias, h, m) =>
@@ -272,6 +274,9 @@ const server = http.createServer((req, res) => {
         P(2, "Barcelona", "Real Madrid", at(1, 7, 0), "Primera Division", ["Barcelona"]),
         P(3, "Man City", "Man United", at(1, 9, 15), "Premier League", ["Manchester City"]),
         P(4, "Chelsea", "Arsenal", at(6, 13, 0), "Premier League", ["Chelsea"]),
+        ...(comps.includes("CL")
+          ? [{ ...P(5, "PSV", "Atleti", at(1, 7, 10), "UEFA Champions League", []), porCompeticion: true }]
+          : []),
       ],
     });
   }
@@ -607,7 +612,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "70");
+        localStorage.setItem("kal_version_vista", "71");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -8333,8 +8338,8 @@ section("50. Seguimiento: clubes, selecciones y jugadores; próximos partidos po
   await tap(page, "[data-seg-slot-all]");
   const bar = await page.$eval("#segPanel .seg-bar", (e) => e.innerText.replace(/\s+/g, " "));
   check(
-    "«Elegir todos» marca la franja y aparece la barra con Copiar y «Analizar con la IA»",
-    /2 elegido\(s\)/.test(bar) && /Analizar con la IA/.test(bar) && !(await page.$("#segPanel .seg-ai")),
+    "«Elegir todos» marca la franja y aparece la barra con Copiar y «Analizar»",
+    /2 elegidos/.test(bar) && /Analizar/.test(bar) && !(await page.$("#segPanel .seg-ai")),
     bar,
   );
   await tap(page, "[data-seg-to-ia]");
@@ -9908,7 +9913,9 @@ section("55. V68 · Laboratorio: históricos reales y simulador de estrategias")
 
   // --- app
   const { ctx, page } = await open(baseDb());
-  const antes = await page.evaluate(() => JSON.stringify([db.coupons, db.houses, db.transactions, db.resultHistory]));
+  const antes = await page.evaluate(() =>
+    JSON.stringify([db.coupons, db.houses, db.transactions, db.resultHistory]),
+  );
   const nav = await page.evaluate(() => ({
     arriba: !!document.querySelector('#topNav [data-view="lab"]'),
     mas: !!document.querySelector('#moreMenu [data-view="lab"]'),
@@ -10009,7 +10016,9 @@ section("55. V68 · Laboratorio: históricos reales y simulador de estrategias")
   await page.reload();
   await page.waitForTimeout(500);
   const cfgGuardada = await page.evaluate(() => labCfg().mercado);
-  const despues = await page.evaluate(() => JSON.stringify([db.coupons, db.houses, db.transactions, db.resultHistory]));
+  const despues = await page.evaluate(() =>
+    JSON.stringify([db.coupons, db.houses, db.transactions, db.resultHistory]),
+  );
   check(
     "recuerda la configuración y no toca tus cupones ni registros",
     cfgGuardada === "btts" && antes === despues,
@@ -10303,6 +10312,138 @@ section("57. V70 · Modelo KAL en la ficha del partido (probabilidad, confianza 
   );
   const despues = await page.evaluate(() => JSON.stringify(db.coupons));
   check("no cambia nada de tus cupones", despues === cupones);
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("58. V71 · Seguimiento: partidos de tus competiciones y barra de elegidos fija");
+{
+  const D = await import(path.join(ROOT, "cloudflare/datos-partido.mjs"));
+  const ms = {
+    matches: [
+      {
+        id: 1,
+        utcDate: "2026-12-06T15:00:00Z",
+        status: "TIMED",
+        competition: { name: "Premier League", code: "PL" },
+        homeTeam: { name: "Chelsea FC", shortName: "Chelsea" },
+        awayTeam: { name: "Everton FC", shortName: "Everton" },
+      },
+      {
+        id: 2,
+        utcDate: "2026-12-06T18:00:00Z",
+        status: "TIMED",
+        competition: { name: "Serie A", code: "SA" },
+        homeTeam: { name: "AS Roma", shortName: "Roma" },
+        awayTeam: { name: "SS Lazio", shortName: "Lazio" },
+      },
+      {
+        id: 3,
+        utcDate: "2026-12-06T20:00:00Z",
+        status: "TIMED",
+        competition: { name: "Bundesliga", code: "BL1" },
+        homeTeam: { name: "FC Augsburg", shortName: "Augsburg" },
+        awayTeam: { name: "SC Freiburg", shortName: "Freiburg" },
+      },
+    ],
+  };
+  let pedidos = 0;
+  const r = await (
+    await D.proximosPartidos(
+      new Request(
+        "https://x/api/proximos?" + new URLSearchParams({ dias: "3", equipos: "Chelsea", comps: "SA|xx" }),
+      ),
+      {
+        token: "t",
+        fetchImpl: async () => (pedidos++, new Response(JSON.stringify(ms))),
+        ahora: () => Date.parse("2026-12-05T12:00:00Z"),
+      },
+    )
+  ).json();
+  check(
+    "servidor: con «comps» trae también todos los partidos de esas competiciones (marcados 🏆), en la misma consulta",
+    pedidos === 1 &&
+      r.partidos.map((x) => x.id).join() === "1,2" &&
+      r.partidos[0].seguidos.join() === "Chelsea" &&
+      !r.partidos[0].porCompeticion &&
+      r.partidos[1].porCompeticion === true,
+    JSON.stringify(r.partidos),
+  );
+  const { ctx, page } = await open(baseDb());
+  const codigos = await page.evaluate(() =>
+    [
+      "UEFA Liga Campeones",
+      "Inglaterra - Premier League",
+      "LaLiga EA Sports",
+      "Liga de Campeones de la CONCACAF",
+      "Premier League de Egipto",
+      "Serie A",
+      "Mundial de Clubes",
+    ].map(segCompCode),
+  );
+  check(
+    "reconoce tus competiciones (Champions, Premier, LaLiga, Serie A) y no confunde las de otros países o continentes",
+    codigos.join() === "CL,PL,PD,,,SA," || codigos.join() === "CL,PL,PD,null,null,SA,null",
+    JSON.stringify(codigos),
+  );
+  await page.evaluate(() => {
+    segState().equipos = ["Chelsea"];
+    save();
+    go("seguimiento");
+  });
+  await page.evaluate(() => document.querySelector('[data-seg-tab="proximos"]')?.click());
+  await page.waitForSelector(".seg-match", { timeout: 8000 });
+  await page.waitForTimeout(300);
+  const v = await page.evaluate(() => ({
+    chips: [...document.querySelectorAll("[data-seg-comp]")].map(
+      (b) => b.textContent + (b.classList.contains("active") ? "*" : ""),
+    ),
+    filas: [...document.querySelectorAll(".seg-match")].map((e) => e.innerText.replace(/\s+/g, " ")),
+    nota: document.querySelector(".seg-note")?.textContent || "",
+  }));
+  check(
+    "Próximos: además de tus equipos ⭐ muestra los partidos de tus competiciones (🏆), con chips para quitarlas",
+    v.chips.includes("Champions League*") &&
+      v.filas.some((t) => /PSV vs Atleti/.test(t) && /🏆/.test(t)) &&
+      v.filas.some((t) => /Chelsea/.test(t) && /⭐/.test(t)) &&
+      /competición\(es\) donde apuestas/.test(v.nota),
+    JSON.stringify(v),
+  );
+  await page.click('[data-seg-comp="CL"]');
+  await page.waitForTimeout(400);
+  const sinCL = await page.evaluate(() => ({
+    psv: [...document.querySelectorAll(".seg-match")].some((e) => /PSV/.test(e.innerText)),
+    off: segState().compsOff,
+  }));
+  check(
+    "al tocar una competición se quita (y se recuerda)",
+    !sinCL.psv && sinCL.off.includes("CL"),
+    JSON.stringify(sinCL),
+  );
+  await page.click('[data-seg-comp="CL"]');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => [...document.querySelectorAll("[data-seg-pick]")].forEach((c) => c.click()));
+  await page.waitForTimeout(300);
+  const barra = await page.evaluate(() => {
+    const b = document.querySelector(".seg-bar"),
+      r = b?.getBoundingClientRect(),
+      cs = b && getComputedStyle(b);
+    window.scrollTo(0, document.body.scrollHeight);
+    const ultimo = [...document.querySelectorAll(".seg-slot-actions .btn")].at(-1)?.getBoundingClientRect();
+    const r2 = b?.getBoundingClientRect();
+    return {
+      fija: cs?.position === "fixed",
+      texto: b?.innerText.replace(/\s+/g, " "),
+      unaLinea: r && r.height < 70,
+      noTapa: ultimo && r2 && ultimo.bottom <= r2.top,
+      dentro: r && r.left >= 0 && r.right <= innerWidth,
+    };
+  });
+  check(
+    "la barra de elegidos queda fija sobre el menú, en una línea, y no tapa el último «Elegir/Quitar todos»",
+    barra.fija && barra.unaLinea && barra.noTapa && barra.dentro && /\d+ elegidos?\b/.test(barra.texto),
+    JSON.stringify(barra),
+  );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

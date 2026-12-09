@@ -2159,3 +2159,52 @@ html[data-estilo="casa"][data-theme="dark"] .rsv-chip .btn {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* ---------- V71 · Seguimiento: tus competiciones y barra de elegidos fija ---------- */
+.seg-comps {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+.seg-comps small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.seg-comps .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.seg-bar-space {
+  height: 150px;
+}
+.seg-bar {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  width: min(560px, calc(100% - 16px));
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--green);
+  background: var(--panel);
+  box-shadow: 0 10px 26px #0008;
+}
+.seg-bar b {
+  white-space: nowrap;
+  font-size: 14px;
+}
+.seg-bar .btn {
+  white-space: nowrap;
+  padding: 10px 14px;
+}
+@media (min-width: 621px) {
+  .seg-bar {
+    bottom: 16px;
+  }
+}

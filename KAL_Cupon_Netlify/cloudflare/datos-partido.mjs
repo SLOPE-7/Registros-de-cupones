@@ -544,6 +544,16 @@ export async function proximosPartidos(
         .filter((s) => s.length >= 2),
     ),
   ].slice(0, 120);
+  // V71 · Competiciones donde apuestas (códigos de football-data.org): trae todos sus partidos, no solo los de
+  // los equipos que sigues. Es la misma consulta de siempre (no gasta más del plan gratis).
+  const comps = [
+    ...new Set(
+      (u.searchParams.get("comps") || "")
+        .split("|")
+        .map((s) => s.trim().toUpperCase())
+        .filter((s) => /^[A-Z0-9]{2,4}$/.test(s)),
+    ),
+  ].slice(0, 20);
   if (!token)
     return reply(503, {
       error:
@@ -567,7 +577,10 @@ export async function proximosPartidos(
         );
         return { m, seguidos };
       })
-      .filter((x) => !equipos.length || x.seguidos.length)
+      .filter(
+        (x) =>
+          (!equipos.length && !comps.length) || x.seguidos.length || comps.includes(x.m.competition?.code),
+      )
       .sort((a, b) => String(a.m.utcDate).localeCompare(String(b.m.utcDate)))
       .slice(0, 300)
       .map(({ m, seguidos }) => ({
@@ -579,6 +592,7 @@ export async function proximosPartidos(
         local: lado(m.homeTeam),
         visitante: lado(m.awayTeam),
         seguidos,
+        ...(seguidos.length ? {} : comps.includes(m.competition?.code) ? { porCompeticion: true } : {}),
       }));
     return reply(200, { desde: hoy, hasta: shiftDay(hoy, dias), partidos });
   } catch (e) {

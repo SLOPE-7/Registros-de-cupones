@@ -80,6 +80,68 @@ function segTeamsToQuery() {
     .forEach((p) => names.add(p.club));
   return [...names].map((n) => (typeof fdAlias === "function" && fdAlias(n)) || n);
 }
+// V71 · Competiciones donde apuestas (las que tiene el plan gratis de football-data.org).
+const SEG_COMPS = [
+  ["CL", "Champions League"],
+  ["PL", "Premier League"],
+  ["PD", "LaLiga"],
+  ["SA", "Serie A"],
+  ["BL1", "Bundesliga"],
+  ["FL1", "Ligue 1"],
+  ["DED", "Eredivisie"],
+  ["PPL", "Primeira Liga"],
+  ["ELC", "Championship"],
+  ["BSA", "Brasileirão"],
+  ["CLI", "Copa Libertadores"],
+  ["WC", "Mundial"],
+  ["EC", "Eurocopa"],
+];
+const SEG_DE_KM = {
+  E0: "PL",
+  E1: "ELC",
+  SP1: "PD",
+  I1: "SA",
+  D1: "BL1",
+  F1: "FL1",
+  N1: "DED",
+  P1: "PPL",
+  BRA: "BSA",
+};
+function segCompCode(nombre) {
+  const t = crestNorm(nombre);
+  if (!t) return null;
+  if (
+    /\b(concacaf|afc|caf|conmebol|ofc|asia|africa|asiatica|africana|femenin|women|juvenil|youth|sub ?\d+|u\d+)\b/.test(
+      t,
+    )
+  ) {
+    if (/libertadores/.test(t)) return "CLI";
+    return null;
+  }
+  if (/champions league|liga (de )?campeones/.test(t)) return "CL";
+  if (/libertadores/.test(t)) return "CLI";
+  if (/eurocopa|european championship|\beuro 20/.test(t)) return "EC";
+  if (/mundial|world cup|copa del mundo/.test(t) && !/club/.test(t)) return "WC";
+  const km = typeof kmLigaPorTexto === "function" ? kmLigaPorTexto(nombre) : null;
+  return km ? SEG_DE_KM[km] || null : null;
+}
+// Las que aparecen en tus cupones (de la que más apuestas a la que menos).
+function segMisComps() {
+  const n = new Map();
+  db.coupons.forEach((c) =>
+    (c.fixtures || []).forEach((f) => {
+      const k = segCompCode(f.competition || f.league);
+      if (k) n.set(k, (n.get(k) || 0) + 1);
+    }),
+  );
+  return [...n.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+}
+function segCompsToQuery() {
+  const st = segState(),
+    off = new Set(Array.isArray(st.compsOff) ? st.compsOff : []);
+  return segMisComps().filter((k) => !off.has(k));
+}
+const segCompName = (k) => SEG_COMPS.find((x) => x[0] === k)?.[1] || k;
 const rangeDays = () => PROX_RANGES.find((r) => r[0] === segRange)?.[2] || 3;
 function readProx() {
   try {
@@ -94,9 +156,11 @@ const segVisible = () => {
   return !!v && v.offsetParent !== null;
 };
 async function loadProximos(force = false) {
-  const teams = segTeamsToQuery();
-  if (!teams.length) return;
-  const key = rangeDays() + "|" + teams.map(crestNorm).sort().join("|"),
+  const teams = segTeamsToQuery(),
+    comps = segCompsToQuery();
+  if (!teams.length && !comps.length) return;
+  const key =
+      rangeDays() + "|" + teams.map(crestNorm).sort().join("|") + "|c:" + comps.slice().sort().join(","),
     hit = readProx();
   if (!force && hit?.key === key && Date.now() - hit.at < 30 * 60000) return;
   segBusy = true;
@@ -106,7 +170,11 @@ async function loadProximos(force = false) {
   try {
     const r = await fetch(
       "/api/proximos?" +
-        new URLSearchParams({ dias: String(Math.max(rangeDays(), 2)), equipos: teams.join("|") }),
+        new URLSearchParams({
+          dias: String(Math.max(rangeDays(), 2)),
+          equipos: teams.join("|"),
+          ...(comps.length ? { comps: comps.join("|") } : {}),
+        }),
     );
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || "No se pudieron traer los partidos (error " + r.status + ").");
@@ -185,13 +253,33 @@ function proxMatchRow(p, k) {
     crest(p.visitante.escudo, p.visitante.nombre) +
     '</span><small class="seg-comp">' +
     esc(p.competicion) +
-    (p.seguidos?.length ? " · ⭐ " + esc(p.seguidos.join(", ")) : "") +
+    (p.seguidos?.length ? " · ⭐ " + esc(p.seguidos.join(", ")) : p.porCompeticion ? " · 🏆" : "") +
     "</small></label>"
   );
 }
 function proxHtml() {
   const st = segState(),
-    teams = segTeamsToQuery();
+    teams = segTeamsToQuery(),
+    mis = segMisComps(),
+    comps = segCompsToQuery();
+  const compChips = mis.length
+    ? '<div class="seg-comps"><small>🏆 Partidos de tus competiciones:</small><div class="chips">' +
+      mis
+        .map(
+          (k) =>
+            '<button type="button" class="chip' +
+            (comps.includes(k) ? " active" : "") +
+            '" data-seg-comp="' +
+            k +
+            '" aria-pressed="' +
+            comps.includes(k) +
+            '">' +
+            esc(segCompName(k)) +
+            "</button>",
+        )
+        .join("") +
+      "</div></div>"
+    : "";
   const chips =
     '<div class="chips seg-ranges" role="group">' +
     PROX_RANGES.map(
@@ -205,8 +293,9 @@ function proxHtml() {
         "</button>",
     ).join("") +
     '<button type="button" class="chip" data-seg-refresh aria-label="Actualizar">↻</button></div>';
-  if (!teams.length)
+  if (!teams.length && !comps.length)
     return (
+      compChips +
       '<div class="empty small"><strong>Aún no sigues a nadie</strong>Marca con ⭐ tus clubes, selecciones o jugadores en las pestañas de arriba y aquí verás sus próximos partidos agrupados por hora.</div>' +
       '<button type="button" class="btn gold sm" data-seg-top>⭐ Seguir mis 10 clubes más apostados</button>'
     );
@@ -252,10 +341,17 @@ function proxHtml() {
   const n = pickedMatches().length;
   return (
     chips +
-    '<p class="small muted seg-note">Sigues ' +
-    teams.length +
-    " equipo(s)" +
-    (st.jugadores.length ? " (incluye los clubes de tus jugadores)" : "") +
+    compChips +
+    '<p class="small muted seg-note">' +
+    (teams.length
+      ? "Sigues " +
+        teams.length +
+        " equipo(s)" +
+        (st.jugadores.length ? " (incluye los clubes de tus jugadores)" : "")
+      : "No sigues equipos") +
+    (comps.length
+      ? " y ves todos los partidos de " + comps.length + " competición(es) donde apuestas (🏆)"
+      : "") +
     ". Hora de tu teléfono. Datos: football-data.org" +
     (cache?.at
       ? " · actualizado " +
@@ -264,9 +360,10 @@ function proxHtml() {
     ".</p>" +
     body +
     (n
-      ? '<div class="seg-bar"><b>' +
+      ? '<div class="seg-bar-space" aria-hidden="true"></div><div class="seg-bar"><b>' +
         n +
-        ' elegido(s)</b><button type="button" class="btn sm" data-seg-copy>📋 Copiar</button><button type="button" class="btn gold sm" data-seg-to-ia>🤖 Analizar con la IA</button></div>'
+        (n === 1 ? " elegido" : " elegidos") +
+        '</b><button type="button" class="btn sm" data-seg-copy>📋 Copiar</button><button type="button" class="btn gold sm" data-seg-to-ia>🤖 Analizar</button></div>'
       : "")
   );
 }
@@ -497,6 +594,19 @@ const matchLine = (p) =>
   ")";
 
 document.addEventListener("click", (e) => {
+  const cb = e.target.closest("[data-seg-comp]");
+  if (cb) {
+    const st = segState(),
+      k = cb.dataset.segComp,
+      off = new Set(Array.isArray(st.compsOff) ? st.compsOff : []);
+    off.has(k) ? off.delete(k) : off.add(k);
+    st.compsOff = [...off];
+    st.updatedAt = new Date().toISOString();
+    save();
+    renderSeguimiento();
+    loadProximos();
+    return;
+  }
   const t = e.target.closest("[data-seg-tab]");
   if (t) {
     segTab = t.dataset.segTab;

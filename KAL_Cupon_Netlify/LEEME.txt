@@ -922,3 +922,10 @@ VERSIÓN 70 — FASE C (2/2): MODELO KAL EN LA FICHA (60-modelo-ficha.js, 57-aud
 - Auditoría: fuente «kal» (id k|fixtureKey) registrada antes del inicio; audEvents la mide igual que «modelo».
 - 59-modelos: también o05 (más de 0.5 goles).
 
+VERSIÓN 71 — SEGUIMIENTO CON TUS COMPETICIONES (46-seguimiento.js, cloudflare/datos-partido.mjs, 47-ia.js)
+- /api/proximos acepta comps=CL|PL|… (códigos de football-data.org): devuelve también todos los partidos de esas
+  competiciones (porCompeticion: true). Misma consulta /matches de siempre (no gasta más).
+- segCompCode (Champions, Libertadores, Mundial, Eurocopa y las ligas vía kmLigaPorTexto → SEG_DE_KM), segMisComps
+  (de tus cupones), segCompsToQuery (menos db.seguimiento.compsOff). Chips [data-seg-comp] para quitar/poner.
+- .seg-bar fija (como la de Guardar cupón) + .seg-bar-space al final de la lista.
+

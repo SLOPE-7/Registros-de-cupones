@@ -461,7 +461,7 @@ function renderIaPicker() {
     chosen = new Set(iaMatches().map((p) => p.id)),
     q = crestNorm(iaPickerQuery);
   let body = "";
-  if (!teams.length)
+  if (!teams.length && !segCompsToQuery().length)
     body =
       '<div class="empty small"><strong>Aún no sigues equipos</strong>Los partidos que puedes agregar son los próximos de los equipos que sigues en ⭐ Seguimiento.</div><div class="ia-row"><button type="button" class="btn gold sm" data-seg-top>⭐ Seguir mis 10 clubes más apostados</button><button type="button" class="btn sm" data-ia-go-seg>Elegir en Seguimiento</button></div>';
   else {
