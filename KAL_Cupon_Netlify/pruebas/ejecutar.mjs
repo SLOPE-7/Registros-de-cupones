@@ -651,7 +651,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "75");
+        localStorage.setItem("kal_version_vista", "76");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -11061,6 +11061,170 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   );
   check("V74 · sin errores", !pg.errors.length, pg.errors.join(" | "));
   await t2.ctx.close();
+}
+
+section("61. V76 · Laboratorio: tendencias, comparar dos equipos, ligas y árbitros");
+{
+  const { ctx, page } = await open(baseDb());
+  const cupones = await page.evaluate(() => JSON.stringify(db.coupons));
+  const pura = await page.evaluate(() => {
+    const ps = [];
+    const P = (f, h, a, g, extra = {}) => ps.push({ f, h, a, g, ...extra });
+    // A: muchos goles; B: pocos; C: en casa gana, fuera pierde.
+    for (let i = 0; i < 6; i++) {
+      P("2026-09-0" + (i + 1), "A", "X" + i, [3, 2], { c: [8, 2], y: [1, 1], ht: [1, 0], ref: "M Oliver" });
+      P("2026-09-1" + i, "Y" + i, "B", [0, 0], { c: [3, 3], y: [3, 0], ht: [0, 0], ref: "A Taylor" });
+      P("2026-10-0" + (i + 1), "C", "Z" + i, [2, 0], { c: [5, 5], y: [2, 2], ht: [1, 0], ref: "M Oliver" });
+      P("2026-10-1" + i, "W" + i, "C", [3, 0], { c: [5, 5], y: [2, 2], ht: [2, 0], ref: "A Taylor" });
+    }
+    const L = [{ code: "E0", nombre: "Premier", partidos: ps }];
+    const o25 = tdRanking(L, "o25", "todos", 0)
+      .filas.slice(0, 3)
+      .map((f) => f.eq + ":" + Math.round(f.r.v * 100));
+    const gc = tdRanking(L, "gc", "todos", 0).filas.map((f) => f.eq);
+    const casa = tdRanking(L, "ppg", "casa", 0).filas.find((f) => f.eq === "C");
+    const fuera = tdRanking(L, "ppg", "fuera", 0).filas.find((f) => f.eq === "C");
+    const g2t = tdRanking(L, "g2t", "todos", 0).filas.find((f) => f.eq === "A");
+    const rem = tdRanking(L, "rem", "todos", 0).filas.length;
+    const ult = tdRanking(L, "gf", "todos", 5).filas.find((f) => f.eq === "C");
+    const arb = tdArbitros(L).map((a) => a.ref + ":" + a.n + ":" + a.prom.toFixed(1));
+    const liga = tdLigaResumen(ps);
+    return {
+      o25,
+      gc0: gc[0],
+      casa: casa?.r.v,
+      fuera: fuera?.r.v,
+      g2t: g2t?.r.v,
+      rem,
+      ult: ult?.pj,
+      arb,
+      liga,
+    };
+  });
+  check(
+    "ranking: % de partidos con más de 2.5 goles, ordenado (A arriba con 100 %)",
+    pura.o25[0] === "A:100",
+    JSON.stringify(pura.o25),
+  );
+  check("defensa: menos goles en contra es mejor (B primero)", pura.gc0 === "B", pura.gc0);
+  check(
+    "localía: el mismo equipo en casa (3 pts) y fuera (0 pts); periodo «últimos 5» usa 5 partidos",
+    pura.casa === 3 && pura.fuera === 0 && pura.ult === 5,
+    JSON.stringify(pura),
+  );
+  check(
+    "goles del 2.º tiempo salen de final − medio tiempo; sin remates en la fuente no hay ranking de remates",
+    pura.g2t === 2 && pura.rem === 0,
+    JSON.stringify(pura),
+  );
+  check(
+    "árbitros con tarjetas por partido (roja = 2) y resumen de la liga",
+    pura.arb[0] === "A Taylor:12:3.5" &&
+      pura.arb[1] === "M Oliver:12:3.0" &&
+      Math.abs(pura.liga.o25 - 0.5) < 1e-9 &&
+      pura.liga.n === 24,
+    JSON.stringify(pura.arb) + JSON.stringify(pura.liga),
+  );
+
+  await view(page, "lab");
+  await page.waitForSelector("[data-td-pest]", { timeout: 10000 });
+  check(
+    "el Laboratorio tiene pestañas y el simulador de siempre sigue en la primera",
+    (await page.$$eval("[data-td-pest]", (b) => b.map((x) => x.innerText).join("|"))) ===
+      "🧪 Simulador|📈 Tendencias|🆚 Comparar|🌍 Ligas y árbitros" && !!(await page.$("#labMercado")),
+  );
+  await tap(page, '[data-td-pest="ten"]');
+  await page.waitForFunction(() => document.querySelectorAll(".td-tabla tbody tr").length >= 20, null, {
+    timeout: 15000,
+  });
+  const ten = await page.evaluate(() => ({
+    txt: document.querySelector(".td-panel").innerText.replace(/\s+/g, " "),
+    filas: document.querySelectorAll(".td-tabla tbody tr").length,
+    vals: [...document.querySelectorAll(".td-tabla tbody tr .td-v")].map((e) => parseInt(e.innerText)),
+  }));
+  check(
+    "📈 Tendencias: con tus ligas (por defecto Premier y LaLiga) arma el ranking y dice qué liga no cargó",
+    ten.filas === 20 &&
+      /Partidos con más de 2\.5 goles/.test(ten.txt) &&
+      /No se pudo cargar: Premier League/.test(ten.txt) &&
+      ten.vals.every((v, i) => i === 0 || v <= ten.vals[i - 1]),
+    ten.txt.slice(0, 400),
+  );
+  await page.selectOption("#tdMetrica", "cor");
+  await page.selectOption("#tdTemp", "1");
+  await page.waitForFunction(() => document.querySelector("[data-td-todos]"), null, { timeout: 15000 });
+  const ten2 = await page.evaluate(() => ({
+    txt: document.querySelector(".td-panel").innerText.replace(/\s+/g, " "),
+    ligas: [...document.querySelectorAll(".td-tabla tbody tr small")].map((e) => e.innerText),
+  }));
+  check(
+    "cambiar estadística y temporada: córners de las dos ligas juntas, top 20 y botón para ver todos",
+    /Córners a favor por partido/.test(ten2.txt) &&
+      /Ver los 40/.test(ten2.txt) &&
+      ten2.ligas.includes("LaLiga") &&
+      ten2.ligas.includes("Premier League"),
+    ten2.txt.slice(0, 300),
+  );
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click('[data-td-csv="ten"]')]);
+  const csv = fs.readFileSync(await dl.path(), "utf8");
+  check(
+    "la tabla se descarga en CSV",
+    /^kal-tendencias-2526\.csv$/.test(dl.suggestedFilename()) &&
+      /"Puesto","Equipo","Liga","PJ"/.test(csv) &&
+      csv.trim().split("\n").length === 41,
+    dl.suggestedFilename() + " " + csv.slice(0, 120),
+  );
+
+  await tap(page, '[data-td-pest="cmp"]');
+  await page.waitForSelector("#tdCmpA", { timeout: 10000 });
+  await page.selectOption("#tdCmpLa", "SP1");
+  await page.waitForFunction(() => document.querySelector("#tdCmpA option[value='Equipo 3']"), null, {
+    timeout: 10000,
+  });
+  await page.selectOption("#tdCmpA", "Equipo 3");
+  await page.selectOption("#tdCmpLb", "SP1");
+  await page.waitForFunction(() => document.querySelector("#tdCmpB option[value='Equipo 7']"), null, {
+    timeout: 10000,
+  });
+  await page.selectOption("#tdCmpB", "Equipo 7");
+  const cmp = await page.evaluate(() => ({
+    txt: document.querySelector("#tdCmp").innerText.replace(/\s+/g, " "),
+    tablas: document.querySelectorAll("#tdCmp .td-cmp").length,
+    mejor: document.querySelectorAll("#tdCmp .td-mejor").length,
+    forma: document.querySelectorAll("#tdCmp .td-f").length,
+  }));
+  check(
+    "🆚 Comparar: dos equipos lado a lado (general y local/visitante), su forma y quién es mejor en cada dato",
+    cmp.tablas === 2 &&
+      cmp.mejor > 5 &&
+      cmp.forma === 10 &&
+      /Equipo 3 en casa · Equipo 7 fuera/.test(cmp.txt) &&
+      /Entre ellos esta temporada/.test(cmp.txt),
+    cmp.txt.slice(0, 400),
+  );
+
+  await tap(page, '[data-td-pest="lig"]');
+  await page.waitForSelector(".td-ligas tbody tr", { timeout: 10000 });
+  await tap(page, '[data-td-orden="c"]');
+  const lig = await page.evaluate(() => ({
+    filas: document.querySelectorAll(".td-ligas tbody tr").length,
+    txt: document.querySelector(".td-panel").innerText.replace(/\s+/g, " "),
+    orden: document.querySelector('[data-td-orden="c"]').innerText,
+  }));
+  check(
+    "🌍 Ligas: comparadas por goles, +2.5, ambos marcan, local, córners y tarjetas; se ordena por columna",
+    lig.filas === 2 && /Córners ▼/.test(lig.orden) && /Gana local/.test(lig.txt),
+    lig.txt.slice(0, 300),
+  );
+  check(
+    "árbitros: si la liga no trae el nombre del árbitro, lo dice (no inventa)",
+    /no traen el nombre del árbitro/.test(lig.txt),
+  );
+  await tap(page, '[data-td-pest="sim"]');
+  check("volver al 🧪 Simulador", !!(await page.$("#labMercado")));
+  check("no cambia nada de tus cupones", (await page.evaluate(() => JSON.stringify(db.coupons))) === cupones);
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------

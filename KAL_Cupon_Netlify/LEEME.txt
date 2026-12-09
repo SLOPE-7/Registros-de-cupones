@@ -968,3 +968,12 @@ VERSIÓN 75 — MARCADO AUTOMÁTICO DE LÍNEAS EN VIVO (servidor/vivo.mjs, 62-al
 - alMarcarMercados (si alTipos().marcar, por defecto sí): busca el mercado, y solo si sigue pendiente pone
   db.progress[key].count = valor (si es mayor), auto y fuente "ESPN", y llama a setMarketStatus (deshacible).
   Se aplica a lo que trae alRevisar (app abierta) y a lo nuevo de alSincHistorial (avisos que llegaron con KAL cerrada).
+
+VERSIÓN 76 — FASE E · LABORATORIO: TENDENCIAS, COMPARAR, LIGAS Y ÁRBITROS (63-tendencias.js)
+- renderLab envuelto con pestañas (kal_td_cfg.pestana): "sim" usa el simulador original; "ten", "cmp" y "lig" son nuevas.
+- Datos: los mismos /api/historico por liga y temporada (labJson, Cache Storage). tdDatos guarda lo cargado;
+  tdAsegurar descarga una liga a la vez. Solo ligas principales. Ligas por defecto: las de tus cupones
+  (kmLigaPorTexto) o Premier y LaLiga.
+- TD_METRICAS (gf, gc, ppg, o25, o15, btts, cero, g2t, gc2t, cor, corT, tar, tarT, rem, rap): mínimo 5 partidos con el
+  dato; si la fuente no lo trae, no hay fila. tdRanking (localía y últimos N), tdLigaResumen, tdArbitros (≥ 5 partidos).
+- CSV con download() (BOM UTF-8). Rankings de jugadores: no hay fuente gratis para todas las ligas (se dice en pantalla).

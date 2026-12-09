@@ -252,8 +252,19 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "75";
+const APP_VERSION = "76";
 const NOVEDADES = [
+  {
+    v: "76",
+    titulo: "📈 Laboratorio: tendencias, rankings y comparador",
+    items: [
+      "El 🧪 Laboratorio ahora tiene pestañas: 🧪 Simulador (el de siempre), 📈 Tendencias, 🆚 Comparar y 🌍 Ligas y árbitros.",
+      "📈 Tendencias: rankings de equipos por ataque, defensa, forma, +2.5, ambos marcan, portería a cero, goles del 2.º tiempo, córners, tarjetas y remates. Se filtra por ligas, temporada, casa/fuera y últimos 5 o 10 partidos, y se descarga en CSV.",
+      "🆚 Comparar: dos equipos lado a lado (general y uno en casa contra el otro fuera), su forma y sus partidos entre ellos; en verde el mejor en cada dato.",
+      "🌍 Ligas y árbitros: qué ligas tienen más goles, córners y tarjetas, y los árbitros con más tarjetas (donde la fuente trae el árbitro).",
+      "Datos reales de football-data.co.uk, guardados en el teléfono. Lo que la fuente no trae (minuto de los goles, jugadores de todas las ligas) no se inventa.",
+    ],
+  },
   {
     v: "75",
     titulo: "🏷️ Tu mercado se marca solo durante el partido",
