@@ -159,6 +159,7 @@ export function orientar(r, invertido) {
     visitante: invertido ? r.home : r.away,
     goles: r.goles.map((g) => ({ ...g, lado: lado(g.lado) })),
     jugadores: r.jugadores.map((j) => ({ ...j, lado: lado(j.lado) })),
+    banco: r.banco || [],
   };
 }
 

@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "81";
+const APP_VERSION = "82";
 const NOVEDADES = [
+  {
+    v: "82",
+    titulo: "🔔 Avisos en vivo más fiables",
+    items: [
+      "Arreglado: jugadores que estaban en el banco salían como «❓ No encuentro…». Ahora el aviso dice «empieza en el banco».",
+      "Arreglado: «Alejandro Baena» y «Álex Baena» (o «Daniel» y «Dani») ya se reconocen como el mismo jugador.",
+      "Arreglado: con muchos partidos a la vez, uno que ya estaba en juego podía quedarse sin revisar (por eso no llegó el aviso de córners del Betis–Como). Ahora los partidos en juego van primero.",
+    ],
+  },
   {
     v: "81",
     titulo: "📲 Cupón por código con Atajos del iPhone",

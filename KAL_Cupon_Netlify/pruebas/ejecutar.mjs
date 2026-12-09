@@ -651,7 +651,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "81");
+        localStorage.setItem("kal_version_vista", "82");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -10705,7 +10705,10 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
       V.mismoJugador("Kylian Mbappe", "Kylian Mbappé") &&
       !V.mismoJugador("Diego Llorente", "Marcos Llorente") &&
       !V.mismoJugador("Cucho Hernandez", "Theo Hernández") &&
-      !V.mismoJugador("Nicolas Paz Martinez", "Lautaro Martínez"),
+      !V.mismoJugador("Nicolas Paz Martinez", "Lautaro Martínez") &&
+      // Caso real (PSV–Atlético, 9/12/2026): la casa «Alejandro Baena», ESPN «Álex Baena».
+      V.mismoJugador("Alejandro Baena", "Álex Baena") &&
+      V.mismoJugador("Daniel Ceballos", "Dani Ceballos"),
   );
   const once = (lado, extra = []) =>
     [...extra, ...Array.from({ length: 11 - extra.length }, (_, i) => "Jugador " + lado + i)].map((n) => ({
@@ -11644,6 +11647,51 @@ section("64. V80 · Ajustes de avisos sin salirse de la pantalla del teléfono")
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
+}
+
+section("65. V82 · Avisos en vivo: banco tras invertir local/visitante y prioridad de los partidos en juego");
+{
+  const E = await import(path.join(ROOT, "servidor/estadisticas.mjs"));
+  const { vivoPorRevisar } = await import(path.join(ROOT, "cloudflare/avisos.mjs"));
+  const r = {
+    id: "1",
+    liga: "x",
+    fecha: "2026-12-09",
+    estado: "pre",
+    final: false,
+    detalle: "",
+    home: { goles: null },
+    away: { goles: null },
+    goles: [],
+    jugadores: [],
+    banco: ["Alexander Isak"],
+  };
+  check(
+    "el banco sobrevive al orientar el partido (antes se perdía y salía «No encuentro» con jugadores en el banco)",
+    E.orientar(r, true).banco.join() === "Alexander Isak" &&
+      E.orientar(r, false).banco.join() === "Alexander Isak",
+  );
+  const now = Date.parse("2026-12-09T19:20:00Z"),
+    enJuego = Date.parse("2026-12-09T17:45:00Z"),
+    luego = Date.parse("2026-12-09T20:00:00Z");
+  const ms = [
+    ...Array.from({ length: 9 }, (_, i) => ({ id: "luego" + i, kickoff: luego, vivo: {} })),
+    { id: "slovan", kickoff: enJuego, vivo: {} },
+    { id: "betis", kickoff: enJuego, vivo: {} },
+  ];
+  const orden = vivoPorRevisar(ms, now).map((m) => m.id);
+  ms[0].vivoEstado = { alin: true };
+  const sinAlin = vivoPorRevisar(ms, now).map((m) => m.id);
+  check(
+    "los partidos en juego se revisan primero (caso real: Betis–Como quedaba fuera con 9 partidos)",
+    orden[0] === "slovan" && orden[1] === "betis" && orden.length === 11,
+    orden.join(),
+  );
+  check(
+    "un partido que aún no empieza y ya avisó la alineación espera al pitido inicial",
+    !sinAlin.includes("luego0") && sinAlin.length === 10,
+    sinAlin.join(),
+  );
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------

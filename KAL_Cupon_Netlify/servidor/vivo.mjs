@@ -40,12 +40,14 @@ export function mismoJugador(apuesta, espn) {
     b = palabras(espn);
   if (!a.length || !b.length) return false;
   const igual = (w, x) => x === w || (w.length >= 3 && x.startsWith(w)) || (x.length >= 3 && w.startsWith(x));
+  // Con el apellido ya igual, el nombre basta con que empiece igual (3 letras): Alejandro = Álex, Daniel = Dani.
+  const nombre = (w, x) => igual(w, x) || (w.length >= 3 && x.length >= 3 && w.slice(0, 3) === x.slice(0, 3));
   const apellidos = a.length >= 3 ? [a.at(-1), a.at(-2)] : [a.at(-1)];
   for (const ap of apellidos) {
     if (!b.includes(ap)) continue;
     if (a.length === 1) return true;
     const resto = a.filter((w) => w !== ap);
-    if (resto.some((w) => b.some((x) => x !== ap && igual(w, x)))) return true;
+    if (resto.some((w) => b.some((x) => x !== ap && nombre(w, x)))) return true;
   }
   return a.length > 1 && b.join(" ").includes(a.join(" "));
 }

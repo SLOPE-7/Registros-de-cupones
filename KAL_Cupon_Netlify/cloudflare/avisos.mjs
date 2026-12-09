@@ -165,7 +165,18 @@ export async function avisosHandler(request, store, send = sendWebPush) {
 // Tarea programada (cada 5 minutos): envía "Empieza en N min" y "Empezó", y limpia lo viejo.
 // V74 · Además, con vivoActivo, revisa en ESPN los partidos en juego (máximo VIVO_POR_VUELTA por vuelta) y manda
 // los avisos de /api/vivo (alineación, roja, línea, en contra, resultado). Un error de ESPN no frena lo demás.
-const VIVO_POR_VUELTA = 8;
+// V82 · Antes se tomaban los primeros 8 en el orden guardado y los que ya estaban en juego (añadidos al final)
+// podían quedarse fuera. Ahora van primero los que están en juego; los que aún no empiezan y ya avisaron la
+// alineación esperan al pitido inicial.
+const VIVO_POR_VUELTA = 12;
+function vivoPorRevisar(matches, now) {
+  return (matches || [])
+    .filter((m) => m.vivo && now >= m.kickoff - 90 * 60000 && now <= m.kickoff + 210 * 60000)
+    .filter((m) => now >= m.kickoff || !m.vivoEstado?.alin)
+    .sort((a, b) => (now >= b.kickoff) - (now >= a.kickoff) || a.kickoff - b.kickoff)
+    .slice(0, VIVO_POR_VUELTA);
+}
+export { vivoPorRevisar };
 export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), fetchImpl = fetch) {
   const keys = await store.list("sub/");
   let opts = null,
@@ -221,9 +232,8 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
     }
     // Avisos durante el partido.
     if (!gone && rec.vivoActivo)
-      for (const m of rec.matches || []) {
-        if (gone || revisados >= VIVO_POR_VUELTA) break;
-        if (!m.vivo || now < m.kickoff - 90 * 60000 || now > m.kickoff + 210 * 60000) continue;
+      for (const m of vivoPorRevisar(rec.matches, now)) {
+        if (gone) break;
         revisados++;
         let r;
         try {

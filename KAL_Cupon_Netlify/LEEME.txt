@@ -1022,3 +1022,9 @@ VERSIÓN 81 — CUPÓN POR CÓDIGO CON ATAJOS (54-reserva.js)
 - En el diálogo «🔖 Cupón por código»: desplegable «📲 O con Atajos» con los pasos y data-rsv-atajo (copia el código).
   Al volver a KAL, el botón «📋 Cargar cupón copiado» (V59) lo carga.
 
+VERSIÓN 82 — AVISOS EN VIVO MÁS FIABLES (servidor/estadisticas.mjs, servidor/vivo.mjs, cloudflare/avisos.mjs)
+- orientar() no copiaba banco: con ESPN, todo suplente sin jugar salía «No encuentro». Ahora banco pasa siempre.
+- mismoJugador: con el apellido igual, el nombre vale si empieza con las mismas 3 letras (Alejandro = Álex).
+- vivoPorRevisar(matches, now): primero los partidos en juego, luego los próximos por hora; los que aún no empiezan
+  y ya avisaron la alineación esperan al inicio. VIVO_POR_VUELTA = 12. Antes se tomaban los 8 primeros en el orden
+  guardado y los que estaban en juego (añadidos al final) se quedaban fuera (caso real: Betis–Como, 9/12/2026).
