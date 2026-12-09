@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "68";
+const APP_VERSION = "69";
 const NOVEDADES = [
+  {
+    v: "69",
+    titulo: "🧠 Modelo KAL: Elo + Poisson + incertidumbre",
+    items: [
+      "Nuevo modelo de pronóstico: combina el Elo de cada equipo, un Poisson que recuerda más lo reciente y la duda real sobre los goles esperados (Monte Carlo).",
+      "Medido con más de 9 500 partidos reales de 8 ligas: acierta mejor que el modelo anterior en todos los mercados y está mejor calibrado.",
+      "En 🧪 Laboratorio eliges el modelo y ves una comparación honesta frente a la casa: la cuota de cierre sigue siendo difícil de superar.",
+      "El modelo usa la temporada anterior solo para calentar; no se cuenta en los resultados.",
+    ],
+  },
   {
     v: "68",
     titulo: "🧪 Laboratorio: prueba estrategias con partidos reales",

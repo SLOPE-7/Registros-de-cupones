@@ -44,6 +44,7 @@ const LAB_DEF = {
   cuotaMax: 10,
   favorito: "todos",
   minPartidos: 5,
+  modelo: "kal",
 };
 function labCfg() {
   let c = {};
@@ -152,7 +153,11 @@ function labEvaluar(p, pr, cfg) {
   const x12 = cfg.cuotaModo === "cierre" ? k.xc || k.x : k.x || k.xc;
   const ou = cfg.cuotaModo === "cierre" ? k.ouc || k.ou : k.ou || k.ouc;
   const sup = Number(cfg.cuotaSupuesta) || 1.8;
-  let gana, prob, cuota, origen;
+  let gana,
+    prob,
+    cuota,
+    origen,
+    pm = null;
   switch (id) {
     case "o25":
     case "u25":
@@ -160,6 +165,7 @@ function labEvaluar(p, pr, cfg) {
       prob = id === "o25" ? pr.o25 : 1 - pr.o25;
       if (!ou) return null;
       cuota = id === "o25" ? ou[0] : ou[1];
+      pm = kmSinMargen(ou, id === "o25" ? 0 : 1);
       origen = "real";
       break;
     case "o15":
@@ -181,6 +187,7 @@ function labEvaluar(p, pr, cfg) {
       prob = pr[id];
       if (!x12) return null;
       cuota = x12[id === "1" ? 0 : id === "X" ? 1 : 2];
+      pm = kmSinMargen(x12, id === "1" ? 0 : id === "X" ? 1 : 2);
       origen = "real";
       break;
     case "1X":
@@ -189,6 +196,7 @@ function labEvaluar(p, pr, cfg) {
       prob = id === "1X" ? pr[1] + pr.X : pr[2] + pr.X;
       if (!x12) return null;
       cuota = 1 / (1 / x12[1] + 1 / x12[id === "1X" ? 0 : 2]);
+      pm = kmSinMargen(x12, 1) + kmSinMargen(x12, id === "1X" ? 0 : 2);
       origen = "der";
       break;
     case "fav": {
@@ -199,6 +207,7 @@ function labEvaluar(p, pr, cfg) {
       gana = local ? gh > ga : ga > gh;
       prob = local ? pr[1] : pr[2];
       cuota = local ? x12[0] : x12[2];
+      pm = kmSinMargen(x12, local ? 0 : 2);
       origen = "real";
       break;
     }
@@ -221,7 +230,7 @@ function labEvaluar(p, pr, cfg) {
     default:
       return null;
   }
-  return { gana, prob, cuota: Math.round(cuota * 1000) / 1000, origen };
+  return { gana, prob, cuota: Math.round(cuota * 1000) / 1000, origen, pm };
 }
 // Filtros del usuario (solo se aplican a la estrategia; la «base» es el mismo mercado sin filtros).
 function labPasa(e, cfg) {
@@ -236,38 +245,70 @@ function labPasa(e, cfg) {
 function labSimular(conjuntos, cfg) {
   const apuestas = [],
     base = [];
+  const kal = cfg.modelo !== "simple";
+  // KAL: una «historia» por liga con sus temporadas en orden (el Elo y la memoria siguen de una a otra).
+  // Simple (V68): cada temporada desde cero.
+  const grupos = new Map();
   for (const cj of conjuntos) {
-    const t = labNuevaTabla(),
-      ps = [...cj.partidos].sort((a, b) => a.f.localeCompare(b.f));
-    for (let i = 0; i < ps.length; ) {
-      let j = i;
-      while (j < ps.length && ps[j].f === ps[i].f) j++;
-      const dia = ps.slice(i, j);
-      for (const p of dia) {
-        const pr = labPronostico(t, p, cfg.minPartidos);
-        if (!pr) continue;
-        const e = labEvaluar(p, pr, cfg);
-        if (!e) continue;
-        const reg = {
-          ...e,
-          f: p.f,
-          h: p.h,
-          a: p.a,
-          g: p.g,
-          liga: cj.liga,
-          nombreLiga: cj.nombre,
-          temp: cj.temporada,
-        };
-        base.push(reg);
-        if (labPasa(e, cfg)) apuestas.push(reg);
+    const k = kal ? cj.liga : cj.liga + "|" + cj.temporada;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(cj);
+  }
+  for (const lista of grupos.values()) {
+    lista.sort((a, b) => (a.orden || 0) - (b.orden || 0));
+    const st = kal ? kmNuevo() : null;
+    for (const cj of lista) {
+      if (kal) kmNuevaTemporada(st);
+      const t = kal ? null : labNuevaTabla(),
+        ps = [...cj.partidos].sort((a, b) => a.f.localeCompare(b.f));
+      for (let i = 0; i < ps.length; ) {
+        let j = i;
+        while (j < ps.length && ps[j].f === ps[i].f) j++;
+        const dia = ps.slice(i, j);
+        if (!cj.calentamiento)
+          for (const p of dia) {
+            let pr;
+            if (kal) {
+              const k = kmPronostico(st, p.h, p.a, p.f, cfg.minPartidos);
+              pr = k && { ...kmProbabilidades(k), lc: k.lc, lt: k.lt };
+            } else pr = labPronostico(t, p, cfg.minPartidos);
+            if (!pr) continue;
+            const e = labEvaluar(p, pr, cfg);
+            if (!e) continue;
+            const reg = {
+              ...e,
+              f: p.f,
+              h: p.h,
+              a: p.a,
+              g: p.g,
+              liga: cj.liga,
+              nombreLiga: cj.nombre,
+              temp: cj.temporada,
+            };
+            base.push(reg);
+            if (labPasa(e, cfg)) apuestas.push(reg);
+          }
+        for (const p of dia) kal ? kmAprender(st, p) : labAprender(t, p);
+        i = j;
       }
-      for (const p of dia) labAprender(t, p);
-      i = j;
     }
   }
   const orden = (a, b) => a.f.localeCompare(b.f);
   (apuestas.sort(orden), base.sort(orden));
-  return { ...labResumen(apuestas), base: labResumen(base), apuestas };
+  return { ...labResumen(apuestas), base: labResumen(base), apuestas, frenteCasa: labFrenteCasa(base) };
+}
+// Precisión del modelo frente a la casa (sin su margen) en los MISMOS partidos con cuota real.
+function labFrenteCasa(lista) {
+  const l = lista.filter((x) => x.pm != null);
+  if (l.length < 30) return null;
+  let bm = 0,
+    bc = 0;
+  for (const x of l) {
+    const y = x.gana ? 1 : 0;
+    bm += (x.prob - y) ** 2;
+    bc += (x.pm - y) ** 2;
+  }
+  return { n: l.length, modelo: bm / l.length, casa: bc / l.length, skill: 1 - bm / bc };
 }
 function labResumen(lista) {
   let ganancia = 0,
@@ -359,7 +400,9 @@ async function labCargarCatalogo() {
 // Descarga (o lee del teléfono) lo necesario para las ligas y temporadas elegidas, una cosa a la vez.
 async function labDescargar(cfg, avance) {
   const cat = await labCargarCatalogo();
-  const temps = (cat.temporadas || []).slice(0, cfg.temporadas),
+  const extra = cfg.modelo !== "simple" ? 1 : 0,
+    temps = (cat.temporadas || []).slice(0, cfg.temporadas + extra),
+    calentar = extra && temps.length > cfg.temporadas ? temps.at(-1) : null,
     actual = cat.temporadaActual;
   const tareas = [];
   for (const code of cfg.ligas) {
@@ -373,7 +416,11 @@ async function labDescargar(cfg, avance) {
           vig: t === actual ? 12 * 3600000 : 30 * 86400000,
         });
     else
-      tareas.push({ l, url: `/api/historico?liga=${code}&temporadas=${cfg.temporadas}`, vig: 12 * 3600000 });
+      tareas.push({
+        l,
+        url: `/api/historico?liga=${code}&temporadas=${cfg.temporadas + extra}`,
+        vig: 12 * 3600000,
+      });
   }
   const conjuntos = [],
     avisos = [];
@@ -389,6 +436,8 @@ async function labDescargar(cfg, avance) {
           liga: l.code,
           nombre: l.nombre,
           temporada: labTempTexto(j.temporada),
+          orden: Number(String(j.temporada || "").slice(0, 2)) || 0,
+          calentamiento: j.temporada === calentar,
           partidos: j.partidos || [],
         });
       else {
@@ -398,8 +447,17 @@ async function labDescargar(cfg, avance) {
           if (!porT.has(t)) porT.set(t, []);
           porT.get(t).push(p);
         }
-        for (const [t, ps] of porT)
-          conjuntos.push({ liga: l.code, nombre: l.nombre, temporada: t, partidos: ps });
+        const orden = (t) => Number(String(t).match(/\d{4}/)?.[0]) || 0,
+          lista = [...porT.keys()].sort((a, b) => orden(a) - orden(b));
+        for (const t of lista)
+          conjuntos.push({
+            liga: l.code,
+            nombre: l.nombre,
+            temporada: t,
+            orden: orden(t),
+            calentamiento: extra && lista.length > cfg.temporadas && t === lista[0],
+            partidos: porT.get(t),
+          });
       }
     } catch (e) {
       avisos.push(`${l.nombre}: ${e.message}`);
@@ -454,13 +512,21 @@ function labResultadoHtml(r, cfg) {
     r.n >= 30
       ? `<p class="lab-calib">El modelo daba en promedio <b>${labPct(r.probMedia, 0)}</b> y se cumplió el <b>${labPct(r.acierto, 0)}</b> (Brier ${r.brier.toFixed(3)}; más bajo es mejor).</p>`
       : `<p class="lab-calib">Muestra pequeña (${r.n}): los porcentajes todavía pueden cambiar mucho.</p>`;
+  const fc = r.frenteCasa;
+  const casa = fc
+    ? `<div class="lab-casa ${fc.skill > 0 ? "mejor" : "peor"}"><b>🧠 Modelo frente a la casa</b> (${fc.n} partidos con cuota real, mismo mercado): Brier del modelo <b>${fc.modelo.toFixed(4)}</b> · casa sin margen <b>${fc.casa.toFixed(4)}</b> → ${
+        fc.skill > 0
+          ? `el modelo acierta mejor que la casa (+${(fc.skill * 100).toFixed(1)} %).`
+          : `la casa acierta mejor (${(fc.skill * 100).toFixed(1)} %). Es lo normal: la cuota ya refleja lesiones, alineaciones y dinero que el modelo no ve. Usa el modelo como segunda opinión, no como garantía.`
+      }</div>`
+    : "";
   return `<div class="lab-res">
     <div class="lab-res-head"><h3>${esc(m.nombre)}${m.lineas ? " " + esc(String(cfg.linea)) : ""}</h3><span>${r.apuestas[0].f} → ${r.apuestas.at(-1).f}</span></div>
     ${sup ? `<p class="lab-aviso">⚠️ La fuente no trae cuotas de este mercado: se usa tu <b>cuota supuesta ${Number(cfg.cuotaSupuesta).toFixed(2)}</b>. El ROI es hipotético; el acierto sí es real.</p>` : ""}
     ${der ? `<p class="lab-aviso">ℹ️ Cuota de doble oportunidad derivada de la cuota 1X2 real (incluye el margen de la casa).</p>` : ""}
     <div class="lab-kpis">${kpi(r.n, "apuestas")}${kpi(labPct(r.acierto), "acierto", r.acierto >= 0.5 ? "is-good" : "")}${kpi(labPct(r.roi), "ROI", r.roi > 0 ? "is-good" : "is-bad")}${kpi(labU(r.ganancia), "ganancia (1 u por apuesta)", r.ganancia > 0 ? "is-good" : "is-bad")}${kpi(r.cuotaMedia.toFixed(2), "cuota media")}${kpi(r.peorRacha, "peor racha de fallos")}${kpi("−" + r.caidaMax.toFixed(2) + " u", "caída máxima")}${kpi(`${r.ganadas} / ${r.perdidas}`, "ganadas / perdidas")}</div>
     ${labCurvaSvg(r.curva)}
-    ${cmp}${calib}
+    ${cmp}${calib}${casa}
     ${labTabla(
       "Por liga",
       labAgrupar(r.apuestas, (x) => x.nombreLiga),
@@ -478,7 +544,7 @@ function labResultadoHtml(r, cfg) {
           `<li class="${x.gana ? "is-good" : "is-bad"}"><span>${x.f}</span><span>${esc(x.h)} ${x.g[0]}-${x.g[1]} ${esc(x.a)}</span><span>${x.cuota.toFixed(2)} · ${Math.round(x.prob * 100)}%</span></li>`,
       )
       .join("")}</ul></details>
-    <p class="lab-nota">Simulación con resultados reales. El modelo (Poisson) solo conoce los partidos jugados antes de cada fecha. Resultados pasados no garantizan resultados futuros.</p>
+    <p class="lab-nota">Simulación con resultados reales. ${cfg.modelo === "simple" ? "El modelo (Poisson simple por temporada)" : "El modelo KAL (Elo + Poisson con memoria + incertidumbre; la temporada anterior solo sirve para calentarlo)"} solo conoce los partidos jugados antes de cada fecha. Resultados pasados no garantizan resultados futuros.</p>
   </div>`;
 }
 function renderLab() {
@@ -559,6 +625,14 @@ function renderLab() {
       <div class="lab-fila">
         <div class="lab-campo"><label for="labProb">Prob. del modelo ≥</label><input class="input" id="labProb" type="number" inputmode="numeric" min="0" max="99" step="1" value="${cfg.probMin}"><small>% (0 = sin filtro)</small></div>
         <div class="lab-campo"><label for="labCmin">Cuota entre</label><div class="lab-rango"><input class="input" id="labCmin" type="number" inputmode="decimal" step="0.01" min="1" value="${cfg.cuotaMin}"><span>y</span><input class="input" id="labCmax" type="number" inputmode="decimal" step="0.01" min="1" value="${cfg.cuotaMax}"></div></div>
+        <div class="lab-campo"><label for="labModelo">Modelo</label>${sel(
+          "labModelo",
+          [
+            ["kal", "🧠 KAL (Elo + Poisson + incertidumbre)"],
+            ["simple", "Poisson simple (V68)"],
+          ],
+          cfg.modelo,
+        )}</div>
         <div class="lab-campo"><label for="labMinP">Mín. partidos por equipo</label><input class="input" id="labMinP" type="number" inputmode="numeric" min="3" max="20" value="${cfg.minPartidos}"></div>
       </div>
       <label class="lab-check"><input type="checkbox" id="labValor"${cfg.valor ? " checked" : ""}> Solo con valor (probabilidad × cuota mayor que 1)</label>
@@ -589,6 +663,7 @@ function labLeerForm() {
   if (val("labProb") != null) c.probMin = Math.max(0, Math.min(99, Number(val("labProb")) || 0));
   if (val("labCmin") != null) c.cuotaMin = Number(val("labCmin")) || 1.01;
   if (val("labCmax") != null) c.cuotaMax = Number(val("labCmax")) || 10;
+  if (val("labModelo")) c.modelo = val("labModelo") === "simple" ? "simple" : "kal";
   if (val("labMinP") != null) c.minPartidos = Math.max(3, Math.min(20, Number(val("labMinP")) || 5));
   if ($("labValor")) c.valor = $("labValor").checked;
   const m = LAB_MERCADO[c.mercado];

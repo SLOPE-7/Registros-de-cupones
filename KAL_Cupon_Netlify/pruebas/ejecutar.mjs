@@ -607,7 +607,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "68");
+        localStorage.setItem("kal_version_vista", "69");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -10014,6 +10014,143 @@ section("55. V68 · Laboratorio: históricos reales y simulador de estrategias")
     "recuerda la configuración y no toca tus cupones ni registros",
     cfgGuardada === "btts" && antes === despues,
   );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("56. V69 · Modelo KAL (Elo + Poisson con memoria + incertidumbre) y su medición");
+{
+  const { ctx, page } = await open(baseDb());
+  const u = await page.evaluate(() => {
+    const m = kmMatriz(1.4, 1.1),
+      suma = m.flat().reduce((a, b) => a + b, 0);
+    const conDC = kmMercados(kmMatriz(1.2, 1.0)),
+      sinDC = kmMercados(kmMatriz(1.2, 1.0, 0));
+    const pr = {
+      lh: 1.6,
+      la: 1.0,
+      sh: 0.3,
+      sa: 0.3,
+      poisson: { lh: 1.6, la: 1.0 },
+      elo: { pLocal: 0.66 },
+      datos: { local: 20, visita: 20 },
+    };
+    const gh = kmProbabilidades(pr),
+      mc = kmProbabilidades(pr, { metodo: "mc", n: 3000 }),
+      mc2 = kmProbabilidades(pr, { metodo: "mc", n: 3000 }),
+      fijo = kmMercados(kmMatriz(1.6, 1.0));
+    return {
+      suma,
+      empateSube: conDC.X > sinDC.X,
+      ghCerca: Math.abs(gh[1] - mc[1]) < 0.02,
+      rango: mc.rango[1][0] < mc[1] && mc[1] < mc.rango[1][1],
+      igual: mc[1] === mc2[1],
+      menosExtremo: gh[1] < fijo[1],
+      ev: kmEV(0.55, 2).toFixed(2),
+      evSin: kmEV(0.55, null),
+      sinMargen: kmSinMargen([1.9, 1.9], 0),
+      confAlta: kmConfianza(pr, gh[1]).nivel,
+      confBaja: kmConfianza({ ...pr, datos: { local: 3, visita: 20 }, elo: { pLocal: 0.4 } }, gh[1], 0.2)
+        .nivel,
+    };
+  });
+  check(
+    "motor: la matriz de marcadores suma 1 y Dixon-Coles sube un poco el empate",
+    Math.abs(u.suma - 1) < 1e-9 && u.empateSube,
+    JSON.stringify(u),
+  );
+  check(
+    "motor: la duda sobre los goles (Monte Carlo con semilla fija) da un rango 10–90 % y suaviza los extremos",
+    u.ghCerca && u.rango && u.igual && u.menosExtremo,
+    JSON.stringify(u),
+  );
+  check(
+    "motor: EV = prob × cuota − 1 solo con cuota; casa sin margen; confianza alta/baja con motivos",
+    u.ev === "0.10" &&
+      u.evSin === null &&
+      Math.abs(u.sinMargen - 0.5) < 1e-9 &&
+      u.confAlta === "alta" &&
+      u.confBaja === "baja",
+    JSON.stringify(u),
+  );
+  const fuga = await page.evaluate(() => {
+    const eq = ["A", "B", "C", "D", "E", "F", "G", "H"],
+      ps = [];
+    let d = Date.UTC(2025, 0, 1);
+    for (let v = 0; v < 4; v++)
+      for (let i = 0; i < eq.length; i++)
+        for (let j = 0; j < eq.length; j++)
+          if (i !== j) {
+            d += 864e5;
+            ps.push({
+              f: new Date(d).toISOString().slice(0, 10),
+              h: eq[i],
+              a: eq[j],
+              g: [(i + v) % 4, (j * v) % 3],
+              k: { x: [2, 3.3, 3.6], ou: [1.9, 1.9] },
+            });
+          }
+    const cfg = { ...labCfg(), mercado: "1", modelo: "kal" };
+    const a = labSimular([{ liga: "T", nombre: "T", temporada: "1", orden: 1, partidos: ps }], cfg);
+    const ult = ps.at(-1).f;
+    const b = labSimular(
+      [
+        {
+          liga: "T",
+          nombre: "T",
+          temporada: "1",
+          orden: 1,
+          partidos: ps.map((p) => (p.f === ult ? { ...p, g: [9, 0] } : p)),
+        },
+      ],
+      cfg,
+    );
+    const prev = (r) =>
+      r.apuestas
+        .filter((x) => x.f < ult)
+        .map((x) => x.prob.toFixed(6))
+        .join();
+    const cal = labSimular(
+      [{ liga: "T", nombre: "T", temporada: "1", orden: 1, calentamiento: true, partidos: ps }],
+      cfg,
+    );
+    return { n: a.n, igual: prev(a) === prev(b), calN: cal.n, casa: a.frenteCasa };
+  });
+  check(
+    "modelo KAL sin fuga de datos; la temporada de calentamiento no se cuenta; se mide contra la casa",
+    fuga.n > 0 && fuga.igual && fuga.calN === 0 && fuga.casa && fuga.casa.n === fuga.n,
+    JSON.stringify(fuga),
+  );
+  await view(page, "lab");
+  await page.waitForSelector("#labModelo", { timeout: 5000 });
+  check("el Laboratorio usa el modelo KAL por defecto", (await page.inputValue("#labModelo")) === "kal");
+  const antes = seen.filter((x) => x.startsWith("historico:")).length;
+  await page.selectOption("#labTemps", "2");
+  await page.selectOption("#labMercado", "1");
+  await page.waitForTimeout(150);
+  await page.click("[data-lab-run]");
+  await page.waitForSelector(".lab-res", { timeout: 15000 });
+  const r = await page.evaluate(() => ({
+    casa: document.querySelector(".lab-casa")?.textContent || "",
+    nota: document.querySelector(".lab-nota")?.textContent || "",
+    temps: [...document.querySelectorAll(".lab-tabla td:first-child")].map((e) => e.textContent),
+  }));
+  const pedidos = seen.slice(antes).filter((x) => x.startsWith("historico:"));
+  check(
+    "descarga una temporada más solo para calentar el modelo y no la muestra en los resultados",
+    pedidos.some((x) => /temporada=2425/.test(x)) && !r.temps.some((t) => /2024\/25/.test(t)),
+    JSON.stringify({ pedidos, temps: r.temps }),
+  );
+  check(
+    "muestra al modelo frente a la casa (Brier de los dos) y explica qué modelo se usó",
+    /Modelo frente a la casa/.test(r.casa) && /casa sin margen/.test(r.casa) && /Elo \+ Poisson/.test(r.nota),
+    JSON.stringify(r),
+  );
+  await page.selectOption("#labModelo", "simple");
+  await page.click("[data-lab-run]");
+  await page.waitForTimeout(800);
+  const nota2 = await page.evaluate(() => document.querySelector(".lab-nota")?.textContent || "");
+  check("se puede comparar con el Poisson simple de la V68", /Poisson simple/.test(nota2), nota2);
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

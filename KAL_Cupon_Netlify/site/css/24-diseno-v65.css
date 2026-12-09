@@ -2016,3 +2016,16 @@ html[data-estilo="casa"][data-theme="dark"] .rsv-chip .btn {
   color: var(--muted);
   text-align: center;
 }
+.lab-casa {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  font-size: 13px;
+}
+.lab-casa.mejor {
+  border-color: color-mix(in srgb, var(--green) 50%, var(--line));
+}
+.lab-casa.peor {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+}

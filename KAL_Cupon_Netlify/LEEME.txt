@@ -895,3 +895,18 @@ VERSIÓN 68 — FASE B: HISTÓRICOS Y SIMULADOR (servidor/historico.mjs, 58-labo
   (cuota supuesta, avisada). Filtros: prob. mínima, valor (p·cuota > 1), rango de cuota, favorito local/visitante,
   mínimo de partidos por equipo. Resultado: n, acierto, ROI, ganancia, peor racha, caída máxima, curva (SVG),
   comparación con el mercado sin filtros, Brier, por liga y por temporada. Configuración en localStorage kal_lab_cfg.
+
+VERSIÓN 69 — FASE C (1/2): MODELO KAL (59-modelos.js, 58-laboratorio.js)
+- 59-modelos.js (motor puro, sin pantalla): kmNuevo/kmNuevaTemporada/kmAprender/kmPronostico por liga.
+  Elo continuo (K 20, local 60, multiplicador por goles, 20 % de regreso a la media por temporada, ascendidos −80);
+  recta Elo → goles de ventaja ajustada solo con el pasado (previa 0.0035 goles/punto). Poisson con memoria
+  (vida media 240 días, previa K=4, ascendidos con ataque 0.85 / defensa 1.15). Goles totales del Poisson y ventaja
+  50 % Poisson / 50 % Elo; Dixon-Coles rho −0.08. kmProbabilidades: promedio sobre la duda de los goles esperados
+  (sigma por partidos con peso): Gauss-Hermite 5×5 o Monte Carlo con semilla (rango 10–90 %). kmConfianza (alta/
+  media/baja con motivos), kmEV (solo con cuota real), kmSinMargen, kmMarcadores.
+- Laboratorio: cfg.modelo «kal» (por defecto) o «simple» (V68). KAL corre una historia por liga y descarga una
+  temporada más para calentar (calentamiento: no se evalúa). labFrenteCasa: Brier del modelo y de la casa sin margen
+  en los mismos partidos con cuota real.
+- Medición (8 ligas, 2023/24–2026/27, ~9 500 partidos): Brier 1X2 local 0.2192 → 0.2142, más de 2.5 0.2490 → 0.2440;
+  casa sin margen 0.208 / 0.239 (la casa sigue mejor). Ajustes de parámetros cambiaban < 0.1 %: se dejaron los de base.
+
