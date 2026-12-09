@@ -30,6 +30,50 @@ const check = (name, cond, detail = "") => {
 };
 const section = (t) => console.log("\n" + t);
 
+// Liga sintética y reproducible para el Laboratorio (20 equipos, ida y vuelta, cuotas con 5 % de margen).
+function ligaSintetica(semilla) {
+  let seed = [...semilla].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 2147483647, 7) || 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pois = (l) => {
+    let k = 0,
+      p = Math.exp(-l),
+      s = p;
+    const u = rnd();
+    while (u > s) (k++, (p *= l / k), (s += p));
+    return k;
+  };
+  const T = Array.from({ length: 20 }, (_, i) => ({
+    n: "Equipo " + i,
+    att: 0.6 + rnd() * 0.9,
+    def: 0.6 + rnd() * 0.9,
+  }));
+  const pares = [];
+  for (const a of T) for (const b of T) if (a !== b) pares.push([a, b]);
+  pares.sort(() => rnd() - 0.5);
+  let d = Date.UTC(2025, 7, 10);
+  return pares.map(([h, a], i) => {
+    if (i % 10 === 0) d += 7 * 864e5;
+    const lh = 1.5 * h.att * a.def,
+      la = 1.15 * a.att * h.def,
+      g = [pois(lh), pois(la)];
+    const ph = 0.45 + (h.att - a.att) * 0.2,
+      pa = 0.28 - (h.att - a.att) * 0.15,
+      px = 1 - ph - pa;
+    const o25 = 1 - Math.exp(-(lh + la)) * (1 + (lh + la) + (lh + la) ** 2 / 2);
+    return {
+      f: new Date(d).toISOString().slice(0, 10),
+      h: h.n,
+      a: a.n,
+      g,
+      c: [pois(5.5), pois(4.5)],
+      y: [pois(1.8), pois(2)],
+      k: {
+        x: [ph, px, pa].map((q) => Math.round((1 / (Math.min(0.9, Math.max(0.05, q)) * 1.05)) * 100) / 100),
+        ou: [o25, 1 - o25].map((q) => Math.round((1 / (q * 1.05)) * 100) / 100),
+      },
+    };
+  });
+}
 // ---------- servidor local ----------
 const posts = [];
 const analystPosts = [];
@@ -229,6 +273,32 @@ const server = http.createServer((req, res) => {
         P(3, "Man City", "Man United", at(1, 9, 15), "Premier League", ["Manchester City"]),
         P(4, "Chelsea", "Arsenal", at(6, 13, 0), "Premier League", ["Chelsea"]),
       ],
+    });
+  }
+  if (url.pathname === "/api/historico") {
+    seen.push("historico:" + url.search);
+    if (url.searchParams.get("ligas"))
+      return sendJson({
+        fuente: "football-data.co.uk",
+        atribucion: "Datos históricos: football-data.co.uk (prueba)",
+        temporadaActual: "2627",
+        temporadas: ["2627", "2526", "2425", "2324", "2223"],
+        ligas: [
+          { code: "SP1", nombre: "LaLiga", pais: "España", tipo: "principal", stats: true },
+          { code: "E0", nombre: "Premier League", pais: "Inglaterra", tipo: "principal", stats: true },
+          { code: "MEX", nombre: "Liga MX", pais: "México", tipo: "extra", stats: false },
+        ],
+      });
+    const liga = url.searchParams.get("liga"),
+      t = url.searchParams.get("temporada") || "2627";
+    if (liga === "E0" && t === "2627") return sendJson({ error: "La fuente no respondió." }, 502);
+    return sendJson({
+      liga,
+      temporada: t,
+      fuente: "football-data.co.uk",
+      atribucion: "prueba",
+      actualizado: new Date().toISOString(),
+      partidos: ligaSintetica(liga + t),
     });
   }
   if (url.pathname === "/api/estadisticas") {
@@ -537,7 +607,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "67");
+        localStorage.setItem("kal_version_vista", "68");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9767,6 +9837,182 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     "📋 «Cargar cupón copiado» al volver a la app: un toque y el cupón queda cargado en Nuevo cupón",
     chipVisible && chipRes.view === "new" && chipRes.hidden,
     JSON.stringify({ chipVisible, ...chipRes }),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("55. V68 · Laboratorio: históricos reales y simulador de estrategias");
+{
+  // --- servidor: football-data.co.uk (CSV) → partidos compactos, con caché y sin inventar datos
+  const H = await import(path.join(ROOT, "servidor/historico.mjs"));
+  const csv =
+    "﻿Div,Date,Time,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HTHG,HTAG,Referee,HS,AS,HST,AST,HC,AC,HY,AY,HR,AR,AvgH,AvgD,AvgA,Avg>2.5,Avg<2.5,AvgCH,AvgCD,AvgCA,AHh,AvgAHH,AvgAHA\r\n" +
+    "SP1,15/08/2025,21:00,Girona,Rayo,1,3,A,0,1,X Ref,10,12,3,6,5,4,2,1,0,0,2.1,3.4,3.6,1.9,1.9,2.2,3.3,3.5,-0.25,2.0,1.9\r\n" +
+    "SP1,16/08/25,,Betis,Elche,2,2,D,,,,,,,,,,,,,,,,,,,,,,,,\r\n,,,\r\n";
+  let pedidos = 0;
+  const fake = async (u) => (pedidos++, { ok: true, status: 200, text: async () => csv });
+  const mapa = new Map(),
+    store = { get: async (k) => mapa.get(k) ?? null, put: async (k, v) => void mapa.set(k, v) };
+  const ahora = Date.parse("2026-12-09T12:00:00Z");
+  const rq = (q) => new Request("https://x/api/historico?" + q);
+  const r1 = await H.default(rq("liga=SP1&temporada=2526"), { fetchImpl: fake, store, now: ahora });
+  const j1 = await r1.json();
+  await H.default(rq("liga=SP1&temporada=2526"), { fetchImpl: fake, store, now: ahora + 86400000 });
+  const [a, b] = j1.partidos;
+  check(
+    "servidor: lee el CSV de football-data.co.uk (fechas dd/mm/yy, tiros, córners, tarjetas, cuotas previas y de cierre)",
+    r1.status === 200 &&
+      j1.origen === "https://www.football-data.co.uk/mmz4281/2526/SP1.csv" &&
+      a.f === "2025-08-15" &&
+      a.g.join() === "1,3" &&
+      a.c.join() === "5,4" &&
+      a.y.join() === "2,1" &&
+      a.k.x.join() === "2.1,3.4,3.6" &&
+      a.k.xc.join() === "2.2,3.3,3.5" &&
+      a.k.ah.join() === "-0.25,2,1.9" &&
+      b.f === "2025-08-16" &&
+      !("c" in b) &&
+      !("k" in b) &&
+      /football-data\.co\.uk/.test(j1.atribucion),
+    JSON.stringify(j1.partidos),
+  );
+  check(
+    "servidor: una temporada pasada se descarga una sola vez (queda guardada)",
+    pedidos === 1,
+    String(pedidos),
+  );
+  const malos = await Promise.all(
+    ["liga=ZZ", "liga=SP1&temporada=2599", "liga=SP1&temporada=abcd"].map((q) =>
+      H.default(rq(q), { fetchImpl: fake }).then((r) => r.status),
+    ),
+  );
+  const cat = await (await H.default(rq("ligas=1"), { now: ahora })).json();
+  check(
+    "servidor: rechaza ligas y temporadas no válidas y publica el catálogo con la temporada actual",
+    malos.every((x) => x === 400) &&
+      cat.temporadaActual === "2627" &&
+      cat.temporadas[0] === "2627" &&
+      cat.ligas.some((l) => l.code === "MEX" && l.tipo === "extra"),
+    JSON.stringify({ malos, t: cat.temporadaActual }),
+  );
+  const caido = await H.default(rq("liga=SP1&temporada=2526"), {
+    fetchImpl: async () => ({ ok: false, status: 500 }),
+    store,
+    now: ahora + 40 * 86400000,
+  });
+  check(
+    "servidor: si la fuente falla, entrega lo guardado marcado como desactualizado",
+    caido.status === 200 && (await caido.json()).desactualizado === true,
+  );
+
+  // --- app
+  const { ctx, page } = await open(baseDb());
+  const antes = await page.evaluate(() => JSON.stringify(db));
+  const nav = await page.evaluate(() => ({
+    arriba: !!document.querySelector('#topNav [data-view="lab"]'),
+    mas: !!document.querySelector('#moreMenu [data-view="lab"]'),
+  }));
+  check("🧪 Laboratorio está en la fila de secciones y en «Más»", nav.arriba && nav.mas, JSON.stringify(nav));
+  await view(page, "lab");
+  await page.waitForSelector("[data-lab-liga]", { timeout: 5000 });
+  const chips = await page.$$eval("[data-lab-liga].on", (l) => l.map((e) => e.dataset.labLiga));
+  check("por defecto vienen elegidas LaLiga y Premier", chips.join() === "SP1,E0", chips.join());
+  await page.selectOption("#labTemps", "2");
+  await page.click("[data-lab-run]");
+  await page.waitForSelector(".lab-res, .lab-vacio", { timeout: 15000 });
+  const r = await page.evaluate(() => ({
+    kpis: [...document.querySelectorAll(".lab-kpi")].map((e) => e.innerText.replace(/\s+/g, " ")),
+    curva: !!document.querySelector(".lab-curva polyline"),
+    tablas: [...document.querySelectorAll(".lab-tabla h4")].map((e) => e.textContent),
+    msg: document.querySelector(".lab-msg")?.textContent || "",
+    aviso: !!document.querySelector(".lab-aviso"),
+    base: document.querySelector(".lab-base")?.textContent || "",
+    fuente: document.querySelector(".lab-fuente")?.textContent || "",
+  }));
+  check(
+    "simula «Más de 2.5» con cuotas reales: apuestas, acierto, ROI, ganancia, racha, caída y curva",
+    r.kpis.length === 8 && /apuestas/.test(r.kpis[0]) && /ROI/.test(r.kpis[2]) && r.curva && !r.aviso,
+    JSON.stringify(r),
+  );
+  check(
+    "dice cuántos partidos reales usó y avisa de la temporada que no se pudo descargar",
+    /partidos reales analizados/.test(r.msg) && /Premier League: La fuente no respondió/.test(r.msg),
+    r.msg,
+  );
+  check(
+    "separa por liga y por temporada y muestra la fuente",
+    r.tablas.includes("Por temporada") && /football-data/.test(r.fuente),
+    JSON.stringify(r.tablas),
+  );
+  const pedidosAntes = seen.filter((x) => x.startsWith("historico:")).length;
+  await page.fill("#labProb", "60");
+  await page.click("[data-lab-run]");
+  await page.waitForTimeout(800);
+  const r2 = await page.evaluate(() => ({
+    n: Number(document.querySelector(".lab-kpi strong")?.textContent || 0),
+    base: document.querySelector(".lab-base")?.textContent || "",
+    vacio: !!document.querySelector(".lab-vacio"),
+  }));
+  const pedidosDespues = seen.filter((x) => x.startsWith("historico:")).length;
+  check(
+    "con un filtro (prob. ≥ 60 %) compara contra el mismo mercado sin filtros",
+    (r2.vacio || /Sin filtros/.test(r2.base)) && r2.n >= 0,
+    JSON.stringify(r2),
+  );
+  check(
+    "la segunda simulación usa los datos guardados en el teléfono (solo reintenta lo que falló)",
+    pedidosDespues - pedidosAntes <= 1,
+    String(pedidosDespues - pedidosAntes),
+  );
+  await page.selectOption("#labMercado", "btts");
+  await page.waitForTimeout(150);
+  await page.fill("#labProb", "0");
+  await page.fill("#labSup", "1.75");
+  await page.click("[data-lab-run]");
+  await page.waitForTimeout(800);
+  const aviso = await page.evaluate(() => document.querySelector(".lab-aviso")?.textContent || "");
+  check(
+    "en mercados sin cuota en la fuente avisa que se usa la cuota supuesta (ROI hipotético)",
+    /cuota supuesta 1\.75/.test(aviso) && /hipotético/.test(aviso),
+    aviso,
+  );
+  const sinFuga = await page.evaluate(() => {
+    const mk = (f, h, a, g) => ({ f, h, a, g, k: { x: [2, 3.3, 3.6], ou: [1.9, 1.9] } });
+    const eq = ["A", "B", "C", "D", "E", "F"],
+      ps = [];
+    let d = Date.UTC(2025, 0, 1);
+    for (let v = 0; v < 6; v++)
+      for (let i = 0; i < eq.length; i++)
+        for (let j = 0; j < eq.length; j++)
+          if (i !== j && (i + j + v) % 2 === 0) {
+            d += 864e5;
+            ps.push(mk(new Date(d).toISOString().slice(0, 10), eq[i], eq[j], [(i + v) % 4, (j * v) % 3]));
+          }
+    const cfg = { ...labCfg(), mercado: "o25", probMin: 0 };
+    const a = labSimular([{ liga: "T", nombre: "T", temporada: "1", partidos: ps }], cfg);
+    const ultimo = ps.at(-1).f;
+    const ps2 = ps.map((p) => (p.f === ultimo ? { ...p, g: [9, 9] } : p));
+    const b = labSimular([{ liga: "T", nombre: "T", temporada: "1", partidos: ps2 }], cfg);
+    const prev = (r) =>
+      r.apuestas
+        .filter((x) => x.f < ultimo)
+        .map((x) => x.prob.toFixed(6))
+        .join();
+    return { n: a.n, igual: prev(a) === prev(b) };
+  });
+  check(
+    "el modelo nunca usa resultados futuros (sin fuga de datos)",
+    sinFuga.n > 0 && sinFuga.igual,
+    JSON.stringify(sinFuga),
+  );
+  await page.reload();
+  await page.waitForTimeout(500);
+  const cfgGuardada = await page.evaluate(() => labCfg().mercado);
+  const despues = await page.evaluate(() => JSON.stringify(db));
+  check(
+    "recuerda la configuración y no toca tus cupones ni registros",
+    cfgGuardada === "btts" && antes === despues,
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

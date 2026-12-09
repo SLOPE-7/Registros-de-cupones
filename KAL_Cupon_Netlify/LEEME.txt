@@ -880,3 +880,18 @@ VERSIÓN 67 — FASE A: AUDITORÍA DE PRONÓSTICOS (57-auditoria.js, 52-aprendiz
   por competición. picksPayload lleva «auditoria» (sus propios números) a la IA.
 - 52-aprendizaje: lecciones con intervalo de Wilson al 90 % (aprWilson): sin lección hasta que todo el rango queda
   por debajo/encima de lo que dijo la IA (evita sobreajustar a rachas).
+
+VERSIÓN 68 — FASE B: HISTÓRICOS Y SIMULADOR (servidor/historico.mjs, 58-laboratorio.js)
+- /api/historico (servidor/historico.mjs): football-data.co.uk, gratis y sin clave. ?ligas=1 = catálogo (20 ligas
+  principales con tiros/córners/tarjetas/cuotas y 15 del archivo «new» con resultado y cuota 1X2 de cierre).
+  ?liga=SP1&temporada=2526 = una temporada; ?liga=MEX&temporadas=3 = últimas N. Partidos compactos (f, h, a, g, ht, s,
+  so, c, y, r, fa, ref, k.x/xc 1X2 previa/cierre, k.ou/ouc más/menos 2.5, k.ah/ahc hándicap asiático); lo que no viene
+  en el archivo no se incluye. Guardado en memoria y en el Durable Object (temporadas pasadas 30 días, actual 12 h);
+  máximo 6 descargas nuevas por minuto; si la fuente falla devuelve lo guardado con «desactualizado».
+- 58-laboratorio.js: vista «lab». Descarga en orden (una a la vez) y guarda en Cache Storage «kal-historico»
+  (sw.js no la borra al actualizar). labSimular: por temporada, fecha por fecha; Poisson con encogimiento (K=4) y
+  ventaja de local, solo con partidos ANTERIORES; primero evalúa el día y luego aprende. Mercados: más/menos 2.5
+  (cuota real), 1/X/2 y favorito (real), 1X/X2 (derivada de la 1X2), más 1.5/3.5, ambos marcan, córners y tarjetas
+  (cuota supuesta, avisada). Filtros: prob. mínima, valor (p·cuota > 1), rango de cuota, favorito local/visitante,
+  mínimo de partidos por equipo. Resultado: n, acierto, ROI, ganancia, peor racha, caída máxima, curva (SVG),
+  comparación con el mercado sin filtros, Brier, por liga y por temporada. Configuración en localStorage kal_lab_cfg.

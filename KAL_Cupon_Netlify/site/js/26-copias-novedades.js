@@ -252,8 +252,20 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "67";
+const APP_VERSION = "68";
 const NOVEDADES = [
+  {
+    v: "68",
+    titulo: "🧪 Laboratorio: prueba estrategias con partidos reales",
+    items: [
+      "Nueva sección 🧪 Laboratorio (arriba y en «Más»): eliges ligas, temporadas, mercado y filtros, y ves cómo te habría ido.",
+      "Usa resultados, córners, tarjetas y cuotas reales de football-data.co.uk (gratis), de las principales ligas de Europa y más.",
+      "Te muestra apuestas, % de acierto, ROI, ganancia, peor racha, caída máxima, la curva de ganancia y el detalle por liga y temporada.",
+      "Compara tus filtros contra el mismo mercado sin filtros, para saber si de verdad mejoran.",
+      "Sin trampas: el modelo solo conoce los partidos jugados antes de cada fecha. Si la fuente no trae la cuota de un mercado, te avisa que el ROI es con una cuota supuesta.",
+      "Lo descargado queda guardado en el teléfono: no se vuelve a pedir y funciona sin conexión. No toca tus cupones.",
+    ],
+  },
   {
     v: "67",
     titulo: "🧪 Auditoría de pronósticos",
