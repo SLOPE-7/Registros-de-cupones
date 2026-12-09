@@ -671,7 +671,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "83");
+        localStorage.setItem("kal_version_vista", "84");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -7566,7 +7566,7 @@ section("46. Inicio estilo casa: saldo arriba, carrusel de tus partidos y próxi
     "próximos partidos en cuadritos y accesos rápidos",
     r.mini === 4 &&
       r.tiles === "new,calendar,markets,seguimiento,analyst,stats,saved" &&
-      r.orden === "hp-carousel-wrap,hp-tiles,hp-next",
+      r.orden.replace(",hp-ganados", "") === "hp-carousel-wrap,hp-tiles,hp-next",
     JSON.stringify(r),
   );
   await tap(page, "#hpCarousel .hp-card");
@@ -11894,6 +11894,105 @@ section("66. V83 · Marcador en vivo desde ESPN: botón en la ficha, solo sube, 
     o.reloj === "45'+2'" && o.periodo === 1 && o.estado === "in" && o.final === false,
     JSON.stringify({ reloj: o.reloj, periodo: o.periodo }),
   );
+}
+
+section("67. V84 · Inicio: ✅ Ya ganados (partido y mercados cumplidos, solo control)");
+{
+  const p2 = (n) => String(n).padStart(2, "0"),
+    dIso = (n) => {
+      const d = new Date(Date.now() + n * 864e5);
+      return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+    };
+  const fx = (id, home, away, dia, time, markets) => ({
+    id,
+    home,
+    away,
+    competition: "Prueba",
+    dateISO: dIso(dia),
+    time,
+    markets,
+  });
+  const mk = (market, pick, settlement) => ({ market, pick, odd: "1.8", settlement });
+  const db0 = {
+    ...baseDb(),
+    coupons: [
+      {
+        id: "G",
+        name: "Control",
+        created: new Date().toISOString(),
+        houseId: "",
+        type: "combinada",
+        stake: 5,
+        odds: 4,
+        payout: 20,
+        fixtures: [
+          fx("g1", "Rayo Vallecano", "Athletic Club", 0, "00:01", [
+            mk("Total de córners", "Más de 4.5", "won"),
+            mk("Remates a Puerta - Kylian Mbappe (RMD) - Incl. suplente", "Más de 0.5", "won"),
+            mk("Total de goles", "Más de 2.5", "pending"),
+          ]),
+          fx("g2", "Sevilla", "Granada", 0, "00:02", [mk("1x2", "1", "lost")]),
+          fx("g3", "Eibar", "Logroño", -1, "12:00", [mk("Ambos marcan", "Sí", "won")]),
+        ],
+      },
+    ],
+  };
+  const { ctx, page } = await open(db0, {
+    init: undefined,
+  });
+  await page.evaluate(() => {
+    const f = db.coupons[0].fixtures[0],
+      fk = fixtureKey(f);
+    db.stats = {
+      [fk]: { goals: 0, corners: 5, cards: 0, players: {}, auto: { [marketKey(f, f.markets[0])]: "won" } },
+    };
+    localStorage.removeItem("kal_hp_ganados");
+    renderHomePro();
+  });
+  const antes = await page.evaluate(() => JSON.stringify(db.coupons));
+  const leer = () =>
+    page.evaluate(() => ({
+      partidos: [...document.querySelectorAll(".hg-partido .hg-titulo b")].map((b) => b.textContent),
+      mercados: [...document.querySelectorAll(".hg-mercado")].map((x) =>
+        x.innerText.replace(/\s+/g, " ").trim(),
+      ),
+      total: document.querySelector(".hg-total")?.textContent || "",
+      vacio: document.querySelector(".hg-vacio")?.textContent || "",
+    }));
+  await page.waitForSelector(".hp-ganados", { timeout: 10000 });
+  const hoy = await leer();
+  check(
+    "✅ Inicio muestra el partido de hoy con sus mercados ya ganados (no los pendientes ni los perdidos)",
+    hoy.partidos.join() === "Rayo Vallecano vs Athletic Club" &&
+      hoy.mercados.length === 2 &&
+      hoy.total === "2 mercados",
+    JSON.stringify(hoy),
+  );
+  check(
+    "nombre limpio del mercado y «🤖 auto» en el que marcó solo el marcador",
+    /Total de córners · Más de 4\.5 🤖 auto/.test(hoy.mercados[0]) &&
+      /Kylian Mbappe · Remates a puerta · Más de 0\.5$/.test(hoy.mercados[1]),
+    JSON.stringify(hoy.mercados),
+  );
+  await tap(page, '[data-hg-rango="ayer"]');
+  const ayer = await leer();
+  await tap(page, '[data-hg-rango="semana"]');
+  const sem = await leer();
+  check(
+    "Ayer y 7 días cambian la lista (y se recuerda la elección)",
+    ayer.partidos.join() === "Eibar vs Logroño" &&
+      sem.partidos.length === 2 &&
+      sem.total === "3 mercados" &&
+      (await page.evaluate(() => localStorage.getItem("kal_hp_ganados"))) === "semana",
+    JSON.stringify({ ayer, sem }),
+  );
+  await tap(page, ".hg-partido");
+  await page.waitForSelector("#matchModalTitle", { timeout: 10000 });
+  const t = await page.evaluate(() => $("matchModalTitle").textContent);
+  check("tocar un partido abre su ficha", /vs/.test(t), t);
+  check("no cambia nada de tus cupones", (await page.evaluate(() => JSON.stringify(db.coupons))) === antes);
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------

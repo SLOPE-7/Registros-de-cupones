@@ -2582,3 +2582,99 @@ body:not([data-view="seguimiento"]) #segBar {
   background: rgba(0, 0, 0, 0.35);
   color: #fff;
 }
+
+/* V84 · Inicio: ✅ Ya ganados */
+.hp-ganados {
+  margin: 14px 0 4px;
+  min-width: 0;
+}
+.hg-total {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(34, 197, 94, 0.15);
+  color: #16a34a;
+}
+.hg-rangos {
+  display: flex;
+  gap: 6px;
+  margin: 0 2px 8px;
+  flex-wrap: wrap;
+}
+.hg-rango {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.35));
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+.hg-rango.active {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #fff;
+}
+.hg-lista {
+  display: grid;
+  gap: 8px;
+}
+.hg-partido {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  border-left-width: 4px;
+  background: var(--card, rgba(127, 127, 127, 0.06));
+  color: inherit;
+  cursor: pointer;
+}
+.hg-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.hg-titulo b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.hg-titulo small {
+  flex: none;
+  margin-left: auto;
+  opacity: 0.7;
+  font-size: 12px;
+}
+.hg-mercado {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+.hg-mercado > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hg-mercado i {
+  font-style: normal;
+  flex: none;
+}
+.hg-auto {
+  flex: none;
+  margin-left: auto;
+  font-style: normal;
+  font-size: 11px;
+  opacity: 0.75;
+}
+.hg-vacio {
+  margin: 0 2px;
+  font-size: 13px;
+  opacity: 0.7;
+}

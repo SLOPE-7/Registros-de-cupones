@@ -1040,3 +1040,8 @@ VERSIÓN 83 — MARCADOR EN VIVO DESDE ESPN (site/js/64-marcador-espn.js, servid
   15 de añadido; "≈" si pasaron más de 20 min sin actualizar). hpMinute (Inicio) lo usa si existe.
 - Automático: cada 2 min con la app visible y en línea, hasta 4 partidos de tus cupones con mercados pendientes, desde
   2 min antes hasta 150 min después del inicio. ESPN es gratis y sin clave; no se pide nada sin conexión.
+
+VERSIÓN 84 — INICIO: ✅ YA GANADOS (site/js/65-ganados.js)
+- Bloque en Inicio bajo «Tus partidos»: cada partido (local vs visitante) con sus mercados en «won», para llevar el
+  control. Rangos Hoy / Ayer / 7 días por la fecha del partido (kal_hp_ganados en este teléfono). Nombre limpio con
+  shLabel; «🤖 auto» si db.stats[fk].auto[clave] === "won". Solo lee; tocar un partido abre su ficha.

@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "83";
+const APP_VERSION = "84";
 const NOVEDADES = [
+  {
+    v: "84",
+    titulo: "✅ Ya ganados en Inicio",
+    items: [
+      "Nuevo bloque en Inicio: cada partido con los mercados que ya se cumplieron, para llevar el control.",
+      "Elige Hoy, Ayer o 7 días. Tocar un partido abre su ficha.",
+      "«🤖 auto» indica que lo marcó solo el marcador (ESPN o tus contadores). Solo lee: no cambia nada.",
+    ],
+  },
   {
     v: "83",
     titulo: "🔄 Marcador en vivo desde ESPN",
