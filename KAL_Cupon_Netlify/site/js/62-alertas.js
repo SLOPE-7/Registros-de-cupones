@@ -34,7 +34,7 @@ const alGuardar = (k, v) => {
 };
 function alTipos() {
   const t = alLeer(AL_TIPOS_KEY, {}) || {},
-    r = { activo: t.activo !== false };
+    r = { activo: t.activo !== false, marcar: t.marcar !== false };
   AL_TIPOS.forEach(([k]) => (r[k] = t[k] !== false));
   return r;
 }
@@ -176,6 +176,7 @@ async function alSincHistorial() {
       .filter((x) => !ya.has(x.at + "|" + x.titulo))
       .map((x) => ({ ...x, visto: false, telefono: true }));
     if (!nuevos.length) return 0;
+    alMarcarMercados(nuevos);
     alGuardar(AL_HIST_KEY, [...nuevos, ...hist].sort((a, b) => b.at - a.at).slice(0, 40));
     alBadge();
     return nuevos.length;
@@ -226,13 +227,47 @@ async function alRevisar(forzar = false) {
       vistos: (d.resultados || []).filter((x) => x.disponible).length,
     };
     alGuardar("kal_alertas_ultima", alUltima);
-    if (nuevos.length) alAvisar(nuevos);
+    if (nuevos.length) {
+      alMarcarMercados(nuevos);
+      alAvisar(nuevos);
+    }
     return { n: ps.length, eventos: nuevos.length };
   } catch (e) {
     return { n: ps.length, error: e.message };
   } finally {
     alOcupado = false;
   }
+}
+
+// V75 · Línea alcanzada (Más de) → ganado; línea pasada (Menos de) → perdido. Solo si el mercado sigue pendiente,
+// con setMarketStatus (queda en el historial y se puede deshacer). La barra de progreso toma el número de ESPN.
+function alMarcarMercados(eventos) {
+  if (!alTipos().marcar) return 0;
+  let n = 0;
+  for (const ev of eventos) {
+    if (ev.tipo !== "linea" || !ev.mercado || !/^(won|lost)$/.test(ev.resultado || "")) continue;
+    let key = null,
+      m = null;
+    for (const c of db.coupons)
+      for (const f of c.fixtures)
+        for (const x of f.markets)
+          if (!key && marketKey(f, x).slice(0, 160) === ev.mercado) ((key = marketKey(f, x)), (m = x));
+    if (!key || (m.settlement && m.settlement !== "pending")) continue;
+    const valor = Number(ev.valor);
+    if (Number.isFinite(valor)) {
+      db.progress = db.progress || {};
+      const p = { ...(db.progress[key] || { count: 0 }) };
+      if (valor > (Number(p.count) || 0)) p.count = valor;
+      p.auto = ev.resultado;
+      p.fuente = "ESPN";
+      p.updatedAt = new Date().toISOString();
+      db.progress[key] = p;
+    }
+    setMarketStatus(key, ev.resultado);
+    ev.marcado = true;
+    n++;
+  }
+  return n;
 }
 
 function alAvisar(nuevos) {
@@ -304,7 +339,7 @@ function alVivoHtml() {
         .slice(0, 15)
         .map(
           (x) =>
-            `<li${x.visto ? "" : ' class="is-nuevo"'}><small>${esc(hora(x.at))}</small><b>${esc(x.titulo)}</b><span>${esc(x.texto)}</span></li>`,
+            `<li${x.visto ? "" : ' class="is-nuevo"'}><small>${esc(hora(x.at))}</small><b>${esc(x.titulo)}</b><span>${esc(x.texto)}</span>${x.marcado ? '<i class="al-marcado">🏷️ Marcado en tu cupón (se puede deshacer)</i>' : ""}</li>`,
         )
         .join("")}</ul>`
     : '<p class="small muted">Aún no hay avisos.</p>';
@@ -314,6 +349,7 @@ function alVivoHtml() {
   return `<div class="al-vivo" id="alVivo"><h4>⚽ Avisos durante el partido</h4>
     <label class="check"><input type="checkbox" data-al-tipo="activo"${t.activo ? " checked" : ""}> Revisar mis partidos en vivo (ESPN, gratis)</label>
     <div class="al-tipos">${tipos}</div>
+    <label class="check"><input type="checkbox" data-al-tipo="marcar"${t.marcar ? " checked" : ""}${t.activo ? "" : " disabled"}> <span>🏷️ Marcar solo mi mercado como ganado o perdido cuando ESPN confirme la línea<small class="muted al-nota">necesita el aviso de línea encendido; se puede deshacer</small></span></label>
     ${
       alPushActivo()
         ? '<p class="notice ok">📲 Te llegan como notificación del teléfono aunque KAL esté cerrada: el servidor revisa tus partidos en juego cada 5 minutos.</p>'

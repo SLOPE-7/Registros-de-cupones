@@ -962,3 +962,9 @@ VERSIÓN 74 — AVISOS EN VIVO CON LA APP CERRADA (cloudflare/avisos.mjs, 62-ale
   ESPN en el estado (espnId/espnSwap) para no volver a buscar el partido. Los partidos se guardan hasta 4 h después.
 - La app añade vivo a upcomingMatches y a postAlerts("guardar"); con las notificaciones activas (alPushActivo) no
   revisa por su cuenta (evita avisos dobles) y trae el historial del servidor (alSincHistorial) al abrir.
+
+VERSIÓN 75 — MARCADO AUTOMÁTICO DE LÍNEAS EN VIVO (servidor/vivo.mjs, 62-alertas.js, cloudflare/avisos.mjs)
+- Los eventos "linea" llevan mercado (id = marketKey recortado a 160), resultado (won/lost) y valor; vivoHist los guarda.
+- alMarcarMercados (si alTipos().marcar, por defecto sí): busca el mercado, y solo si sigue pendiente pone
+  db.progress[key].count = valor (si es mayor), auto y fuente "ESPN", y llama a setMarketStatus (deshacible).
+  Se aplica a lo que trae alRevisar (app abierta) y a lo nuevo de alSincHistorial (avisos que llegaron con KAL cerrada).

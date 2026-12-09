@@ -261,7 +261,13 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
           }
           if (res === "ok") enviados++;
           rec.vivoHist = [
-            { tipo: ev.tipo, titulo: ev.titulo, texto: ev.texto, at: now + i },
+            {
+              tipo: ev.tipo,
+              titulo: ev.titulo,
+              texto: ev.texto,
+              at: now + i,
+              ...(ev.mercado ? { mercado: ev.mercado, resultado: ev.resultado, valor: ev.valor } : {}),
+            },
             ...(rec.vivoHist || []),
           ].slice(0, 30);
         }

@@ -100,7 +100,8 @@ export function detectar(previo, d, p, tipos = {}) {
   // Si la primera vez que se mira el partido ya terminó, solo se da el resultado (no una lluvia de avisos viejos).
   const tarde = d.final && !Object.keys(ant).length;
   const quiere = (t) => tipos[t] !== false && (!tarde || t === "oficial");
-  const avisar = (tipo, titulo, cuerpo) => quiere(tipo) && eventos.push({ tipo, titulo, texto: cuerpo });
+  const avisar = (tipo, titulo, cuerpo, extra = {}) =>
+    quiere(tipo) && eventos.push({ tipo, titulo, texto: cuerpo, ...extra });
   const nombre = `${p.home} vs ${p.away}`;
   const goles = (x) => (x?.goles == null ? "?" : x.goles);
   const marcador = `${p.home} ${goles(d.local)}-${goles(d.visitante)} ${p.away}`;
@@ -149,8 +150,10 @@ export function detectar(previo, d, p, tipos = {}) {
       if (v == null || !(v > l.line)) continue;
       nuevo.lin[l.id] = l.dir === "over" ? "ok" : "pasada";
       const cuenta = `${d.final ? "terminó con" : "van"} ${v} · ${nombre}`;
-      if (l.dir === "over") avisar("linea", "✅ Línea alcanzada", `${l.texto}: ${cuenta}`);
-      else avisar("linea", "❌ Se pasó la línea", `${l.texto}: ${cuenta}`);
+      // V75 · Con «mercado» y «resultado» la app marca sola tu mercado (una línea alcanzada ya no se deshace).
+      const extra = { mercado: l.id, resultado: l.dir === "over" ? "won" : "lost", valor: v };
+      if (l.dir === "over") avisar("linea", "✅ Línea alcanzada · ¡ganado!", `${l.texto}: ${cuenta}`, extra);
+      else avisar("linea", "❌ Se pasó la línea · perdido", `${l.texto}: ${cuenta}`, extra);
     }
   // Tu apuesta va en contra (desde el minuto 60).
   const min = minuto(d.detalle);

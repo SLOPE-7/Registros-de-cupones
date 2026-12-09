@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "74";
+const APP_VERSION = "75";
 const NOVEDADES = [
+  {
+    v: "75",
+    titulo: "🏷️ Tu mercado se marca solo durante el partido",
+    items: [
+      "Cuando ESPN confirma que tu línea se alcanzó (por ejemplo, el 7.º córner en «Más de 6.5»), te llega el aviso «✅ Línea alcanzada · ¡ganado!» y el mercado se marca como ganado en tu cupón, con la barra de progreso en el número real.",
+      "Si apostaste «Menos de» y se pasa la línea, se marca como perdido.",
+      "Con KAL cerrada, el aviso llega al teléfono y el mercado se marca en cuanto abres KAL. Se puede deshacer como cualquier cambio, y se apaga en Ajustes → 🔔 Avisos.",
+    ],
+  },
   {
     v: "74",
     titulo: "📲 Avisos del partido con KAL cerrada",

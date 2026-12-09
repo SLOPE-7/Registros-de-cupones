@@ -440,7 +440,14 @@ const server = http.createServer((req, res) => {
                     titulo: "🟥 Roja para " + x.home,
                     texto: x.home + " 1-2 " + x.away + " · 67'",
                   },
-                  { tipo: "linea", titulo: "✅ Línea alcanzada", texto: "Más de 2.5 goles: van 3" },
+                  {
+                    tipo: "linea",
+                    titulo: "✅ Línea alcanzada · ¡ganado!",
+                    texto: "Más de 2.5 goles: van 3",
+                    mercado: x.lineas.find((l) => l.cat === "goles")?.id,
+                    resultado: "won",
+                    valor: 3,
+                  },
                 ]
               : [],
           nuevo: { rojas: [1, 0] },
@@ -644,7 +651,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "74");
+        localStorage.setItem("kal_version_vista", "75");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -10719,6 +10726,11 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
       !r2.eventos.some((e) => e.tipo === "alineacion"),
     tipos2,
   );
+  check(
+    "V75 · el aviso de línea dice qué mercado es y si quedó ganado o perdido (para marcarlo solo)",
+    r2.eventos.some((e) => e.mercado === "g" && e.resultado === "won" && e.valor === 3),
+    JSON.stringify(r2.eventos),
+  );
   const r3 = V.detectar(r2.nuevo, vivo, p, {});
   check("no repite avisos ya dados", r3.eventos.length === 0, JSON.stringify(r3.eventos));
   const r4 = V.detectar(r1.nuevo, vivo, p, { roja: false, contra: false });
@@ -10950,7 +10962,7 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   }));
   check(
     "🔔 abre Ajustes con los avisos durante el partido (cada tipo se puede apagar), el historial y la nota de cuotas",
-    ui.tipos === 7 &&
+    ui.tipos === 8 &&
       /Roja para Girona/.test(ui.txt) &&
       /Cambios de cuota: no hay una fuente gratis/.test(ui.txt) &&
       /Última revisión/.test(ui.txt) &&
@@ -10973,7 +10985,26 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
       seen.filter((x) => x.startsWith("vivo:")).length === antes,
     JSON.stringify(cfg),
   );
-  check("no cambia nada de tus cupones", (await page.evaluate(() => JSON.stringify(db.coupons))) === cupones);
+  const cambio = await page.evaluate(() => {
+    const ms = db.coupons.find((c) => c.id === "VV").fixtures[0].markets;
+    const k = marketKey(db.coupons.find((c) => c.id === "VV").fixtures[0], ms[1]);
+    return {
+      estados: ms.map((m) => m.settlement),
+      prog: db.progress?.[k],
+      hist: JSON.parse(localStorage.getItem("kal_alertas_hist") || "[]").find((x) => x.tipo === "linea"),
+      otros: JSON.stringify(db.coupons.filter((c) => c.id !== "VV")),
+    };
+  });
+  const antesOtros = JSON.stringify(JSON.parse(cupones).filter((c) => c.id !== "VV"));
+  check(
+    "V75 · la línea alcanzada marca sola tu mercado como ganado (barra con el número de ESPN); lo demás no cambia",
+    cambio.estados.join() === "pending,won,pending,pending,pending" &&
+      cambio.prog?.count === 3 &&
+      cambio.prog?.fuente === "ESPN" &&
+      cambio.hist?.marcado === true &&
+      cambio.otros === antesOtros,
+    JSON.stringify(cambio).slice(0, 400),
+  );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 

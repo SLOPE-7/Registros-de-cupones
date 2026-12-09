@@ -2324,3 +2324,8 @@ body:not([data-view="seguimiento"]) #segBar {
   display: block;
   font-size: 11px;
 }
+.al-marcado {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--green);
+}
