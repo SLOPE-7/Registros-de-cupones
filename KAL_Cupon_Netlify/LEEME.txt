@@ -977,3 +977,14 @@ VERSIÓN 76 — FASE E · LABORATORIO: TENDENCIAS, COMPARAR, LIGAS Y ÁRBITROS (
 - TD_METRICAS (gf, gc, ppg, o25, o15, btts, cero, g2t, gc2t, cor, corT, tar, tarT, rem, rap): mínimo 5 partidos con el
   dato; si la fuente no lo trae, no hay fila. tdRanking (localía y últimos N), tdLigaResumen, tdArbitros (≥ 5 partidos).
 - CSV con download() (BOM UTF-8). Rankings de jugadores: no hay fuente gratis para todas las ligas (se dice en pantalla).
+
+VERSIÓN 77 — LABORATORIO REDUCIDO A LO QUE APUESTAS (63-tendencias.js)
+- Pestaña "mio" (⭐ Lo mío): tdMio(cat) recorre db.coupons y agrupa países (tdPaisDe: selecciones, internacional,
+  catálogo por kmLigaPorTexto o nombre de país en el texto), competiciones (canonicalCompetition), equipos
+  (recTeamKey) y jugadores (parsePlayerBet). Cada mercado cuenta una vez (fixtureKey + marketKey). Caché por
+  db.savedAt y número de cupones.
+- kal_td_cfg.mio (por defecto true) = «Solo lo que apuesto»: tdLigasVista deja solo tus ligas (tdLigasTuyas);
+  tdRankingVista filtra el ranking a tus equipos (tdMiosEnLiga con kmEmparejar; un equipo apostado en su liga solo se
+  busca en esa liga) y conserva el puesto de la tabla completa; Comparar lista solo tus ligas y equipos. Si no tienes
+  nada apostado en ligas con datos, no filtra. El botón data-td-mio lo quita/pone.
+

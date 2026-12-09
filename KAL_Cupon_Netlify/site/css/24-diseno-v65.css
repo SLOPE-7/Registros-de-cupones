@@ -2444,3 +2444,43 @@ body:not([data-view="seguimiento"]) #segBar {
 .td-ligas th button.on {
   color: var(--green);
 }
+
+/* V77 · Lo mío */
+.td-mio-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.td-mio-res {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.td-mio-res div {
+  background: var(--panel2, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+  border-radius: 12px;
+  padding: 10px 4px;
+  text-align: center;
+}
+.td-mio-res b {
+  display: block;
+  font-size: 1.35rem;
+}
+.td-mio-res span {
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+.td-rec {
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+.td-tiene {
+  color: var(--accent, #22c55e);
+}
+.td-mio-tabla td:first-child small {
+  display: block;
+}

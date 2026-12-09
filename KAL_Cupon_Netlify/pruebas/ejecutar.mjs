@@ -651,7 +651,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "76");
+        localStorage.setItem("kal_version_vista", "77");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -11131,7 +11131,8 @@ section("61. V76 · Laboratorio: tendencias, comparar dos equipos, ligas y árbi
   check(
     "el Laboratorio tiene pestañas y el simulador de siempre sigue en la primera",
     (await page.$$eval("[data-td-pest]", (b) => b.map((x) => x.innerText).join("|"))) ===
-      "🧪 Simulador|📈 Tendencias|🆚 Comparar|🌍 Ligas y árbitros" && !!(await page.$("#labMercado")),
+      "🧪 Simulador|⭐ Lo mío|📈 Tendencias|🆚 Comparar|🌍 Ligas y árbitros" &&
+      !!(await page.$("#labMercado")),
   );
   await tap(page, '[data-td-pest="ten"]');
   await page.waitForFunction(() => document.querySelectorAll(".td-tabla tbody tr").length >= 20, null, {
@@ -11222,6 +11223,151 @@ section("61. V76 · Laboratorio: tendencias, comparar dos equipos, ligas y árbi
   );
   await tap(page, '[data-td-pest="sim"]');
   check("volver al 🧪 Simulador", !!(await page.$("#labMercado")));
+  check("no cambia nada de tus cupones", (await page.evaluate(() => JSON.stringify(db.coupons))) === cupones);
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("62. V77 · Laboratorio reducido a lo que apuestas: ⭐ Lo mío y «Solo lo que apuesto»");
+{
+  const fx = (id, home, away, competition, markets) => ({
+    id,
+    home,
+    away,
+    competition,
+    dateISO: "2026-11-20",
+    time: "15:00",
+    markets,
+  });
+  const mk = (market, pick, settlement) => ({ market, pick, odd: "1.8", settlement });
+  const db = {
+    coupons: [
+      {
+        id: "L1",
+        name: "Liga",
+        created: new Date().toISOString(),
+        houseId: "",
+        type: "parlay",
+        stake: 10,
+        odds: 3,
+        payout: 30,
+        fixtures: [
+          fx("a", "Equipo 3", "Equipo 7", "LaLiga", [
+            mk("1x2", "1", "won"),
+            mk("Total de goles", "Más de 2.5", "lost"),
+            mk("Remates a Puerta (Juan Perez (EQT)) - Incl. suplente", "Más de 0.5", "won"),
+          ]),
+          fx("b", "Equipo 3", "Equipo 12", "LaLiga", [mk("1x2", "1", "pending")]),
+          fx("c", "Equipo 3", "Juventus", "UEFA Liga Campeones", [mk("Total de goles", "Más de 1.5", "won")]),
+          fx("d", "América", "Chivas", "Liga MX", [mk("1x2", "1", "lost")]),
+        ],
+      },
+      {
+        // El mismo mercado repetido en otro cupón cuenta una vez.
+        id: "L2",
+        name: "Repetido",
+        created: new Date().toISOString(),
+        houseId: "",
+        type: "single",
+        stake: 5,
+        odds: 2,
+        payout: 10,
+        fixtures: [fx("a", "Equipo 3", "Equipo 7", "LaLiga", [mk("1x2", "1", "won")])],
+      },
+    ],
+    houses: [],
+    transactions: [],
+    resultHistory: [],
+    actionHistory: [],
+  };
+  const { ctx, page } = await open(db);
+  const cupones = await page.evaluate(() => JSON.stringify(db.coupons));
+  await view(page, "lab");
+  await page.waitForSelector("[data-td-pest]", { timeout: 10000 });
+  await tap(page, '[data-td-pest="mio"]');
+  await page.waitForSelector(".td-mio-res", { timeout: 15000 });
+  const mio = await page.evaluate(() => ({
+    res: [...document.querySelectorAll(".td-mio-res b")].map((b) => b.innerText).join(","),
+    txt: document.querySelector(".td-panel").innerText.replace(/\s+/g, " "),
+    filas: [...document.querySelectorAll(".td-mio-tabla tbody tr")].map((r) =>
+      r.innerText.replace(/\s+/g, " "),
+    ),
+    ficha: !!document.querySelector('.td-mio-tabla [data-player-card="Juan Perez"]'),
+  }));
+  const fila = (t) => mio.filas.find((x) => x.startsWith(t)) || "";
+  check(
+    "⭐ Lo mío: cuenta tus países, competiciones, equipos y jugadores (solo de tus cupones)",
+    mio.res === "3,3,6,1" && /Países/.test(mio.txt) && /Jugadores/.test(mio.txt),
+    mio.res + " " + mio.txt.slice(0, 300),
+  );
+  check(
+    "países y competiciones salen del texto de la competición (España, México, Internacional)",
+    /^España 2 4 /.test(fila("España")) &&
+      /^México 1 1 /.test(fila("México")) &&
+      /^Internacional 1 1 /.test(fila("Internacional")),
+    JSON.stringify(mio.filas.slice(0, 8)),
+  );
+  check(
+    "equipo con partidos, mercados y ganados/perdidos (pendientes fuera del %); el repetido cuenta una vez",
+    /^Equipo 3 .*3 5 3✅ 1❌ 75 %/.test(fila("Equipo 3")),
+    fila("Equipo 3"),
+  );
+  check(
+    "jugador sacado de tu mercado de jugador, con botón a su ficha",
+    /^Juan Perez .*1 1 1✅ 0❌ 100 %/.test(fila("Juan Perez")) && mio.ficha,
+    fila("Juan Perez"),
+  );
+  check(
+    "LaLiga marcada con tendencias disponibles",
+    /LaLiga España 📊 con tendencias/.test(fila("LaLiga")),
+    fila("LaLiga"),
+  );
+
+  await tap(page, '[data-td-pest="ten"]');
+  await page.waitForFunction(() => document.querySelectorAll(".td-tabla tbody tr").length >= 1, null, {
+    timeout: 15000,
+  });
+  const ten = await page.evaluate(() => ({
+    chips: [...document.querySelectorAll("[data-td-liga]")].map((b) => b.dataset.tdLiga).join(","),
+    eqs: [...document.querySelectorAll(".td-tabla tbody tr td:nth-child(2) b")].map((b) => b.innerText),
+    mio: document.querySelector("[data-td-mio]")?.getAttribute("aria-pressed"),
+  }));
+  check(
+    "📈 Tendencias con «Solo lo que apuesto»: solo tus ligas (LaLiga) y solo tus equipos con su puesto real",
+    ten.mio === "true" &&
+      ten.chips === "SP1" &&
+      ten.eqs.length === 3 &&
+      ["Equipo 3", "Equipo 7", "Equipo 12"].every((x) => ten.eqs.includes(x)),
+    JSON.stringify(ten),
+  );
+  await tap(page, "[data-td-mio]");
+  await page.waitForFunction(() => document.querySelectorAll(".td-tabla tbody tr").length >= 20, null, {
+    timeout: 15000,
+  });
+  const ten2 = await page.evaluate(() => ({
+    chips: document.querySelectorAll("[data-td-liga]").length,
+    filas: document.querySelectorAll(".td-tabla tbody tr").length,
+  }));
+  check(
+    "quitar el filtro vuelve a mostrar todas las ligas y equipos",
+    ten2.chips === 2 && ten2.filas === 20,
+    JSON.stringify(ten2),
+  );
+  await tap(page, "[data-td-mio]");
+  await tap(page, '[data-td-pest="cmp"]');
+  await page.waitForSelector("#tdCmpA option", { state: "attached", timeout: 15000 });
+  const cmp = await page.evaluate(() => ({
+    ligas: [...document.querySelectorAll("#tdCmpLa option")].map((o) => o.value).join(","),
+    eqs: [...document.querySelectorAll("#tdCmpA option")]
+      .map((o) => o.value)
+      .sort()
+      .join(","),
+  }));
+  check(
+    "🆚 Comparar: solo tus ligas y tus equipos en las listas",
+    cmp.ligas === "SP1" && cmp.eqs === "Equipo 12,Equipo 3,Equipo 7",
+    JSON.stringify(cmp),
+  );
   check("no cambia nada de tus cupones", (await page.evaluate(() => JSON.stringify(db.coupons))) === cupones);
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

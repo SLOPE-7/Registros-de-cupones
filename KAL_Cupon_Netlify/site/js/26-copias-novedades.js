@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "76";
+const APP_VERSION = "77";
 const NOVEDADES = [
+  {
+    v: "77",
+    titulo: "⭐ El Laboratorio, solo con lo que apuestas",
+    items: [
+      "Nueva pestaña ⭐ Lo mío: tus países, ligas y competiciones, equipos y jugadores, con cuántos partidos y mercados tienes de cada uno y cuántos ganaste y perdiste.",
+      "📈 Tendencias, 🆚 Comparar y 🌍 Ligas ahora muestran por defecto solo tus ligas y tus equipos («⭐ Solo lo que apuesto»). Tócalo para ver todo otra vez.",
+      "Todo sale de tus cupones: nada inventado y nada de tus cupones cambia.",
+    ],
+  },
   {
     v: "76",
     titulo: "📈 Laboratorio: tendencias, rankings y comparador",
