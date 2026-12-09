@@ -607,7 +607,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "69");
+        localStorage.setItem("kal_version_vista", "70");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -10151,6 +10151,151 @@ section("56. V69 · Modelo KAL (Elo + Poisson con memoria + incertidumbre) y su 
   await page.waitForTimeout(800);
   const nota2 = await page.evaluate(() => document.querySelector(".lab-nota")?.textContent || "");
   check("se puede comparar con el Poisson simple de la V68", /Poisson simple/.test(nota2), nota2);
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("57. V70 · Modelo KAL en la ficha del partido (probabilidad, confianza y EV por separado)");
+{
+  const db0 = baseDb();
+  const ahora = Date.now() + 3 * 3600e3;
+  db0.coupons.push({
+    id: "K",
+    name: "Liga KAL",
+    created: new Date().toISOString(),
+    houseId: "h1",
+    type: "parlay",
+    stake: 10,
+    odds: 3.5,
+    payout: 35,
+    fixtures: [
+      {
+        id: "9",
+        home: "Equipo 3",
+        away: "Equipo 7",
+        competition: "LaLiga",
+        league: "LaLiga",
+        country: "España",
+        dateISO: isoDay(ahora),
+        time: "21:00",
+        homeCrest: "",
+        awayCrest: "",
+        leagueCrest: "",
+        markets: [
+          { market: "1x2", pick: "1", odd: "2.10", settlement: "pending", builder: false },
+          {
+            market: "Total de goles",
+            pick: "Más de 2.5",
+            odd: "1.85",
+            settlement: "pending",
+            builder: false,
+          },
+          {
+            market: "Total de córners",
+            pick: "Más de 9.5",
+            odd: "1.90",
+            settlement: "pending",
+            builder: false,
+          },
+        ],
+      },
+    ],
+  });
+  const { ctx, page } = await open(db0);
+  const cupones = await page.evaluate(() => JSON.stringify(db.coupons));
+  await view(page, "calendar");
+  await page.click('[data-agenda-range="all"]');
+  await page.evaluate(() =>
+    [...document.querySelectorAll("#agendaList .agenda-match")]
+      .find((e) => e.innerText.includes("Equipo 3"))
+      .click(),
+  );
+  await page.waitForTimeout(150);
+  await tap(page, '[data-match-tab="datos"]');
+  await page.waitForFunction(
+    () => /Goles esperados/.test(document.querySelector(".km-card")?.innerText || ""),
+    null,
+    {
+      timeout: 15000,
+    },
+  );
+  const k = await page.evaluate(() => ({
+    txt: [...document.querySelectorAll(".km-card")].map((e) => e.innerText.replace(/\s+/g, " ")).join(" ## "),
+    filas: document.querySelectorAll(".km-mercados li").length,
+    primero: document.querySelector("#matchTabPanel .rs-card")?.classList.contains("km-card"),
+    log: predLog().find((x) => x.src === "kal"),
+    fuentes: AUD_SOURCES.map((x) => x[0]),
+  }));
+  check(
+    "📊 Resumen empieza con el Modelo KAL: reconoce la liga y los equipos y da 1X2 con rango 10–90 %",
+    k.primero &&
+      /LaLiga \(España\)/.test(k.txt) &&
+      /Equipo 3 vs Equipo 7/.test(k.txt) &&
+      /\d+ %–\d+ %/.test(k.txt),
+    k.txt.slice(0, 400),
+  );
+  check(
+    "muestra goles esperados, Elo, marcadores más probables y la confianza con sus motivos",
+    /Goles esperados/.test(k.txt) &&
+      /Elo/.test(k.txt) &&
+      /Marcadores más probables/.test(k.txt) &&
+      /Confianza (alta|media|baja) ·/.test(k.txt),
+    k.txt.slice(0, 600),
+  );
+  check(
+    "tus mercados: probabilidad, cuota de la casa, confianza y EV por separado (córners como aproximación)",
+    k.filas === 3 &&
+      /Cuota 2\.10 → casa 48 %/.test(k.txt) &&
+      /EV [+-]?\d+ %/.test(k.txt) &&
+      /\(aprox\.\)/.test(k.txt),
+    k.txt.slice(-700),
+  );
+  check(
+    "su pronóstico queda en la auditoría como «🧠 Modelo KAL» (antes del partido)",
+    k.fuentes.includes("kal") &&
+      k.log &&
+      k.log.probs &&
+      Math.abs(k.log.probs[1] + k.log.probs.X + k.log.probs[2] - 1) < 0.01,
+    JSON.stringify(k.log),
+  );
+  // Partido de una competición sin históricos: pregunta la liga y luego los equipos, y lo recuerda.
+  await view(page, "calendar");
+  await page.evaluate(() =>
+    [...document.querySelectorAll("#agendaList .agenda-match")]
+      .find((e) => e.innerText.includes("Fenerbahce"))
+      .click(),
+  );
+  await page.waitForTimeout(150);
+  await tap(page, '[data-match-tab="datos"]');
+  await page.waitForSelector("[data-km-liga]", { timeout: 10000 });
+  const sinLiga = await page.$eval(".km-card", (e) => e.innerText.replace(/\s+/g, " "));
+  check("si no reconoce la liga lo dice y deja elegirla", /No reconocí la liga/.test(sinLiga), sinLiga);
+  await page.selectOption("[data-km-liga]", "SP1");
+  await page.waitForSelector('[data-km-equipo="home"]', { timeout: 10000 });
+  await page.selectOption('[data-km-equipo="home"]', "Equipo 1");
+  await page.waitForSelector('[data-km-equipo="away"]', { timeout: 10000 });
+  await page.selectOption('[data-km-equipo="away"]', "Equipo 2");
+  await page.waitForFunction(
+    () => /Goles esperados/.test(document.querySelector(".km-card")?.innerText || ""),
+    null,
+    {
+      timeout: 10000,
+    },
+  );
+  const recuerda = await page.evaluate(() => ({
+    liga: Object.values(JSON.parse(localStorage.getItem("kal_km_liga") || "{}")),
+    eq: Object.values(JSON.parse(localStorage.getItem("kal_km_equipos") || "{}")),
+    txt: document.querySelector(".km-card").innerText.replace(/\s+/g, " "),
+  }));
+  check(
+    "al elegir liga y equipos calcula el pronóstico y lo recuerda para la próxima vez",
+    recuerda.liga.includes("SP1") &&
+      recuerda.eq.join() === "Equipo 1,Equipo 2" &&
+      /Equipo 1 vs Equipo 2/.test(recuerda.txt),
+    JSON.stringify(recuerda).slice(0, 300),
+  );
+  const despues = await page.evaluate(() => JSON.stringify(db.coupons));
+  check("no cambia nada de tus cupones", despues === cupones);
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

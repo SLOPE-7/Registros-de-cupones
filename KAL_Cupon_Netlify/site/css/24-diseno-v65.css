@@ -2029,3 +2029,133 @@ html[data-estilo="casa"][data-theme="dark"] .rsv-chip .btn {
 .lab-casa.peor {
   border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
 }
+
+/* ---------- V70 · Modelo KAL en la ficha ---------- */
+.km-card {
+  border-color: color-mix(in srgb, var(--purple) 40%, var(--line));
+}
+.km-1x2 .rs-box i {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
+}
+.km-lineas {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+.km-linea {
+  display: grid;
+  grid-template-columns: 1fr auto 86px;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 14px;
+}
+.km-linea i {
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
+  text-align: right;
+}
+.km-datos,
+.km-marc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.km-datos span,
+.km-marc span {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel2);
+}
+.km-marc small {
+  width: 100%;
+  color: var(--muted);
+}
+.km-marc span small {
+  width: auto;
+}
+.km-conf-box {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.km-conf-box.is-alta {
+  border-color: color-mix(in srgb, var(--green) 55%, var(--line));
+}
+.km-conf-box.is-media {
+  border-color: color-mix(in srgb, var(--gold) 55%, var(--line));
+}
+.km-conf-box.is-baja {
+  border-color: color-mix(in srgb, var(--red) 55%, var(--line));
+}
+.km-mercados {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.km-mercados li {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel2);
+  font-size: 13px;
+}
+.km-fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.km-fila b {
+  color: var(--text);
+}
+.km-conf.is-alta {
+  color: var(--green);
+}
+.km-conf.is-media {
+  color: var(--gold);
+}
+.km-conf.is-baja {
+  color: var(--red);
+}
+.km-ev {
+  font-weight: 700;
+}
+.km-ev.is-good {
+  color: var(--green);
+}
+.km-ev.is-bad {
+  color: var(--red);
+}
+.km-elige {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.km-elige label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.km-card .linkbtn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--blue);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

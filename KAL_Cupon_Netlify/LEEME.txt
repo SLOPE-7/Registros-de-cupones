@@ -910,3 +910,15 @@ VERSIÓN 69 — FASE C (1/2): MODELO KAL (59-modelos.js, 58-laboratorio.js)
 - Medición (8 ligas, 2023/24–2026/27, ~9 500 partidos): Brier 1X2 local 0.2192 → 0.2142, más de 2.5 0.2490 → 0.2440;
   casa sin margen 0.208 / 0.239 (la casa sigue mejor). Ajustes de parámetros cambiaban < 0.1 %: se dejaron los de base.
 
+VERSIÓN 70 — FASE C (2/2): MODELO KAL EN LA FICHA (60-modelo-ficha.js, 57-auditoria.js, 59-modelos.js)
+- renderFormPanel envuelto: arriba de 📊 Resumen va kmFichaHtml (espera a datos-partido para saber la competición y
+  alReves). Liga: kal_km_liga (elegida a mano) → kmLigaPorTexto(competición de football-data.org) → de tu cupón;
+  descarta «Premier»/«Serie A» de otros países. Equipos: kal_km_equipos (a mano) → kmEmparejar (normaliza, traduce
+  y usa variantes; mezcla de contención y parecido; exige ventaja clara) contra los equipos de la liga.
+- Historia: temporada actual + 2 anteriores (labJson, guardadas en el teléfono); solo partidos anteriores a la fecha.
+  kmProbabilidades Monte Carlo 4000 con semilla (rango 10–90 %). kmConfianza con motivos; tus mercados con
+  modelProbForMarket (+ córners/tarjetas del partido aproximados con kmOver), cuota → casa, EV (con confianza baja
+  se marca «no fiable»).
+- Auditoría: fuente «kal» (id k|fixtureKey) registrada antes del inicio; audEvents la mide igual que «modelo».
+- 59-modelos: también o05 (más de 0.5 goles).
+

@@ -252,8 +252,20 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "69";
+const APP_VERSION = "70";
 const NOVEDADES = [
+  {
+    v: "70",
+    titulo: "🧠 Modelo KAL en cada partido",
+    items: [
+      "En la ficha del partido → 📊 Resumen, arriba, el Modelo KAL: 1X2, goles y ambos marcan, cada uno con su rango (4 000 simulaciones).",
+      "Además: goles esperados, Elo de cada equipo, córners y tarjetas esperados y los marcadores más probables.",
+      "Confianza alta, media o baja, y te dice por qué (datos de cada equipo, si Elo y Poisson coinciden, si está lejos de la casa).",
+      "Tus mercados con la probabilidad del modelo, la de tu cuota y el valor esperado (EV), por separado. Con confianza baja el EV no se presenta como valor.",
+      "Si no reconoce la liga o un equipo, te deja elegirlo y lo recuerda.",
+      "Su pronóstico se guarda antes del partido y se mide solo en 🤖 IA → 📈 Resultados → «🧠 Modelo KAL».",
+    ],
+  },
   {
     v: "69",
     titulo: "🧠 Modelo KAL: Elo + Poisson + incertidumbre",

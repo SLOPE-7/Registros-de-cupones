@@ -12,6 +12,7 @@
 
 const AUD_SOURCES = [
   ["modelo", "📐 Modelo"],
+  ["kal", "🧠 Modelo KAL"],
   ["ia", "🤖 Picks IA"],
   ["analista", "🔍 Analista"],
   ["casa", "🏦 Cuota de la casa"],
@@ -115,11 +116,11 @@ const AUD_MODEL_EVENTS = [
 function audEvents() {
   const out = [];
   predLog().forEach((x) => {
-    if (!x.score || x.src !== "modelo") return;
+    if (!x.score || (x.src !== "modelo" && x.src !== "kal")) return;
     const [h, a] = x.score;
     AUD_MODEL_EVENTS.forEach(([k, tipo, hit]) => {
       if (!Number.isFinite(x.probs?.[k])) return;
-      out.push({ src: "modelo", p: x.probs[k], y: hit(h, a) ? 1 : 0, tipo, comp: x.comp, date: x.date });
+      out.push({ src: x.src, p: x.probs[k], y: hit(h, a) ? 1 : 0, tipo, comp: x.comp, date: x.date });
     });
   });
   aiPicksList().forEach((p) => {
@@ -228,7 +229,10 @@ function audReport(src) {
     months,
     tipos: audGroup(list, (e) => e.tipo),
     comps: audGroup(list, (e) => e.comp).slice(0, 8),
-    pendientes: src === "modelo" ? predLog().filter((x) => !x.score).length : 0,
+    pendientes:
+      src === "modelo" || src === "kal"
+        ? predLog().filter((x) => !x.score && (x.src || "modelo") === src).length
+        : 0,
   };
 }
 // Resumen corto que viaja con el aprendizaje de la IA (sus propios números, sin datos personales).

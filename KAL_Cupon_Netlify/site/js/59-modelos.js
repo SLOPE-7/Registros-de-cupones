@@ -65,13 +65,14 @@ function kmMatriz(lh, la, rho = KM.rho) {
   return m;
 }
 function kmMercados(m) {
-  const r = { 1: 0, X: 0, 2: 0, o15: 0, o25: 0, o35: 0, btts: 0 };
+  const r = { 1: 0, X: 0, 2: 0, o05: 0, o15: 0, o25: 0, o35: 0, btts: 0 };
   for (let i = 0; i < m.length; i++)
     for (let j = 0; j < m[i].length; j++) {
       const p = m[i][j];
       if (i > j) r[1] += p;
       else if (i === j) r.X += p;
       else r[2] += p;
+      if (i + j > 0) r.o05 += p;
       if (i + j > 1) r.o15 += p;
       if (i + j > 2) r.o25 += p;
       if (i + j > 3) r.o35 += p;
@@ -79,7 +80,7 @@ function kmMercados(m) {
     }
   return r;
 }
-const KM_CLAVES = ["1", "X", "2", "o15", "o25", "o35", "btts"];
+const KM_CLAVES = ["1", "X", "2", "o05", "o15", "o25", "o35", "btts"];
 
 // ---------- Estado de una liga ----------
 function kmNuevo() {
