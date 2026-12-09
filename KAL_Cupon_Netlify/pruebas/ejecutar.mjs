@@ -651,7 +651,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "78");
+        localStorage.setItem("kal_version_vista", "79");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -10652,7 +10652,14 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
       V.mismoJugador("Vinicius Junior", "Vinícius Júnior") &&
       V.mismoJugador("Mbappe", "Kylian Mbappé") &&
       !V.mismoJugador("Nico Paz", "Nicolás Rodríguez") &&
-      !V.mismoJugador("Paz", "Nicolás Pazos"),
+      !V.mismoJugador("Paz", "Nicolás Pazos") &&
+      // Las casas escriben los dos apellidos; ESPN el nombre corto (caso real: Betis–Como, 9/12/2026).
+      V.mismoJugador("Nicolas Paz Martinez", "Nico Paz") &&
+      V.mismoJugador("Vinicius Jose Paixao de Oliveira Junior", "Vinícius Júnior") &&
+      V.mismoJugador("Kylian Mbappe", "Kylian Mbappé") &&
+      !V.mismoJugador("Diego Llorente", "Marcos Llorente") &&
+      !V.mismoJugador("Cucho Hernandez", "Theo Hernández") &&
+      !V.mismoJugador("Nicolas Paz Martinez", "Lautaro Martínez"),
   );
   const once = (lado, extra = []) =>
     [...extra, ...Array.from({ length: 11 - extra.length }, (_, i) => "Jugador " + lado + i)].map((n) => ({
@@ -10667,6 +10674,7 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
     local: { goles: null, corners: null, amarillas: null, rojas: null },
     visitante: { goles: null, corners: null, amarillas: null, rojas: null },
     jugadores: [...once("home", ["Lamine Yamal"]), ...once("away")],
+    banco: ["Nico Paz", "Assane Diao"],
     ...cambios,
   });
   const p = {
@@ -10698,13 +10706,34 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   };
   const r1 = V.detectar({}, base(), p, {});
   check(
-    "antes del partido: avisa alineaciones confirmadas y que Nico Paz (tu mercado) no está en el once",
+    "antes del partido: avisa alineaciones confirmadas y que Nico Paz (tu mercado) empieza en el banco",
     r1.eventos.map((e) => e.tipo).join() === "alineacion,ausente" &&
-      /Nico Paz no está en el once/.test(r1.eventos[1].titulo) &&
+      /Nico Paz empieza en el banco/.test(r1.eventos[1].titulo) &&
       /Remates a puerta Nico Paz/.test(r1.eventos[1].texto) &&
       r1.nuevo.alin === true,
     JSON.stringify(r1),
   );
+  {
+    // Caso real (Betis–Como, 9/12/2026): la casa escribe «Nicolas Paz Martinez», ESPN «Nico Paz» titular → sin aviso.
+    const pReal = { ...p, lineas: [{ ...p.lineas[0], jugador: "Nicolas Paz Martinez" }] };
+    const titular = V.detectar(
+      {},
+      base({ jugadores: [...once("home"), ...once("away", ["Nico Paz"])], banco: [] }),
+      pReal,
+      {},
+    );
+    // Un nombre que ESPN no trae con ningún parecido (apodo): no se afirma que no juega; se pide revisar.
+    const pApodo = { ...p, lineas: [{ ...p.lineas[0], jugador: "Francisco Roman Alarcon" }] };
+    const apodo = V.detectar({}, base(), pApodo, {});
+    check(
+      "titular con dos apellidos en la casa y nombre corto en ESPN: no avisa en falso; un nombre que no aparece se marca «No encuentro» (no «no juega»)",
+      titular.eventos.map((e) => e.tipo).join() === "alineacion" &&
+        apodo.eventos.map((e) => e.tipo).join() === "alineacion,ausente" &&
+        /No encuentro a Francisco Roman Alarcon/.test(apodo.eventos[1].titulo) &&
+        /revisa la alineación/.test(apodo.eventos[1].texto),
+      JSON.stringify([titular.eventos, apodo.eventos]),
+    );
+  }
   const vivo = base({
     estado: "in",
     detalle: "67'",

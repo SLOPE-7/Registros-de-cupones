@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "78";
+const APP_VERSION = "79";
 const NOVEDADES = [
+  {
+    v: "79",
+    titulo: "🔔 Avisos de alineación más precisos",
+    items: [
+      "Arreglado: si tu casa escribe el nombre completo con dos apellidos («Nicolas Paz Martinez») y ESPN el corto («Nico Paz»), KAL ya lo reconoce y no te avisa en falso que no es titular.",
+      "Si un jugador de tu mercado está en el banco, el aviso ahora lo dice claro: «⚠️ empieza en el banco».",
+      "Si KAL no encuentra a tu jugador en la alineación (por ejemplo, ESPN usa su apodo), te avisa «❓ No encuentro a…» para que la revises, en lugar de afirmar que no juega.",
+    ],
+  },
   {
     v: "78",
     titulo: "📚 Tu catálogo crece con lo que apuestas",

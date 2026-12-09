@@ -32,18 +32,22 @@ const palabras = (s) =>
     .replace(/[^a-z0-9 ]+/g, " ")
     .split(" ")
     .filter((w) => w.length > 1);
-// ¿Es el mismo jugador? Coincide el apellido (última palabra) y, si hay más palabras, al menos otra.
+// ¿Es el mismo jugador? Coincide un apellido y, si hay más palabras, al menos otra (nombre o inicio del nombre).
+// El apellido es la última palabra o, con nombre completo de 3+ palabras, la penúltima: las casas escriben los dos
+// apellidos («Nicolas Paz Martinez») y ESPN el nombre corto («Nico Paz»).
 export function mismoJugador(apuesta, espn) {
   const a = palabras(apuesta),
     b = palabras(espn);
   if (!a.length || !b.length) return false;
-  const ultimo = a.at(-1);
-  if (!b.includes(ultimo)) return a.length === 1 ? false : b.join(" ").includes(a.join(" "));
-  if (a.length === 1) return true;
-  const resto = a.slice(0, -1);
-  return resto.some((w) =>
-    b.some((x) => x === w || (w.length >= 3 && x.startsWith(w)) || (x.length >= 3 && w.startsWith(x))),
-  );
+  const igual = (w, x) => x === w || (w.length >= 3 && x.startsWith(w)) || (x.length >= 3 && w.startsWith(x));
+  const apellidos = a.length >= 3 ? [a.at(-1), a.at(-2)] : [a.at(-1)];
+  for (const ap of apellidos) {
+    if (!b.includes(ap)) continue;
+    if (a.length === 1) return true;
+    const resto = a.filter((w) => w !== ap);
+    if (resto.some((w) => b.some((x) => x !== ap && igual(w, x)))) return true;
+  }
+  return a.length > 1 && b.join(" ").includes(a.join(" "));
 }
 
 // Valor actual de una línea. null si ESPN no trae ese dato.
@@ -119,14 +123,23 @@ export function detectar(previo, d, p, tipos = {}) {
       if (!l.jugador || vistos.has(l.jugador)) continue;
       vistos.add(l.jugador);
       const j = d.jugadores.find((x) => mismoJugador(l.jugador, x.nombre));
-      if (!j?.titular && !nuevo.aus.includes(l.jugador)) {
-        nuevo.aus.push(l.jugador);
+      if (j?.titular || nuevo.aus.includes(l.jugador)) continue;
+      nuevo.aus.push(l.jugador);
+      // En el banco (o ya entró): seguro. Si no aparece con ningún nombre parecido, no se afirma que no juega:
+      // puede estar con otro nombre en ESPN (apodos: «Isco», «Cucho») o fuera de la convocatoria.
+      const enBanco = j || (d.banco || []).some((n) => mismoJugador(l.jugador, n));
+      if (enBanco)
         avisar(
           "ausente",
-          `⚠️ ${l.jugador} no está en el once`,
-          `${nombre} · Tu mercado: ${l.texto}. Puede entrar desde el banco.`,
+          `⚠️ ${l.jugador} empieza en el banco`,
+          `${nombre} · Tu mercado: ${l.texto}. No está en el once; puede entrar en el partido.`,
         );
-      }
+      else
+        avisar(
+          "ausente",
+          `❓ No encuentro a ${l.jugador} en la alineación`,
+          `${nombre} · Tu mercado: ${l.texto}. ESPN no lo trae con ese nombre: revisa la alineación (puede aparecer con su apodo o no estar convocado).`,
+        );
     }
   }
   // Rojas.

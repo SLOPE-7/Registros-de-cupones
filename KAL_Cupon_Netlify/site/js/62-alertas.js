@@ -13,7 +13,7 @@ const AL_TIPOS_KEY = "kal_alertas_tipos",
   AL_HIST_KEY = "kal_alertas_hist";
 const AL_TIPOS = [
   ["alineacion", "📋 Alineaciones confirmadas", "antes de empezar"],
-  ["ausente", "⚠️ Un jugador de tu mercado no está en el once", ""],
+  ["ausente", "⚠️ Un jugador de tu mercado empieza en el banco (o no aparece en la alineación)", ""],
   ["roja", "🟥 Tarjeta roja", ""],
   ["linea", "✅ Línea de tu mercado alcanzada o pasada", "goles, córners, tarjetas, remates…"],
   ["contra", "📉 El partido va en contra de tu apuesta", "desde el minuto 60"],

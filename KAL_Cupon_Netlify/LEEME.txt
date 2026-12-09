@@ -999,3 +999,10 @@ VERSIÓN 78 — FASE F · CATÁLOGO QUE CRECE, FUENTE Y FECHA, BUSCADOR (63-tend
   esa liga) y data-td-ir-eq (abre Comparar; cmp.aMio se empareja con kmEmparejar).
 - .td-pestanas con flex-wrap (antes se cortaban en el teléfono).
 
+VERSIÓN 79 — AVISOS DE ALINEACIÓN MÁS PRECISOS (servidor/vivo.mjs, servidor/estadisticas.mjs)
+- Caso real (Betis–Como, 9/12/2026): la casa escribió «Nicolas Paz Martinez», ESPN «Nico Paz» (titular) y llegó un
+  aviso falso de «no está en el once». mismoJugador prueba como apellido la última y, con 3+ palabras, la penúltima.
+- estadisticas.mjs devuelve banco: nombres de convocados que no han jugado (antes se descartaban). El aviso
+  «ausente» dice «empieza en el banco» si está en el banco y «❓ No encuentro a X en la alineación» si no aparece con
+  ningún nombre parecido (apodos), sin afirmar que no juega.
+

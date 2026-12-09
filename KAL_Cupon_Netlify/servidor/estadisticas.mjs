@@ -95,13 +95,17 @@ export function resumir(d) {
         ...(/own goal/i.test(tipo) ? { propia: true } : {}),
       };
     });
-  const jugadores = [];
+  const jugadores = [],
+    banco = []; // convocados que no han jugado (solo el nombre): para no confundir «en el banco» con «no lo encuentro»
   (d.rosters || []).forEach((r) => {
     const lado = ladoDe[String(r.team?.id)] || r.homeAway || "";
     (r.roster || []).forEach((p) => {
       const s = {};
       (p.stats || []).forEach((x) => (s[x.name] = x.value));
-      if (!num(s.appearances) && !p.starter) return;
+      if (!num(s.appearances) && !p.starter) {
+        if (p.athlete?.displayName) banco.push(String(p.athlete.displayName).slice(0, 80));
+        return;
+      }
       jugadores.push({
         nombre: p.athlete?.displayName || "",
         lado,
@@ -134,6 +138,7 @@ export function resumir(d) {
     away: equipo("away"),
     goles,
     jugadores,
+    banco,
   };
 }
 
