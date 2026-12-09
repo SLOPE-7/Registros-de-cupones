@@ -268,6 +268,8 @@ function finishMatch(fixtureKeyValue) {
   const outcomes = pendingOutcomeMarkets(fixtureKeyValue),
     fx = fixtureByKey(fixtureKeyValue);
   const final = outcomes.size && fx ? askFinalScore(fixtureKeyValue, fx) : null;
+  // Sin marcador final (canceló o no se entendió) no se cierra nada: lo de resultado se perdería sin razón.
+  if (outcomes.size && !final) return toast("Partido sin cerrar: falta el marcador final.");
   const open = openCouponIds(),
     todo = new Map();
   if (final)
@@ -292,6 +294,17 @@ function finishMatch(fixtureKeyValue) {
       });
     }),
   );
+  // V66 · Lo que no se pudo calcular y sigue sin marcar se da por perdido (así quedó el partido).
+  db.coupons.forEach((c) =>
+    c.fixtures.forEach((f) => {
+      if (fixtureKey(f) !== fixtureKeyValue || !open.has(c.id)) return;
+      f.markets.forEach((m) => {
+        const key = marketKey(f, m);
+        if ((m.settlement || "pending") !== "pending" || todo.has(key)) return;
+        todo.set(key, { status: "lost", label: m.market + " " + (m.pick || "") + " → sin cumplir" });
+      });
+    }),
+  );
   if (!todo.size) {
     if (final) save();
     toast("No hay mercados que se puedan marcar solos en este partido.");
@@ -307,7 +320,7 @@ function finishMatch(fixtureKeyValue) {
 }
 
 function finishMatchButton(f, pending) {
-  if (currentMatchRef?.draft || !pending.some((x) => parseLine(x.m, x.f) || outcomeSpec(x.m, x.f))) return "";
+  if (currentMatchRef?.draft || !pending.length) return "";
   return (
     '<button type="button" class="btn sm pg-finish" data-pg-finish="' +
     esc(fixtureKey(f)) +

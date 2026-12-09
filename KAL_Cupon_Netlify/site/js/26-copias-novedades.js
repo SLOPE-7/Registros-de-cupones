@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "65";
+const APP_VERSION = "66";
 const NOVEDADES = [
+  {
+    v: "66",
+    titulo: "⚡ Mercados del partido en una sola lista",
+    items: [
+      "En la ficha del partido → Mercados todo está en una sola lista: arriba Hándicap, pago anticipado y 1X2; luego Goles, Córners y Tarjetas con tus líneas debajo; y al final solo los Jugadores.",
+      "Ya no hay botones «Ganado» / «Perdido»: los mercados se marcan solos con el marcador. Queda «＝ Nulo» por si te lo anulan y, solo en lo que el marcador no decide (hándicap, primer tiempo…), un ✓ pequeño.",
+      "«Ambos marcan» se da por ganado en cuanto cada equipo tiene un gol.",
+      "Al tocar «Terminó el partido», lo que no se cumplió queda como perdido (si se pone el marcador final).",
+    ],
+  },
   {
     v: "65",
     titulo: "🎨 KAL Fútbol Pro: nuevo diseño",

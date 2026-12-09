@@ -121,7 +121,23 @@ function applyStatsToLines(fk) {
       f.markets.forEach((m) => {
         const info = parseLine(m, f),
           kind = info && statKind(m, f, info);
-        if (!kind) return;
+        if (!kind) {
+          // V66 · «Ambos marcan» y «Marca tal equipo» se saben antes del final: en cuanto marca cada lado.
+          const spec = typeof outcomeSpec === "function" ? outcomeSpec(m, f) : null;
+          if (!spec || (spec.t !== "btts" && spec.t !== "tts")) return;
+          const key = marketKey(f, m);
+          if (changes.has(key)) return;
+          const gh = teamStat(st, "home", "goals"),
+            ga = teamStat(st, "away", "goals"),
+            scored = spec.t === "btts" ? gh > 0 && ga > 0 : (spec.side === "home" ? gh : ga) > 0,
+            status = m.settlement || "pending";
+          st.auto = st.auto || {};
+          if (scored && status === "pending")
+            changes.set(key, { status: spec.yes ? "won" : "lost", m, total: gh + ga, info: null });
+          else if (!scored && st.auto[key] && status === st.auto[key])
+            changes.set(key, { status: "pending", m, total: gh + ga, info: null });
+          return;
+        }
         const key = marketKey(f, m);
         if (changes.has(key)) return;
         const total = lineValueFromStats(st, kind),
@@ -146,7 +162,7 @@ function applyStatsToLines(fk) {
     if (ch.status === "won") won++;
     setMarketStatus(key, ch.status);
   }
-  if (won) toast("🎉 " + won + " línea(s) superada(s) y marcada(s) como ganada(s).");
+  if (won) toast("🎉 " + won + " mercado(s) cumplido(s) y marcado(s) como ganado(s).");
 }
 
 // Suplente de un jugador (nombre y foto); cuenta solo en las líneas "incl. suplente".
@@ -550,7 +566,7 @@ function liveBoardHtml(f, part) {
 
 // V64 · Marcador como lista de estadísticas (igual que la pestaña 🏁 Final): una fila por dato, el local a la
 // izquierda y el visitante a la derecha, cada uno con − y ＋; el número se toca para escribirlo.
-function statsListHtml(f) {
+function statsListHtml(f, customLines) {
   if (currentMatchRef?.draft) return "";
   const fk = fixtureKey(f),
     st = statsOf(f),
@@ -597,7 +613,7 @@ function statsListHtml(f) {
       a = teamStat(st, "away", type),
       tot = h + a,
       ph = tot ? Math.round((h / tot) * 100) : 50,
-      lines = linesFor(fk, (k) => k.type === type);
+      lines = customLines ? customLines[type] || "" : linesFor(fk, (k) => k.type === type);
     return (
       '<div class="sl-row" data-sl="' +
       type +

@@ -537,7 +537,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "65");
+        localStorage.setItem("kal_version_vista", "66");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -581,10 +581,16 @@ const sweepTexts = (page, sel, max = 9999) =>
   page.evaluate(
     ([sel, max]) => {
       const out = [];
-      // «Todos» repite lo de las demás pestañas: no se cuenta dos veces.
-      for (const id of [...document.querySelectorAll("[data-msub]")]
+      // V66: la ficha es una sola lista (sin subpestañas): se lee una vez.
+      const ids = [...document.querySelectorAll("[data-msub]")]
         .map((c) => c.dataset.msub)
-        .filter((id) => id !== "all")) {
+        .filter((id) => id !== "all");
+      if (!ids.length)
+        document
+          .querySelectorAll(sel)
+          .forEach((e) => out.push(e.innerText.replace(/\s+/g, " ").trim().slice(0, max)));
+      // «Todos» repite lo de las demás pestañas: no se cuenta dos veces.
+      for (const id of ids) {
         document.querySelector(`[data-msub="${id}"]`)?.click();
         document
           .querySelectorAll(sel)
@@ -594,6 +600,18 @@ const sweepTexts = (page, sel, max = 9999) =>
     },
     [sel, max],
   );
+// V66: la ficha ya no tiene «Ganado»/«Perdido»; se marca como lo haría el marcador (setMarketStatus).
+const markRow = async (page, txt, status) => {
+  await page.evaluate(
+    ([txt, status]) => {
+      const row = [...document.querySelectorAll(".ml66 .mkr")].find((e) => e.innerText.includes(txt));
+      setMarketStatus(row.querySelector("[data-status]").dataset.status, status);
+    },
+    [txt, status],
+  );
+  await page.waitForTimeout(120);
+};
+const PEND = ".ml66 .mkr:has(.mkr-null)";
 const sub = async (page, id) => {
   await page.evaluate((id) => document.querySelector(`[data-msub="${id}"]`)?.click(), id);
   await page.waitForTimeout(80);
@@ -873,17 +891,8 @@ section("2. Regla del cupón perdido, Mercados, Agenda y Mis cupones");
       .click(),
   );
   await page.waitForTimeout(150);
-  await page.evaluate(() =>
-    [...document.querySelectorAll(".msub-team > .mk-card")]
-      .find((e) => e.innerText.includes("Ambos"))
-      .querySelector(".mk-btn.lost")
-      .click(),
-  );
-  await page.waitForTimeout(150);
-  check(
-    "la ficha no deja pendientes del cupón perdido",
-    (await page.$$(".msub-team > .mk-card")).length === 0,
-  );
+  await markRow(page, "Ambos", "lost");
+  check("la ficha no deja pendientes del cupón perdido", (await page.$$(PEND)).length === 0);
   check(
     "resumen 'Ya marcados' indica cupón perdido",
     /cupón perdido/.test(await page.$eval(".marked-summary", (e) => e.innerText)),
@@ -1184,14 +1193,7 @@ section("9. Barra de progreso de mercados");
   );
   await page.evaluate(() => document.querySelector("#todayList .agenda-match").click());
   await page.waitForTimeout(150);
-  const card = (txt) => `.mk-card:has-text("${txt}")`;
-  let barras = 0;
-  for (const id of await page.$$eval("[data-msub]", (e) =>
-    e.map((x) => x.dataset.msub).filter((id) => id !== "all"),
-  )) {
-    await sub(page, id);
-    barras += (await page.$$(".match-tab-content .pg")).length;
-  }
+  const barras = (await page.$$(".ml66 .mkr-prog, .ml66 .pg, .ml66 .lb-line")).length;
   check("muestra barra solo en mercados de línea", barras === 4, String(barras));
   check(
     "cabecera con el tema de la competición (Champions → estrellas)",
@@ -1274,7 +1276,7 @@ section("9. Barra de progreso de mercados");
   );
   check(
     "avisa con un mensaje de línea superada",
-    /superada/.test(await page.$eval("#toast", (e) => e.textContent)),
+    /superada|cumplido/.test(await page.$eval("#toast", (e) => e.textContent)),
     await page.$eval("#toast", (e) => e.textContent),
   );
   await tap(page, stBtn("goals:home", -1));
@@ -1337,8 +1339,8 @@ section("9. Barra de progreso de mercados");
   await page.waitForTimeout(200);
   const st = await page.evaluate(() => db.coupons[0].fixtures[0].markets.map((m) => m.settlement).join(","));
   check(
-    "Terminó el partido: Más de sin llegar → perdido, Menos de → ganado",
-    st === "lost,won,won,lost,pending",
+    "Terminó el partido: Más de sin llegar → perdido, Menos de → ganado y lo que quedó sin marcar → perdido (V66)",
+    st === "lost,won,won,lost,lost",
     st,
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
@@ -2233,7 +2235,7 @@ section("18. Valor de la cuota: cierre (CLV), calculadora y comparador");
   await page.waitForTimeout(200);
   page.promptAnswer = "1.30";
   await page.evaluate(() =>
-    [...document.querySelectorAll(".msub-team > .mk-card")]
+    [...document.querySelectorAll(".ml66 .mkr")]
       .find((e) => e.innerText.includes("Total de goles"))
       .querySelector("[data-close-odd]")
       .click(),
@@ -2241,7 +2243,7 @@ section("18. Valor de la cuota: cierre (CLV), calculadora y comparador");
   await page.waitForTimeout(200);
   const chip = await page.evaluate(
     () =>
-      [...document.querySelectorAll(".msub-team > .mk-card")]
+      [...document.querySelectorAll(".ml66 .mkr")]
         .find((e) => e.innerText.includes("Total de goles"))
         .querySelector(".clv-chip")?.innerText,
   );
@@ -2959,7 +2961,7 @@ section("23. Marcador en vivo compartido entre cupones (goles y jugadores)");
   await page.click('[data-agenda-range="all"]');
   await page.evaluate(() => document.querySelector("#agendaList .agenda-match").click());
   await page.waitForTimeout(200);
-  const cards = await sweepTexts(page, ".msub-team > .mk-card");
+  const cards = await sweepTexts(page, ".ml66 .mkr:has(.mkr-null)");
   check(
     "'Total · Más de 1.5' y 'Total de goles · Más de 1.5' de cupones distintos se ven en una sola tarjeta",
     cards.filter(
@@ -2968,7 +2970,7 @@ section("23. Marcador en vivo compartido entre cupones (goles y jugadores)");
         /^(Total|⚽|🥅)/.test(t.replace(/^\S+\s/, "")) &&
         /Total/.test(t) &&
         !/Olise/.test(t),
-    ).length === 1 && cards.length === 5,
+    ).length === 1,
     cards.join(" || "),
   );
   const board = (await sweepTexts(page, ".live-board")).join(" ");
@@ -3553,7 +3555,7 @@ section("26. Ficha del partido: marcador por equipo, resultado automático, IA y
   await page.click('[data-agenda-range="all"]');
   await page.evaluate(() => document.querySelector("#agendaList .agenda-match").click());
   await page.waitForTimeout(250);
-  const cardsAll = await sweepTexts(page, ".msub-team > .mk-card", 60),
+  const cardsAll = await sweepTexts(page, ".ml66 .mkr:has(.mkr-null)", 60),
     boardAll = (await sweepTexts(page, ".live-board")).join(" ");
   const ui = await page.evaluate(() => ({
     crests: [...document.querySelectorAll(".hero-team img.team-crest")].map((i) => i.dataset.crestUrl),
@@ -3625,9 +3627,9 @@ section("26. Ficha del partido: marcador por equipo, resultado automático, IA y
   });
   await page.waitForTimeout(120);
   await page.evaluate(() =>
-    [...document.querySelectorAll(".marked-fold .mk-card")]
+    [...document.querySelectorAll(".marked-fold .mkr")]
       .find((e) => /Ambos equipos/.test(e.innerText))
-      .querySelector(".mk-btn.won.selected")
+      .querySelector(".mkr-undo")
       .click(),
   );
   await page.waitForTimeout(200);
@@ -3849,7 +3851,7 @@ section("27. Registros propios de equipos y jugadores (promedios y goleadores)")
   const sl = (await sweepTexts(page, ".stats-list")).join(" ");
   await page.evaluate(() => document.querySelector('[data-msub="players"]')?.click());
   await page.waitForTimeout(150);
-  const bd = sl + " " + (await sweepTexts(page, ".msub-body")).join(" ");
+  const bd = sl + " " + (await sweepTexts(page, ".ml66")).join(" ");
   check(
     "el marcador siempre ofrece '＋ Goleador' y '＋ Seguir jugador' (aunque no haya goles ni mercados del jugador)",
     /＋ Goleador/.test(bd) &&
@@ -6422,115 +6424,114 @@ section("41. Mercados por subpestañas y por equipo");
   };
   const { ctx, page } = await open(db0);
   await page.evaluate(() => openMatchDetails({ couponId: "S1", fixtureIndex: 0 }));
-  await page.waitForSelector(".msub-nav");
-  const chips = await page.$$eval(".msub-chip", (e) => e.map((x) => x.innerText.replace(/\s+/g, " ").trim()));
+  await page.waitForSelector(".ml66");
+  const rowsOf = (sel) =>
+    page.$$eval(sel + " .mkr:has(.mkr-null) .mkr-name", (e) =>
+      e.map((x) => x.innerText.replace(/\s+/g, " ").trim()),
+    );
+  const lista = await page.evaluate(() => ({
+    subtabs: !!document.querySelector(".msub-nav"),
+    orden: [...document.querySelectorAll(".ml66 > section, .ml66 > .stats-list")].map(
+      (x) => x.className.split(" ").find((c) => /^ml-(top|players)$|^stats-list$/.test(c)) || "",
+    ),
+    pend: document.querySelectorAll(".ml66 .mkr-null").length,
+    ganarPerder: document.querySelectorAll(".ml66 .mk-btn.won, .ml66 .mk-btn.lost").length,
+  }));
   check(
-    "Mercados trae subpestañas con la cuenta de pendientes: Todos, Jugadores, Goles, Córners, Tarjetas y 1X2 y Hándicap",
-    chips.join("|") ===
-      "🗂️ Todos 12|👤 Jugadores 3|🥅 Goles 4|⛳ Córners 1|🟨 Tarjetas 1|⚖️ 1X2 y Hándicap 3",
-    chips.join("|"),
+    "V66: una sola lista sin subpestañas — resultado y hándicap arriba, marcador en medio, jugadores al final",
+    !lista.subtabs &&
+      lista.orden.filter(Boolean).join(",") === "ml-top,stats-list,ml-players" &&
+      lista.pend === 10,
+    JSON.stringify(lista),
+  );
+  check(
+    "V66: sin botones Ganado/Perdido (solo «＝ Nulo»)",
+    lista.ganarPerder === 0,
+    String(lista.ganarPerder),
+  );
+  const conCheck = await page.$$eval(".ml66 .mkr:has(.mkr-won) .mkr-name", (e) =>
+    e.map((x) => x.innerText.replace(/\s+/g, " ").trim()),
+  );
+  check(
+    "V66: solo lo que no se decide con el marcador (hándicap, primer tiempo) trae ✓",
+    conCheck.some((t) => /Hándicap/.test(t)) &&
+      conCheck.some((t) => /Primer tiempo/.test(t)) &&
+      !conCheck.some((t) => /1x2|Ambos|Total de goles Más/.test(t)),
+    conCheck.join(" | "),
+  );
+  const arriba = await rowsOf(".ml-top");
+  check(
+    "V66: arriba el hándicap, el 1X2 y la doble oportunidad (hándicap antes que el 1X2)",
+    arriba.length === 3 &&
+      arriba.findIndex((t) => /Hándicap/.test(t)) < arriba.findIndex((t) => /1x2|Doble/.test(t)),
+    arriba.join(" | "),
+  );
+  const golesL = await rowsOf('[data-sl="goals"]');
+  check(
+    "V66: bajo Goles van total, ambos marcan, primer tiempo y el gol del PSV",
+    golesL.length === 4 &&
+      /Total de goles/.test(golesL.join()) &&
+      /Ambos equipos marcan/.test(golesL.join()) &&
+      /Primer tiempo/.test(golesL.join()) &&
+      /PSV/.test(golesL.join()),
+    golesL.join(" | "),
+  );
+  check(
+    "V66: córners y tarjetas del partido bajo su fila",
+    /Tiros De Esquina/.test((await rowsOf('[data-sl="corners"]')).join()) &&
+      /Total de tarjetas/.test((await rowsOf('[data-sl="cards"]')).join()),
   );
   const info = async () =>
-    page.$eval(".msub-body", (e) => ({
+    page.$eval(".ml-players", (e) => ({
       heads: [...e.querySelectorAll(".msub-team-head")].map((h) => h.innerText.replace(/\s+/g, " ").trim()),
-      secciones: [...e.querySelectorAll(".msub-team")].map((sec) =>
-        [...sec.querySelectorAll(":scope > .mk-card .mk-copy")].map((c) =>
-          c.innerText.replace(/\s+/g, " ").trim(),
-        ),
-      ),
+      txt: [...e.querySelectorAll(".msub-team")].map((sec) => sec.innerText.replace(/\s+/g, " ").trim()),
       lb: [...e.querySelectorAll(".lb-player-head b")].map((x) => x.innerText.replace(/\s+/g, " ").trim()),
-      active: document.querySelector(".msub-chip.active")?.dataset.msub,
     }));
-  const todos = await info();
-  check(
-    "abre en «Todos» con los 12 mercados del partido juntos",
-    todos.active === "all" && todos.secciones.flat().length === 12,
-    JSON.stringify(todos),
-  );
-  await sub(page, "players");
   const jug = await info();
-  check("Jugadores sigue teniendo su propia subpestaña", jug.active === "players", jug.active);
   check(
-    "Jugadores: por equipo — los de Real Madrid arriba (Mbappé y Cucurella) y los del PSV después (De Jong)",
+    "V66: abajo solo jugadores, por equipo — Real Madrid (Mbappé y Cucurella) y PSV (De Jong)",
     jug.heads.length === 2 &&
-      /Real Madrid 2/.test(jug.heads[0]) &&
-      /PSV 1/.test(jug.heads[1]) &&
-      jug.secciones[0].length === 2 &&
-      /Mbappe/.test(jug.secciones[0].join()) &&
-      /Cucurella/.test(jug.secciones[0].join()) &&
-      /de Jong/i.test(jug.secciones[1].join()),
+      /Real Madrid/.test(jug.heads[0]) &&
+      /PSV/.test(jug.heads[1]) &&
+      /Mbapp/i.test(jug.txt[0]) &&
+      /Cucurella/.test(jug.txt[0]) &&
+      /Jong/i.test(jug.txt[1]),
     JSON.stringify(jug),
   );
   check(
-    "Jugadores: hay botones para seguir a un jugador de cada equipo y no salen los contadores de goles",
-    (await page.$$("[data-track-add]")).length === 2 &&
-      !(await page.$('.msub-body [data-st-target="goals:home"]')),
+    "Jugadores: hay botones para seguir a un jugador de cada equipo",
+    (await page.$$("[data-track-add]")).length === 2,
   );
-  await sub(page, "goals");
-  const gol = await info();
-  check(
-    "Goles: el marcador de goles arriba y los mercados por Partido y por equipo (PSV)",
-    gol.active === "goals" &&
-      !!(await page.$('.live-board [data-st-target="goals:home"]')) &&
-      gol.heads.length === 2 &&
-      /Partido 3/.test(gol.heads[0]) &&
-      /PSV 1/.test(gol.heads[1]) &&
-      gol.secciones[0].length === 3 &&
-      /Total de goles/.test(gol.secciones[0][0]) &&
-      /Ambos equipos marcan/.test(gol.secciones[0].join()) &&
-      /Primer tiempo/.test(gol.secciones[0].join()) &&
-      /PSV/.test(gol.secciones[1][0]),
-    JSON.stringify(gol),
+  // «＝ Nulo» en el hándicap: sale de la lista y aparece «Ya marcados»
+  await page.evaluate(() =>
+    [...document.querySelectorAll(".ml-top .mkr")]
+      .find((e) => /Hándicap/.test(e.innerText))
+      .querySelector(".mkr-null")
+      .click(),
   );
-  await sub(page, "corners");
-  const cor = await info();
-  check(
-    "Córners: su contador por equipo y el mercado de córners",
-    cor.active === "corners" &&
-      !!(await page.$('[data-st-target="corners:home"]')) &&
-      /Tiros De Esquina/.test(cor.secciones.join()),
-    JSON.stringify(cor),
-  );
-  await sub(page, "cards");
-  const tar = await info();
-  check(
-    "Tarjetas: su contador y solo el mercado de tarjetas del partido (las de un jugador están en Jugadores)",
-    tar.active === "cards" &&
-      !!(await page.$('[data-st-target="cards:away"]')) &&
-      tar.secciones.flat().length === 1 &&
-      /Total de tarjetas/.test(tar.secciones.join()),
-    JSON.stringify(tar),
-  );
-  await sub(page, "result");
-  const res = await info();
-  check(
-    "1X2 y Hándicap: por equipo — «1» con Real Madrid; «Empate o PSV» y el hándicap del PSV con el PSV",
-    res.active === "result" &&
-      res.heads.length === 2 &&
-      /Real Madrid 1/.test(res.heads[0]) &&
-      /PSV 2/.test(res.heads[1]) &&
-      /1x2/.test(res.secciones[0].join()) &&
-      /Doble oportunidad/.test(res.secciones[1].join()) &&
-      /Hándicap/.test(res.secciones[1].join()),
-    JSON.stringify(res),
-  );
-  // Marcar un mercado: la subpestaña se mantiene y la cuenta baja
-  await page.evaluate(() => document.querySelector(".msub-team > .mk-card .mk-btn.won").click());
   await page.waitForTimeout(150);
   const tras = await page.evaluate(() => ({
-    active: document.querySelector(".msub-chip.active")?.dataset.msub,
-    chip: document.querySelector('[data-msub="result"]').innerText.replace(/\s+/g, " ").trim(),
+    top: document.querySelectorAll(".ml-top .mkr-null").length,
     marcados: !!document.querySelector(".marked-fold"),
+    nulo: db.coupons[0].fixtures[0].markets.filter((m) => m.settlement === "void").length,
   }));
   check(
-    "al marcar un mercado se queda en la misma subpestaña, baja la cuenta y aparece «Ya marcados»",
-    tras.active === "result" && /1X2 y Hándicap 2/.test(tras.chip) && tras.marcados,
+    "V66: «＝ Nulo» marca el mercado como nulo y lo pasa a «Ya marcados»",
+    tras.top === 2 && tras.marcados && tras.nulo === 1,
     JSON.stringify(tras),
   );
-  check(
-    "la ficha de Mercados no mezcla: en 1X2 no hay marcador de goles ni mercados de jugadores",
-    !(await page.$(".msub-body [data-st-target]")) && !(await page.$(".lb-player")),
+  // «Ambos marcan» se marca solo al haber un gol de cada lado
+  await page.evaluate(() => {
+    const f = db.coupons[0].fixtures[0],
+      fk = fixtureKey(f);
+    statStep(fk, "goals:home", 1);
+    statStep(fk, "goals:away", 1);
+  });
+  await page.waitForTimeout(200);
+  const ambos = await page.evaluate(
+    () => db.coupons[0].fixtures[0].markets.find((m) => /Ambos/.test(m.market))?.settlement,
   );
+  check("V66: «Ambos marcan» se gana solo con 1-1", ambos === "won", String(ambos));
   // Seguir a un jugador del PSV: su ficha sale bajo el PSV en Jugadores
   await page.evaluate(() => {
     const fk = fixtureKey(db.coupons[0].fixtures[0]);
@@ -6548,7 +6549,6 @@ section("41. Mercados por subpestañas y por equipo");
     save();
     renderAll();
   });
-  await sub(page, "players");
   const jug2 = await info();
   check(
     "un jugador seguido del PSV aparece con su ficha en el equipo PSV",
@@ -6919,17 +6919,18 @@ section("43. La ficha del partido muestra solo lo que falta");
   };
   const { ctx, page } = await open(db0);
   await page.evaluate(() => openMatchDetails({ couponId: "A", fixtureIndex: 0 }));
-  await page.waitForSelector(".msub-nav");
-  await sub(page, "players");
+  await page.waitForSelector(".ml66");
   const jug = await page.evaluate(() => {
-    const body = document.querySelector(".msub-body");
-    const arriba = [...body.querySelectorAll(":scope > .msub-team .lb-player-head b")].map((x) =>
+    const body = document.querySelector(".ml66");
+    const arriba = [...body.querySelectorAll(".ml-players .msub-team .lb-player-head b")].map((x) =>
       x.innerText.split("·")[0].trim(),
     );
     const fold = [...body.querySelectorAll(".marked-fold .lb-player-head b")].map((x) =>
       x.innerText.split("·")[0].trim(),
     );
-    const lineas = [...body.querySelectorAll(":scope > .msub-team .lb-line")].map((x) => x.innerText.trim());
+    const lineas = [...body.querySelectorAll(".ml-players .msub-team .lb-line")].map((x) =>
+      x.innerText.trim(),
+    );
     return { arriba, fold, lineas };
   });
   check(
@@ -6944,27 +6945,17 @@ section("43. La ficha del partido muestra solo lo que falta");
     jug.lineas.length === 1 && !/✓|✕/.test(jug.lineas[0]),
     JSON.stringify(jug.lineas),
   );
-  await sub(page, "corners");
-  const cor = await page.evaluate(() => {
-    const body = document.querySelector(".msub-body");
-    return {
-      arriba: !!body.querySelector(":scope > .live-board"),
-      fold: !!body.querySelector(".marked-fold .live-board [data-st-target='corners:home']"),
-      lista: !!document.querySelector(".stats-list [data-st-target='corners:home']"),
-      todo: /Todo marcado/.test(body.innerText),
-      chip: document.querySelector('[data-msub="corners"]').innerText.replace(/\s+/g, " ").trim(),
-    };
-  });
+  const cor = await page.evaluate(() => ({
+    lista: !!document.querySelector(".stats-list [data-st-target='corners:home']"),
+    pend: document.querySelectorAll('[data-sl="corners"] .mkr-null').length,
+    goles: !!document.querySelector(".stats-list [data-st-target='goals:home']"),
+  }));
   check(
-    "Córners sin pendientes: el contador queda en la lista de estadísticas de arriba (para corregir) y el botón muestra ✓",
-    !cor.arriba && !cor.fold && cor.lista && cor.todo && /✓/.test(cor.chip),
+    "Córners sin pendientes: el contador sigue en el marcador (para corregir) sin filas pendientes",
+    cor.lista && cor.pend === 0,
     JSON.stringify(cor),
   );
-  await sub(page, "goals");
-  check(
-    "Goles: el marcador del partido se queda arriba aunque sus mercados ya estén ganados",
-    await page.evaluate(() => !!document.querySelector(".stats-list [data-st-target='goals:home']")),
-  );
+  check("Goles: el marcador del partido se queda aunque sus mercados ya estén ganados", cor.goles);
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

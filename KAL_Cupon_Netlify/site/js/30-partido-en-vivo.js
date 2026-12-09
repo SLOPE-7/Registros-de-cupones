@@ -202,10 +202,14 @@ function pendingOutcomeMarkets(fk) {
 // Pide confirmar el marcador final y lo guarda. Devuelve { gh, ga } o null si se canceló o no es válido.
 function askFinalScore(fk, f) {
   const s = scoreOf(f);
-  const a = prompt(
-    "Marcador final de " + f.home + " vs " + f.away + " (local-visitante), por ejemplo 2-1:",
-    s.gh + "-" + s.ga,
-  );
+  // V66 · Si ya llevas el marcador (o vino de ESPN) no se vuelve a preguntar: la confirmación final lo muestra.
+  const a =
+    s.touched || s.st.oficial
+      ? s.gh + "-" + s.ga
+      : prompt(
+          "Marcador final de " + f.home + " vs " + f.away + " (local-visitante), por ejemplo 2-1:",
+          s.gh + "-" + s.ga,
+        );
   const mm = a && a.match(/^\s*(\d{1,2})\s*[-–:]\s*(\d{1,2})\s*$/);
   if (!mm) return null;
   const gh = Number(mm[1]),
