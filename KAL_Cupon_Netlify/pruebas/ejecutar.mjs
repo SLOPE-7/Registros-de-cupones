@@ -715,7 +715,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "88");
+        localStorage.setItem("kal_version_vista", "89");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -12307,6 +12307,130 @@ section(
       res.abierto === true,
     JSON.stringify(res),
   );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("70. V89 · 📡 Radar en vivo en Inicio: cuánto lleva contra cuánto necesita");
+{
+  const p2 = (n) => String(n).padStart(2, "0"),
+    dia = (d) => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()),
+    hora = (d) => p2(d.getHours()) + ":" + p2(d.getMinutes());
+  const k0 = new Date(Date.now() - 50 * 60000),
+    k1 = new Date(Date.now() + 5 * 3600000);
+  const mk = (market, pick) => ({ market, pick, odd: "1.8", settlement: "pending" });
+  const fx = (id, home, away, k, markets) => ({
+    id,
+    home,
+    away,
+    competition: "Prueba",
+    dateISO: dia(k),
+    time: hora(k),
+    markets,
+  });
+  const cup = (id, fixtures) => ({
+    id,
+    name: id,
+    created: new Date().toISOString(),
+    houseId: "",
+    type: "parlay",
+    stake: 5,
+    odds: 2,
+    payout: 10,
+    fixtures,
+  });
+  const db0 = {
+    ...baseDb(),
+    coupons: [
+      cup("R1", [
+        fx("r1", "Radar FC", "Rival FC", k0, [
+          mk("Total de córners", "Más de 8.5"),
+          mk("Total de tarjetas", "Menos de 3.5"),
+          mk("Remates a Puerta (Kylian Mbappe (RMD))", "Más de 1.5"),
+          mk("1X2", "Radar FC"),
+        ]),
+        fx("r2", "Futuro FC", "Otro FC", k1, [mk("Total de córners", "Más de 7.5")]),
+      ]),
+      cup("R2", [fx("r3", "Radar FC", "Rival FC", k0, [mk("Total de córners", "Más de 8.5")])]),
+    ],
+  };
+  const { ctx, page } = await open(db0);
+  const res = await page.evaluate(() => {
+    const fk = fixtureKey(db.coupons[0].fixtures[0]);
+    db.stats = db.stats || {};
+    db.stats[fk] = {
+      goals: 1,
+      corners: 8,
+      cards: 3,
+      teams: { home: { goals: 1 }, away: { goals: 0 } },
+      players: { [playerKeyOf("Kylian Mbappe")]: { onTarget: 1, shots: 2 } },
+      auto: {},
+    };
+    go("home");
+    renderAll();
+    const r = document.querySelector("#homePro .rd-radar");
+    const filas = [...(r?.querySelectorAll(".rd-fila") || [])].map((x) => ({
+      t: x.querySelector(".rd-txt b").textContent,
+      n: x.querySelector(".rd-num").textContent,
+      e: x.querySelector(".rd-est").textContent,
+      c: x.className,
+    }));
+    const orden = [...document.querySelectorAll("#homePro > section")].map((s) => s.className.split(" ")[0]);
+    return {
+      hay: !!r,
+      partidos: r?.querySelectorAll(".rd-partido").length,
+      cab: r?.querySelector(".rd-cab")?.textContent.replace(/\s+/g, " ").trim(),
+      abre: !!r?.querySelector(".rd-cab[data-open-saved-match]"),
+      filas,
+      orden,
+      ms: db.coupons.flatMap((c) => c.fixtures.flatMap((f) => f.markets.map((m) => m.settlement))),
+    };
+  });
+  check(
+    "solo partidos en juego (el de dentro de 5 h no sale) y una sola vez cada línea aunque esté en dos cupones",
+    res.hay && res.partidos === 1 && res.filas.length === 3 && !/Futuro/.test(res.cab) && res.abre,
+    JSON.stringify(res),
+  );
+  check(
+    "córners 8/9 → 🔥 falta 1 · remates a puerta de Mbappé 1/2 → 🔥 falta 1 · tarjetas 3/≤3 → ⚠️ al límite (sin 1X2)",
+    res.filas.some((f) => f.t === "Córners" && f.n === "8/9" && /falta 1/.test(f.e) && /is-hot/.test(f.c)) &&
+      res.filas.some(
+        (f) => /^Remates a puerta · Kylian Mbappe/.test(f.t) && f.n === "1/2" && /falta 1/.test(f.e),
+      ) &&
+      res.filas.some(
+        (f) => f.t === "Tarjetas" && f.n === "3/≤3" && /al límite/.test(f.e) && /is-warn/.test(f.c),
+      ) &&
+      res.filas[res.filas.length - 1].t === "Tarjetas" &&
+      /Radar FC 1–0 Rival FC/.test(res.cab),
+    JSON.stringify(res.filas) + " " + res.cab,
+  );
+  check(
+    "va justo debajo de «Tus partidos» y antes del resumen de ganados de hoy; no cambia ningún mercado",
+    res.orden.indexOf("rd-radar") === res.orden.indexOf("hp-carousel-wrap") + 1 &&
+      res.orden.indexOf("hp-ganados") > res.orden.indexOf("rd-radar") &&
+      res.ms.every((s) => s === "pending"),
+    JSON.stringify(res.orden),
+  );
+  const sinVivo = await page.evaluate(() => {
+    db.coupons.forEach((c) => c.fixtures.forEach((f) => f.markets.forEach((m) => (m.settlement = "won"))));
+    renderAll();
+    const hay = !!document.querySelector(".rd-radar");
+    db.coupons.forEach((c) =>
+      c.fixtures.forEach((f) => f.markets.forEach((m) => (m.settlement = "pending"))),
+    );
+    renderAll();
+    return hay;
+  });
+  check("sin mercados pendientes en juego, el radar no aparece", sinVivo === false);
+  await tap(page, "[data-rd-sync]");
+  await page.waitForFunction(
+    () => !rdBusy && !!document.querySelector("[data-rd-sync]:not([disabled])"),
+    null,
+    {
+      timeout: 15000,
+    },
+  );
+  check("«🔄 Actualizar todo» pide a ESPN solo los partidos en juego y vuelve a quedar listo", true);
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

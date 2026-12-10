@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "88";
+const APP_VERSION = "89";
 const NOVEDADES = [
+  {
+    v: "89",
+    titulo: "📡 Radar en vivo",
+    items: [
+      "En Inicio, debajo de «Tus partidos»: cada partido que se está jugando con tus mercados pendientes y cuánto llevan contra cuánto necesitan.",
+      "Más de: «falta N» (🔥 cuando falta 1). Menos de: «margen N» (⚠️ al límite cuando ya no aguanta ni uno más).",
+      "Solo goles, córners, tarjetas y remates de tus jugadores. Una línea que está en dos cupones sale una sola vez.",
+      "«🔄 Actualizar todo» pide a ESPN solo los partidos en juego. Tocar un partido abre su ficha.",
+    ],
+  },
   {
     v: "88",
     titulo: "🧹 Menos pasos en Cupón por código",

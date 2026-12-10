@@ -1079,3 +1079,11 @@ VERSIÓN 88 — SIN «📲 O CON ATAJOS» (site/js/54-reserva.js)
 - En «🔖 Cupón por código» se quitó la sección desplegable «📲 O con Atajos». Queda solo el marcador «KAL cupón».
 - No se borró ninguna función: rsvAtajo() y rsvCopiarAtajo() siguen, y «📋 Cargar cupón copiado» lee igual lo que
   copie un atajo ya hecho. Ningún registro cambia.
+
+VERSIÓN 89 — 📡 RADAR EN VIVO (site/js/66-radar.js)
+- En Inicio, justo debajo de «Tus partidos»: los partidos en juego de tus cupones (máx. 6) con sus mercados de línea
+  pendientes (goles, córners, tarjetas, remates y remates a puerta de jugadores): valor actual / lo que necesita.
+- «Más de»: falta N (🔥 si falta 1). «Menos de»: margen N (⚠️ al límite si llega al tope). Barra de avance.
+- Lee el marcador de cada partido (db.stats o el contador propio): no hace pedidos solo. «🔄 Actualizar todo» llama a
+  mvSync (ESPN gratis) solo para esos partidos, uno tras otro. No cambia ningún mercado por sí mismo.
+- Si no hay partidos en juego con mercados de línea pendientes, el bloque no aparece.
