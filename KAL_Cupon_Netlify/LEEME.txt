@@ -1074,3 +1074,8 @@ VERSIÓN 87 — LO QUE IMPORTA EN VIVO (servidor/estadisticas.mjs, servidor/vivo
   st.espnVivo.eventos / st.oficial.eventos (goles + tarjetas + cambios, máx. 60) y .tj (amarillas y rojas por equipo).
   En la ficha, «⏱️ Minuto a minuto» (abierto si hay un jugador tuyo).
 - Sin datos de relleno: posesión, faltas, xG y demás no se muestran.
+
+VERSIÓN 88 — SIN «📲 O CON ATAJOS» (site/js/54-reserva.js)
+- En «🔖 Cupón por código» se quitó la sección desplegable «📲 O con Atajos». Queda solo el marcador «KAL cupón».
+- No se borró ninguna función: rsvAtajo() y rsvCopiarAtajo() siguen, y «📋 Cargar cupón copiado» lee igual lo que
+  copie un atajo ya hecho. Ningún registro cambia.

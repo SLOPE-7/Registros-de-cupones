@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "87";
+const APP_VERSION = "88";
 const NOVEDADES = [
+  {
+    v: "88",
+    titulo: "🧹 Menos pasos en Cupón por código",
+    items: [
+      "Quitada la sección «📲 O con Atajos». Queda solo el marcador «KAL cupón», que es lo que usas.",
+      "Si ya tenías el atajo hecho, sigue sirviendo: «📋 Cargar cupón copiado» lo lee igual.",
+    ],
+  },
   {
     v: "87",
     titulo: "⏱️ Lo que importa en vivo",

@@ -254,14 +254,6 @@ function rsvAbrir() {
     "<li>En la casa (en Safari) abre <b>Deportes</b> → menú → <b>Marcadores</b> → <b>KAL cupón</b>.</li>" +
     "<li>Escribe el código → <b>📋 Copiar para KAL</b>.</li>" +
     "<li>En KAL → Nuevo cupón: mantén pulsado el cuadro → <b>Pegar</b>. Se lee solo; toca <b>Guardar cupón</b>.</li></ol>" +
-    '<details class="rsv-atajo"><summary class="small"><b>📲 O con Atajos (sin abrir el marcador)</b></summary>' +
-    '<ol class="small rsv-steps">' +
-    "<li>Atajos → nuevo atajo «Cupón a KAL» → ⓘ → activa <b>Mostrar en hoja de compartir</b> y deja solo <b>Páginas web de Safari</b>.</li>" +
-    "<li>Acción <b>Pedir entrada</b> (Texto): «Código de reserva».</li>" +
-    '<li>Acción <b>Ejecutar JavaScript en página web</b>: toca «Página web» y elige <b>Entrada del atajo</b>. Borra su código y pega este: <button type="button" class="btn sm gold" data-rsv-atajo>📋 Copiar código para Atajos</button></li>' +
-    "<li>En la 1.ª línea borra <b>CODIGO</b> (deja las comillas) y pon ahí la variable <b>Entrada proporcionada</b>.</li>" +
-    "<li>Acciones <b>Copiar al portapapeles</b> (Resultado de JavaScript) y <b>Mostrar notificación</b>.</li></ol>" +
-    '<p class="small muted">Para usarlo: en la casa (Safari) → Compartir → <b>Cupón a KAL</b> → escribe el código. Abre KAL desde su icono y toca <b>📋 Cargar cupón copiado</b>. Si sale «ERROR: …», ahí dice el motivo.</p></details>' +
     '<textarea class="input" id="rsvBmCode" rows="3" hidden readonly></textarea>' +
     '<div class="row share-actions"><button type="button" class="btn" data-rsv-close>Cerrar</button></div></div>';
   document.body.appendChild(w);

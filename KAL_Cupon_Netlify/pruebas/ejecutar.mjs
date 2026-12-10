@@ -715,7 +715,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "87");
+        localStorage.setItem("kal_version_vista", "88");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9866,7 +9866,9 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
     performance.getEntriesByType = g0;
     const dialogo = (() => {
       rsvAbrir();
-      const b = !!document.querySelector(".rsv-sheet [data-rsv-atajo]");
+      const b =
+        !document.querySelector(".rsv-sheet [data-rsv-atajo]") &&
+        !!document.querySelector(".rsv-sheet [data-rsv-bm]");
       rsvCerrar();
       return b;
     })();
