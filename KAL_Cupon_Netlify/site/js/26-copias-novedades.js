@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "86";
+const APP_VERSION = "87";
 const NOVEDADES = [
+  {
+    v: "87",
+    titulo: "⏱️ Lo que importa en vivo",
+    items: [
+      "En la ficha, «⏱️ Minuto a minuto» de ESPN: goles, 🟨 amarillas, 🟥 rojas y 🔁 cambios con su minuto. Tus jugadores salen resaltados.",
+      "Amarillas y rojas de cada equipo por separado (en el marcador la roja sigue contando 2).",
+      "«Incl. suplente»: si tu jugador sale, KAL toma solo al que entró y suma sus remates. Ya no hay que escribirlo a mano.",
+      "Nuevo aviso al teléfono: «🔁 Sale tu jugador» (y quién entra) o «Entra tu jugador». Se puede apagar en Ajustes → Avisos.",
+    ],
+  },
   {
     v: "86",
     titulo: "🛠️ Pantalla de carga arreglada",

@@ -95,6 +95,23 @@ export function resumir(d) {
         ...(/own goal/i.test(tipo) ? { propia: true } : {}),
       };
     });
+  // V87 · Tarjetas y cambios con su minuto (para el minuto a minuto y para tomar al suplente solo).
+  // En los cambios ESPN da [entra, sale].
+  const eventos = (d.keyEvents || [])
+    .map((k) => {
+      const t = String(k.type?.type || ""),
+        ps = (k.participants || []).map((x) => String(x.athlete?.displayName || "").slice(0, 60)),
+        base = {
+          min: String(k.clock?.displayValue || "").slice(0, 10),
+          lado: ladoDe[String(k.team?.id)] || "",
+        };
+      if (t === "substitution" && ps[0]) return { t: "cambio", ...base, jugador: ps[0], sale: ps[1] || "" };
+      if (/red/.test(t) && ps[0]) return { t: "roja", ...base, jugador: ps[0] };
+      if (t === "yellow-card" && ps[0]) return { t: "amarilla", ...base, jugador: ps[0] };
+      return null;
+    })
+    .filter(Boolean)
+    .slice(0, 60);
   const jugadores = [],
     banco = []; // convocados que no han jugado (solo el nombre): para no confundir «en el banco» con «no lo encuentro»
   (d.rosters || []).forEach((r) => {
@@ -140,6 +157,7 @@ export function resumir(d) {
     home: equipo("home"),
     away: equipo("away"),
     goles,
+    eventos,
     jugadores,
     banco,
   };
@@ -163,6 +181,7 @@ export function orientar(r, invertido) {
     local: invertido ? r.away : r.home,
     visitante: invertido ? r.home : r.away,
     goles: r.goles.map((g) => ({ ...g, lado: lado(g.lado) })),
+    eventos: (r.eventos || []).map((e) => ({ ...e, lado: lado(e.lado) })),
     jugadores: r.jugadores.map((j) => ({ ...j, lado: lado(j.lado) })),
     banco: r.banco || [],
   };

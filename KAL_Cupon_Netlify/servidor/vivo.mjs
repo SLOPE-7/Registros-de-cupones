@@ -14,7 +14,7 @@ const headers = { "content-type": "application/json; charset=utf-8", "cache-cont
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers });
 const memoria = globalThis.__kalVivo || (globalThis.__kalVivo = new Map());
 
-export const TIPOS = ["alineacion", "ausente", "roja", "linea", "oficial", "contra"];
+export const TIPOS = ["alineacion", "ausente", "roja", "cambio", "linea", "oficial", "contra"];
 const MAX_PARTIDOS = 6;
 const ANTES = 90 * 60000,
   DESPUES = 210 * 60000;
@@ -101,6 +101,7 @@ export function detectar(previo, d, p, tipos = {}) {
     lin: { ...(ant.lin || {}) },
     fin: !!ant.fin,
     contra: !!ant.contra,
+    cambios: Array.isArray(ant.cambios) ? [...ant.cambios] : [],
   };
   const eventos = [];
   // Si la primera vez que se mira el partido ya terminó, solo se da el resultado (no una lluvia de avisos viejos).
@@ -157,6 +158,31 @@ export function detectar(previo, d, p, tipos = {}) {
       nuevo.rojas[i] = r;
     }
   });
+  // V87 · Cambios de los jugadores de tus mercados: sale (y quién entra: cuenta para «incl. suplente») o entra.
+  if (jugando) {
+    const vistos = new Set();
+    for (const l of p.lineas || []) {
+      if (!l.jugador || vistos.has(l.jugador)) continue;
+      vistos.add(l.jugador);
+      const ev = (d.eventos || []).find(
+        (e) => e.t === "cambio" && (mismoJugador(l.jugador, e.sale) || mismoJugador(l.jugador, e.jugador)),
+      );
+      if (!ev) continue;
+      const sale = mismoJugador(l.jugador, ev.sale),
+        clave = (sale ? "s:" : "e:") + l.jugador;
+      if (nuevo.cambios.includes(clave)) continue;
+      nuevo.cambios.push(clave);
+      if (sale)
+        avisar(
+          "cambio",
+          `🔁 Sale ${l.jugador} (${ev.min})`,
+          `${nombre} · Entra ${ev.jugador || "otro jugador"}${
+            /suplente/i.test(l.texto) ? ": cuenta para tu «incl. suplente»" : ""
+          }. Tu mercado: ${l.texto}.`,
+        );
+      else avisar("cambio", `🔁 Entra ${l.jugador} (${ev.min})`, `${nombre} · Tu mercado: ${l.texto}.`);
+    }
+  }
   // Líneas de tus mercados.
   if (jugando)
     for (const l of p.lineas || []) {

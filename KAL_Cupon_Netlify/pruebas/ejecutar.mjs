@@ -309,6 +309,50 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/api/estadisticas") {
     const h = url.searchParams.get("home");
     seen.push("estadisticas:" + h + "|" + url.searchParams.get("away") + "|" + url.searchParams.get("date"));
+    if (h === "Cambio FC" && url.searchParams.get("vivo") === "1") {
+      seen.push("vivo:" + h);
+      return sendJson({
+        disponible: true,
+        fuente: "ESPN",
+        id: "78",
+        liga: "Prueba",
+        estado: "in",
+        final: false,
+        enVivo: true,
+        detalle: "75'",
+        reloj: "75'",
+        periodo: 2,
+        local: { nombre: "Cambio FC", goles: 1, corners: 3, amarillas: 2, rojas: 1 },
+        visitante: { nombre: "Rival FC", goles: 0, corners: 1, amarillas: 1, rojas: 0 },
+        goles: [{ jugador: "Kylian Mbappe", lado: "home", min: "20'" }],
+        eventos: [
+          { t: "amarilla", min: "30'", lado: "away", jugador: "Otro Rival" },
+          { t: "cambio", min: "70'", lado: "home", jugador: "Endrick Felipe", sale: "Kylian Mbappe" },
+          { t: "roja", min: "72'", lado: "home", jugador: "Defensa Local" },
+        ],
+        jugadores: [
+          {
+            nombre: "Kylian Mbappe",
+            lado: "home",
+            tiros: 3,
+            aPuerta: 2,
+            amarillas: 0,
+            rojas: 0,
+            salio: true,
+          },
+          {
+            nombre: "Endrick Felipe",
+            lado: "home",
+            tiros: 1,
+            aPuerta: 1,
+            amarillas: 0,
+            rojas: 0,
+            entro: true,
+          },
+        ],
+        banco: [],
+      });
+    }
     if (h === "Vivo FC" && url.searchParams.get("vivo") === "1") {
       seen.push("vivo:" + h);
       return sendJson({
@@ -671,7 +715,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "86");
+        localStorage.setItem("kal_version_vista", "87");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -11060,7 +11104,7 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   }));
   check(
     "🔔 abre Ajustes con los avisos durante el partido (cada tipo se puede apagar), el historial y la nota de cuotas",
-    ui.tipos === 8 &&
+    ui.tipos === 9 &&
       /Roja para Girona/.test(ui.txt) &&
       /Cambios de cuota: no hay una fuente gratis/.test(ui.txt) &&
       /Última revisión/.test(ui.txt) &&
@@ -12074,6 +12118,192 @@ section("68. V86 · Pantalla de carga que no se traba y sin el botón grande de 
     "Inicio sin el botón grande «Registrar nuevo cupón»; sigue el acceso «Nuevo cupón»",
     r.oculto && r.acceso,
     JSON.stringify(r),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section(
+  "69. V87 · Lo que importa en vivo: goles, tarjetas (amarillas y rojas), cambios y remates con suplente",
+);
+{
+  const E = await import(path.join(ROOT, "servidor/estadisticas.mjs"));
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  const r = E.resumir({
+    header: {
+      id: "9",
+      competitions: [
+        {
+          status: { period: 2, displayClock: "70'", type: { state: "in" } },
+          competitors: [
+            { homeAway: "home", score: "1", team: { id: "1", displayName: "A" } },
+            { homeAway: "away", score: "0", team: { id: "2", displayName: "B" } },
+          ],
+        },
+      ],
+    },
+    keyEvents: [
+      {
+        type: { type: "yellow-card" },
+        clock: { displayValue: "24'" },
+        team: { id: "2" },
+        participants: [{ athlete: { displayName: "Nico Paz" } }],
+      },
+      {
+        type: { type: "substitution" },
+        clock: { displayValue: "61'" },
+        team: { id: "1" },
+        participants: [
+          { athlete: { displayName: "Cucho Hernández" } },
+          { athlete: { displayName: "Troy Parrott" } },
+        ],
+      },
+      {
+        type: { type: "red-card" },
+        clock: { displayValue: "65'" },
+        team: { id: "1" },
+        participants: [{ athlete: { displayName: "Natan" } }],
+      },
+      { type: { type: "start-delay" }, clock: { displayValue: "66'" }, team: { id: "1" }, participants: [] },
+    ],
+  });
+  const ev = E.orientar(r, true).eventos;
+  check(
+    "el servidor trae tarjetas y cambios con su minuto (entra / sale) y sin lo que no importa (pausas)",
+    ev.length === 3 &&
+      ev[0].t === "amarilla" &&
+      ev[0].lado === "home" &&
+      ev[1].t === "cambio" &&
+      ev[1].jugador === "Cucho Hernández" &&
+      ev[1].sale === "Troy Parrott" &&
+      ev[1].lado === "away" &&
+      ev[2].t === "roja",
+    JSON.stringify(ev),
+  );
+  const d = {
+    estado: "in",
+    final: false,
+    detalle: "62'",
+    local: { goles: 0 },
+    visitante: { goles: 0 },
+    jugadores: [],
+    banco: [],
+    eventos: [{ t: "cambio", min: "61'", lado: "home", jugador: "Cucho Hernández", sale: "Troy Parrott" }],
+  };
+  const p = {
+    home: "Betis",
+    away: "Como",
+    lineas: [
+      {
+        id: "a",
+        texto: "Remates (Troy Parrott) - Incl. suplente: Más de 1.5",
+        cat: "jugador",
+        jugador: "Troy Parrott",
+        dir: "over",
+        line: 1.5,
+      },
+      {
+        id: "b",
+        texto: "Remates Cucho Hernández: Más de 0.5",
+        cat: "jugador",
+        jugador: "Cucho Hernández",
+        dir: "over",
+        line: 0.5,
+      },
+    ],
+  };
+  const a1 = V.detectar({ alin: true }, d, p, {});
+  const a2 = V.detectar(a1.nuevo, d, p, {});
+  const cam = a1.eventos.filter((e) => e.tipo === "cambio");
+  check(
+    "🔁 aviso al teléfono cuando sale tu jugador (dice quién entra y que cuenta para «incl. suplente») o entra uno tuyo; no se repite",
+    cam.length === 2 &&
+      /Sale Troy Parrott \(61'\)/.test(cam[0].titulo) &&
+      /Entra Cucho Hernández: cuenta para tu «incl\. suplente»/.test(cam[0].texto) &&
+      /Entra Cucho Hernández/.test(cam[1].titulo) &&
+      !a2.eventos.some((e) => e.tipo === "cambio") &&
+      V.TIPOS.includes("cambio"),
+    JSON.stringify(a1.eventos),
+  );
+  const k0 = new Date(Date.now() - 80 * 60000),
+    p2 = (n) => String(n).padStart(2, "0");
+  const db0 = {
+    ...baseDb(),
+    coupons: [
+      {
+        id: "C",
+        name: "Cambio",
+        created: new Date().toISOString(),
+        houseId: "",
+        type: "simple",
+        stake: 5,
+        odds: 2,
+        payout: 10,
+        fixtures: [
+          {
+            id: "c1",
+            home: "Cambio FC",
+            away: "Rival FC",
+            competition: "Prueba",
+            dateISO: k0.getFullYear() + "-" + p2(k0.getMonth() + 1) + "-" + p2(k0.getDate()),
+            time: p2(k0.getHours()) + ":" + p2(k0.getMinutes()),
+            markets: [
+              {
+                market: "Remates a Puerta (Kylian Mbappe (RMD)) - Incl. suplente",
+                pick: "Más de 2.5",
+                odd: "2",
+                settlement: "pending",
+              },
+              { market: "Total de tarjetas", pick: "Más de 4.5", odd: "2", settlement: "pending" },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const { ctx, page } = await open(db0);
+  await page.evaluate(() => openMatchDetails({ couponId: "C", fixtureIndex: 0 }));
+  await page.waitForSelector("[data-mv-sync]", { timeout: 10000 });
+  await tap(page, "[data-mv-sync]");
+  await page.waitForFunction(() => Object.values(db.stats || {}).some((s) => s.espnVivo?.eventos), null, {
+    timeout: 10000,
+  });
+  await page.waitForTimeout(300);
+  const res = await page.evaluate(() => {
+    const st = Object.values(db.stats)[0],
+      pk = Object.keys(st.players).find((k) => /mbappe/.test(k));
+    return {
+      sub: st.players[pk]?.sub,
+      ms: db.coupons[0].fixtures[0].markets.map((m) => m.settlement),
+      cards: st.teams,
+      ev: [...document.querySelectorAll(".mv-e")].map((x) => x.innerText.replace(/\s+/g, " ").trim()),
+      mio: document.querySelectorAll(".mv-e.is-mio").length,
+      abierto: document.querySelector(".mv-eventos")?.open,
+      tj: document.querySelector(".mv-tj")?.textContent,
+    };
+  });
+  check(
+    "🔁 «incl. suplente»: toma solo al que entró (Endrick) y suma sus remates: 2 + 1 = 3 > 2.5 → ganado",
+    res.sub?.name === "Endrick Felipe" && res.sub.onTarget === 1 && res.ms[0] === "won",
+    JSON.stringify(res),
+  );
+  check(
+    "🟨🟥 tarjetas: la roja cuenta 2 (2 + 2 + 1 = 5 > 4.5 → ganado) y se ven amarillas y rojas por separado",
+    res.cards.home.cards === 4 &&
+      res.cards.away.cards === 1 &&
+      res.ms[1] === "won" &&
+      res.tj === "🟨 2–1 · 🟥 1–0",
+    JSON.stringify(res),
+  );
+  check(
+    "⏱️ minuto a minuto en la ficha: gol, tarjetas y cambio, del más reciente al primero, con tus jugadores resaltados",
+    res.ev.length === 4 &&
+      /^72' 🟥 Defensa Local/.test(res.ev[0]) &&
+      /^70' 🔁 Entra Endrick Felipe · sale Kylian Mbappe/.test(res.ev[1]) &&
+      /^20' ⚽ Kylian Mbappe/.test(res.ev[3]) &&
+      res.mio === 2 &&
+      res.abierto === true,
+    JSON.stringify(res),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

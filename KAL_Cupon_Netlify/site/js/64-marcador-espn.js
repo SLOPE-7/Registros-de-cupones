@@ -53,6 +53,60 @@ function mvEnVentana(f, now = Date.now()) {
   return now >= k.getTime() - 20 * 60000 && now <= k.getTime() + 5 * 3600000;
 }
 
+// V87 · Minuto a minuto: goles, tarjetas y cambios (lo que importa para tus mercados), ordenados por minuto.
+const mvMin = (m) => {
+  const x = String(m || "").match(/(\d+)\s*'?\s*(?:\+\s*(\d+))?/);
+  return x ? Number(x[1]) + Number(x[2] || 0) / 100 : 0;
+};
+function mvEventos(o) {
+  const goles = (o.goles || [])
+    .filter((g) => g.jugador || g.lado)
+    .map((g) => ({
+      t: "gol",
+      min: String(g.min || "").slice(0, 10),
+      lado: g.lado === "away" ? "away" : "home",
+      jugador: String(g.jugador || "").slice(0, 60),
+      ...(g.penal ? { penal: 1 } : {}),
+      ...(g.propia ? { propia: 1 } : {}),
+    }));
+  const otros = (o.eventos || [])
+    .filter((e) => ["amarilla", "roja", "cambio"].includes(e.t))
+    .map((e) => ({
+      t: e.t,
+      min: String(e.min || "").slice(0, 10),
+      lado: e.lado === "away" ? "away" : "home",
+      jugador: String(e.jugador || "").slice(0, 60),
+      ...(e.sale ? { sale: String(e.sale).slice(0, 60) } : {}),
+    }));
+  return [...goles, ...otros].sort((a, b) => mvMin(a.min) - mvMin(b.min)).slice(0, 60);
+}
+// Amarillas y rojas de cada equipo por separado (el marcador cuenta la roja como 2).
+function mvTarjetas(o) {
+  const t = (x) => [ofNum(x?.amarillas), ofNum(x?.rojas)];
+  return { home: t(o.local), away: t(o.visitante) };
+}
+// «Incl. suplente»: si tu jugador salió y aún no anotaste su suplente, se toma el que entró según ESPN.
+function mvAutoSubs(st, o, players) {
+  const out = [];
+  for (const [pk, e] of players) {
+    if (!e.incl) continue;
+    const obj = (st.players[pk] = st.players[pk] || { onTarget: 0, shots: 0 });
+    if (obj.sub?.name) continue;
+    const name = e.name || obj.name || pk;
+    const ev = (o.eventos || []).find(
+      (x) =>
+        x.t === "cambio" &&
+        x.sale &&
+        x.jugador &&
+        (ofFindPlayer([{ nombre: x.sale }], name) || ofFindPlayer([{ nombre: name }], x.sale)),
+    );
+    if (!ev) continue;
+    obj.sub = { name: ev.jugador, onTarget: 0, shots: 0, photo: "", auto: 1 };
+    out.push({ sale: name, entra: ev.jugador, min: ev.min });
+  }
+  return out;
+}
+
 // Junta lo de ESPN con lo tuyo: solo sube. Devuelve { st, cambios, menos } (menos = datos en que tú llevas más).
 function mvMerge(base, o, players, f) {
   const st = JSON.parse(JSON.stringify(base || { goals: 0, corners: 0, cards: 0, players: {}, auto: {} }));
@@ -128,6 +182,7 @@ function mvMerge(base, o, players, f) {
     if (cambios.length > antes) delete obj.off;
     return p;
   };
+  const subs = mvAutoSubs(st, o, players);
   for (const [pk, e] of players) {
     if (!e.lines && !e.tracked) continue;
     const name = e.name || st.players[pk]?.name || pk;
@@ -142,9 +197,48 @@ function mvMerge(base, o, players, f) {
     detalle: String(o.detalle || "").slice(0, 20),
     reloj: String(o.reloj || "").slice(0, 12),
     periodo: Number(o.periodo) || 0,
+    eventos: mvEventos(o),
+    tj: mvTarjetas(o),
   };
-  if (cambios.length) st.updatedAt = new Date().toISOString();
-  return { st, cambios, menos, goles };
+  if (cambios.length || subs.length) st.updatedAt = new Date().toISOString();
+  return { st, cambios, menos, goles, subs };
+}
+
+function mvAvisarSubs(subs) {
+  const x = subs[0];
+  setTimeout(
+    () =>
+      toast(
+        "🔁 Sale " +
+          x.sale +
+          (x.min ? " (" + x.min + ")" : "") +
+          ", entra " +
+          x.entra +
+          ": cuenta para tu «incl. suplente»" +
+          (subs.length > 1 ? " (+" + (subs.length - 1) + ")" : ""),
+      ),
+    1800,
+  );
+}
+// Al cargar las estadísticas oficiales (al final): también el suplente que entró y el minuto a minuto.
+{
+  const prev = ofApplyStats;
+  ofApplyStats = function (fk, o) {
+    db.stats = db.stats || {};
+    const base = JSON.parse(
+      JSON.stringify(db.stats[fk] || { goals: 0, corners: 0, cards: 0, players: {}, auto: {} }),
+    );
+    base.players = base.players || {};
+    const subs = mvAutoSubs(base, o, statsPlayers(fk));
+    if (subs.length) db.stats[fk] = base;
+    const missing = prev.apply(this, arguments);
+    const of = db.stats[fk]?.oficial;
+    if (of) {
+      of.eventos = mvEventos(o);
+      of.tj = mvTarjetas(o);
+    }
+    return missing;
+  };
 }
 
 // Pide a ESPN y aplica. manual = la persona tocó el botón (avisa siempre); auto = en silencio salvo novedades.
@@ -210,9 +304,10 @@ async function mvSync(fk, { manual = false } = {}) {
       return { ok: true, final: true };
     }
     db.stats = db.stats || {};
-    const { st, cambios, menos, goles } = mvMerge(db.stats[fk], o, statsPlayers(fk), f);
+    const { st, cambios, menos, goles, subs } = mvMerge(db.stats[fk], o, statsPlayers(fk), f);
     db.stats[fk] = st;
     const reloj = mvReloj(st.espnVivo)?.t || o.detalle || "";
+    if (subs.length) mvAvisarSubs(subs);
     if (goles.length) {
       window.__kalGoalPop = fk;
       toast(
@@ -233,7 +328,7 @@ async function mvSync(fk, { manual = false } = {}) {
           (cambios.length ? cambios.length + " dato(s) actualizado(s)" : "todo al día") +
           (menos.length ? " · tú llevas más en " + menos.slice(0, 2).join(", ") + " (se deja lo tuyo)" : ""),
       );
-    if (cambios.length || manual) applyStatsToLines(fk);
+    if (cambios.length || subs.length || manual) applyStatsToLines(fk);
     else {
       save();
       mvTick();
@@ -319,13 +414,96 @@ function mvBarHtml(f) {
   );
 }
 
+// V87 · «⏱️ Minuto a minuto»: goles, amarillas, rojas y cambios; tus jugadores resaltados.
+function mvEventosHtml(f) {
+  const fk = fixtureKey(f),
+    st = db.stats?.[fk],
+    src = st?.oficial?.eventos ? st.oficial : st?.espnVivo;
+  const evs = src?.eventos;
+  if (!Array.isArray(evs) || !evs.length) return "";
+  const mios = [];
+  for (const [pk, e] of statsPlayers(fk)) {
+    if (!e.lines && !e.tracked) continue;
+    mios.push(e.name);
+    const sub = st?.players?.[pk]?.sub?.name;
+    if (sub) mios.push(sub);
+  }
+  const esMio = (n) =>
+    !!n && mios.some((m) => ofFindPlayer([{ nombre: n }], m) || ofFindPlayer([{ nombre: m }], n));
+  const eq = (l) => esc(l === "away" ? f.away : f.home);
+  const cuenta = (t) => evs.filter((e) => e.t === t).length;
+  const tj = src.tj,
+    tjTxt =
+      tj && (tj.home?.[0] != null || tj.away?.[0] != null)
+        ? '<span class="mv-tj">🟨 ' +
+          (tj.home[0] ?? "–") +
+          "–" +
+          (tj.away[0] ?? "–") +
+          " · 🟥 " +
+          (tj.home[1] ?? "–") +
+          "–" +
+          (tj.away[1] ?? "–") +
+          "</span>"
+        : "";
+  const fila = (e) => {
+    const ic = { gol: "⚽", amarilla: "🟨", roja: "🟥", cambio: "🔁" }[e.t],
+      mio = esMio(e.jugador) || esMio(e.sale);
+    const txt =
+      e.t === "cambio"
+        ? "Entra <b>" + esc(e.jugador) + "</b> · sale " + esc(e.sale || "—")
+        : "<b>" +
+          esc(e.jugador || "Gol") +
+          "</b>" +
+          (e.penal ? " (penal)" : "") +
+          (e.propia ? " (en propia)" : "");
+    return (
+      '<li class="mv-e mv-' +
+      e.t +
+      (mio ? " is-mio" : "") +
+      '"><span class="mv-min">' +
+      esc(e.min || "") +
+      "</span><i>" +
+      ic +
+      "</i><span>" +
+      txt +
+      " <small>" +
+      eq(e.lado) +
+      "</small></span>" +
+      (mio ? "<em>tu jugador</em>" : "") +
+      "</li>"
+    );
+  };
+  return (
+    '<details class="mv-eventos"' +
+    (evs.some((e) => esMio(e.jugador) || esMio(e.sale)) ? " open" : "") +
+    "><summary>⏱️ Minuto a minuto <span>⚽ " +
+    cuenta("gol") +
+    " · 🟨 " +
+    cuenta("amarilla") +
+    " · 🟥 " +
+    cuenta("roja") +
+    " · 🔁 " +
+    cuenta("cambio") +
+    "</span></summary>" +
+    tjTxt +
+    '<ol class="mv-lista">' +
+    [...evs].reverse().map(fila).join("") +
+    '</ol><p class="small muted">Fuente: ESPN' +
+    (st?.oficial?.eventos ? " (final)" : st?.espnVivo?.at ? " · " + mvHace(st.espnVivo.at) : "") +
+    "</p></details>"
+  );
+}
+
 // Barra sobre el marcador de la ficha.
 {
   const prev = statsListHtml;
   statsListHtml = function (f) {
     const html = prev.apply(this, arguments);
     if (!html) return html;
-    return html.replace('<section class="stats-list live-board">', (s) => s + mvBarHtml(f));
+    return html.replace(
+      '<section class="stats-list live-board">',
+      (s) => s + mvBarHtml(f) + mvEventosHtml(f),
+    );
   };
 }
 // Minuto bajo el marcador grande de la ficha.

@@ -15,6 +15,7 @@ const AL_TIPOS = [
   ["alineacion", "📋 Alineaciones confirmadas", "antes de empezar"],
   ["ausente", "⚠️ Un jugador de tu mercado empieza en el banco (o no aparece en la alineación)", ""],
   ["roja", "🟥 Tarjeta roja", ""],
+  ["cambio", "🔁 Cambio de un jugador de tu mercado", "sale (y quién entra) o entra desde el banco"],
   ["linea", "✅ Línea de tu mercado alcanzada o pasada", "goles, córners, tarjetas, remates…"],
   ["contra", "📉 El partido va en contra de tu apuesta", "desde el minuto 60"],
   ["oficial", "🏁 Resultado oficial", ""],

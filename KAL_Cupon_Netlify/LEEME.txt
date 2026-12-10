@@ -1063,3 +1063,14 @@ VERSIÓN 86 — PANTALLA DE CARGA ARREGLADA (site/js/55-diseno-v65.js, css/24-di
 - hideSplash espera además a que lleguen los datos (kalDbPending false; con datos en IndexedDB llegaban después del
   primer dibujo y se veía Inicio en 0). Tope 7 s (y 8 s la seguridad CSS). Tocar la pantalla la salta.
 - #view-home .big-new oculto (el botón grande «Registrar nuevo cupón»). Queda el acceso «🧾 Nuevo cupón».
+
+VERSIÓN 87 — LO QUE IMPORTA EN VIVO (servidor/estadisticas.mjs, servidor/vivo.mjs, site/js/64-marcador-espn.js)
+- resumir() añade `eventos`: amarillas, rojas y cambios de keyEvents de ESPN ({ t, min, lado, jugador, sale }; en los
+  cambios ESPN da [entra, sale]). orientar() voltea su lado. Las pausas y demás eventos se descartan.
+- vivo.mjs: tipo de aviso "cambio" (TIPOS y AL_TIPOS): sale un jugador de tus mercados (con quién entra; dice si
+  cuenta para «incl. suplente») o entra uno tuyo. nuevo.cambios evita repetirlo.
+- 64-marcador-espn.js: mvAutoSubs pone el suplente (players[pk].sub, auto: 1) en las líneas «incl. suplente» cuando
+  ESPN dice quién entró y no lo habías anotado; también al cargar las oficiales (ofApplyStats envuelto).
+  st.espnVivo.eventos / st.oficial.eventos (goles + tarjetas + cambios, máx. 60) y .tj (amarillas y rojas por equipo).
+  En la ficha, «⏱️ Minuto a minuto» (abierto si hay un jugador tuyo).
+- Sin datos de relleno: posesión, faltas, xG y demás no se muestran.

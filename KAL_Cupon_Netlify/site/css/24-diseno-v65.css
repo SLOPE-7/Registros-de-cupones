@@ -3117,3 +3117,73 @@ body:not([data-view="seguimiento"]) #segBar {
     opacity: 1;
   }
 }
+
+/* V87 · Minuto a minuto (goles, tarjetas y cambios) */
+.mv-eventos {
+  margin: 0 0 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(127, 127, 127, 0.3);
+  padding: 8px 10px;
+}
+.mv-eventos summary {
+  cursor: pointer;
+  font-weight: 800;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.mv-eventos summary span {
+  font-weight: 600;
+  opacity: 0.8;
+  font-size: 0.85rem;
+}
+.mv-tj {
+  display: inline-block;
+  margin: 6px 0 2px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.mv-lista {
+  list-style: none;
+  margin: 6px 0 4px;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.mv-e {
+  display: grid;
+  grid-template-columns: 46px 22px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.88rem;
+  padding: 3px 4px;
+  border-radius: 8px;
+}
+.mv-e > span:nth-child(3) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mv-e small {
+  opacity: 0.65;
+}
+.mv-min {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  opacity: 0.8;
+}
+.mv-e i {
+  font-style: normal;
+}
+.mv-e.is-mio {
+  background: rgba(34, 197, 94, 0.14);
+}
+.mv-e em {
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #16a34a;
+  white-space: nowrap;
+}
+.mv-e.mv-gol b {
+  color: #16a34a;
+}
