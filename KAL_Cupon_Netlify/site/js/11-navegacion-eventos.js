@@ -275,6 +275,7 @@ $("clearBtn").addEventListener("click", () => {
   $("couponType").value = "auto";
   $("couponHouse").value = "";
   $("autoStakeTx").checked = false;
+  if (typeof bonoReset === "function") bonoReset();
   renderPreview();
   renderLogos();
   save();
@@ -681,6 +682,7 @@ document.body.addEventListener("click", (e) => {
       renderConfidencePicker();
       if (typeof loadDraftTags === "function") loadDraftTags(c.tags);
       $("autoStakeTx").checked = !!c.stakeTxId;
+      if (typeof bonoCargar === "function") bonoCargar(c);
       draftDuplicateCount = 0;
       renderPreview();
       go("new");

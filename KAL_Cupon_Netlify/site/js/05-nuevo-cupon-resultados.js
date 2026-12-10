@@ -226,9 +226,14 @@ function saveCoupon() {
     )
       return;
   }
-  const stake = Number($("stake").value) || 0,
+  // V90 · Cupón de bono: el monto no sale del bank (apuesta 0) y, si gana, solo cuenta la ganancia que pusiste.
+  const esBono = !!$("esBono")?.checked,
+    montoEscrito = Number($("stake").value) || 0,
+    stake = esBono ? 0 : montoEscrito,
     odds = Number($("totalOdds").value) || 0,
-    payout = Number($("payout").value) || (stake && odds ? stake * odds : 0);
+    payout = esBono
+      ? Math.max(0, Number($("bonoGanancia")?.value) || 0)
+      : Number($("payout").value) || (stake && odds ? stake * odds : 0);
   let type = $("couponType").value;
   if (type === "auto") type = allMarkets > 1 ? "parlay" : "simple";
   draftSelections.forEach(rememberFixtureCrests);
@@ -257,6 +262,8 @@ function saveCoupon() {
     reason: $("couponReason").value.trim().slice(0, 140),
     tags: typeof currentDraftTags === "function" ? currentDraftTags() : existing?.tags || [],
     fixtures: JSON.parse(JSON.stringify(draftSelections)),
+    esBono: esBono || undefined,
+    bonoMonto: esBono ? montoEscrito : undefined,
   };
   const analysisAttached = typeof attachPendingAnalysis === "function" && attachPendingAnalysis(c);
   pushCouponAction(
@@ -266,8 +273,8 @@ function saveCoupon() {
   );
   if (existing) db.coupons = db.coupons.map((x) => (x.id === existing.id ? c : x));
   else db.coupons.unshift(c);
-  const autoStakeMissing = $("autoStakeTx").checked && stake > 0 && !c.houseId;
-  syncAutoStakeTransaction(c, $("autoStakeTx").checked);
+  const autoStakeMissing = !esBono && $("autoStakeTx").checked && stake > 0 && !c.houseId;
+  syncAutoStakeTransaction(c, !esBono && $("autoStakeTx").checked);
   if (!save()) {
     if (existing) {
       db.coupons = db.coupons.map((x) => (x.id === c.id ? before : x));
@@ -298,6 +305,7 @@ function saveCoupon() {
   if (typeof resetDraftTags === "function") resetDraftTags();
   clearSlipHint();
   $("autoStakeTx").checked = false;
+  if (typeof bonoReset === "function") bonoReset();
   draftSelections = [];
   renderPreview();
   renderLogos();

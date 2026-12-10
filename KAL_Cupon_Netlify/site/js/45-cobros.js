@@ -20,7 +20,8 @@ function syncPayoutTransactions() {
     nuevos = [];
   let changed = false;
   db.coupons.forEach((c) => {
-    if (!c.stakeTxId || !c.houseId || !houses.has(c.houseId)) return;
+    // V90 · Un cupón de bono no restó nada, pero si gana su ganancia sí entra a la casa.
+    if ((!c.stakeTxId && !c.esBono) || !c.houseId || !houses.has(c.houseId)) return;
     const want = Math.round(payoutTarget(c) * 100) / 100,
       id = payoutTxId(c);
     let tx = db.transactions.find((t) => t.id === id);
@@ -41,7 +42,12 @@ function syncPayoutTransactions() {
       if (want > 0 && !(tx.delta > 0)) nuevos.push({ c, want });
       tx.delta = want;
       tx.houseId = c.houseId;
-      tx.note = (want ? "Cobro del cupón: " : "Cobro anulado (resultado corregido): ") + (c.name || "Cupón");
+      tx.note =
+        (want
+          ? c.esBono
+            ? "🎁 Ganancia del bono: "
+            : "Cobro del cupón: "
+          : "Cobro anulado (resultado corregido): ") + (c.name || "Cupón");
       tx.date = new Date().toISOString();
       changed = true;
     }

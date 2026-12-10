@@ -715,7 +715,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "89");
+        localStorage.setItem("kal_version_vista", "90");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -12311,7 +12311,7 @@ section(
   await ctx.close();
 }
 
-section("70. V89 · 📡 Radar en vivo en Inicio: cuánto lleva contra cuánto necesita");
+section("70. V89/V90 · 📡 Radar en vivo: pantalla aparte, plegable, con escudos y por equipo");
 {
   const p2 = (n) => String(n).padStart(2, "0"),
     dia = (d) => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()),
@@ -12347,6 +12347,7 @@ section("70. V89 · 📡 Radar en vivo en Inicio: cuánto lleva contra cuánto n
           mk("Total de córners", "Más de 8.5"),
           mk("Total de tarjetas", "Menos de 3.5"),
           mk("Remates a Puerta (Kylian Mbappe (RMD))", "Más de 1.5"),
+          mk("Total de córners - Radar FC", "Más de 3.5"),
           mk("1X2", "Radar FC"),
         ]),
         fx("r2", "Futuro FC", "Otro FC", k1, [mk("Total de córners", "Más de 7.5")]),
@@ -12356,81 +12357,241 @@ section("70. V89 · 📡 Radar en vivo en Inicio: cuánto lleva contra cuánto n
   };
   const { ctx, page } = await open(db0);
   const res = await page.evaluate(() => {
-    const fk = fixtureKey(db.coupons[0].fixtures[0]);
+    const fk = fixtureKey(db.coupons[0].fixtures[0]),
+      mb = playerKeyOf("Kylian Mbappe");
     db.stats = db.stats || {};
     db.stats[fk] = {
       goals: 1,
       corners: 8,
       cards: 3,
-      teams: { home: { goals: 1 }, away: { goals: 0 } },
-      players: { [playerKeyOf("Kylian Mbappe")]: { onTarget: 1, shots: 2 } },
+      teams: { home: { goals: 1, corners: 2 }, away: { goals: 0, corners: 6 } },
+      players: { [mb]: { onTarget: 1, shots: 2 } },
+      sides: { [mb]: "away" },
       auto: {},
     };
     go("home");
     renderAll();
-    const r = document.querySelector("#homePro .rd-radar");
-    const filas = [...(r?.querySelectorAll(".rd-fila") || [])].map((x) => ({
-      t: x.querySelector(".rd-txt b").textContent,
-      n: x.querySelector(".rd-num").textContent,
-      e: x.querySelector(".rd-est").textContent,
-      c: x.className,
-    }));
     const orden = [...document.querySelectorAll("#homePro > section")].map((s) => s.className.split(" ")[0]);
+    const linea = document.querySelector("#homePro .rd-resumen")?.innerText.replace(/\s+/g, " ").trim();
+    const grande = !!document.querySelector("#homePro .rd-card, #homePro .rd-fila");
+    go("radar");
+    const v = document.querySelector("#view-radar");
+    const card = v.querySelector(".rd-card");
+    const grupos = [...(card?.querySelectorAll(".rd-grupo") || [])].map((gr) => ({
+      t: gr.querySelector("h4").innerText.replace(/\s+/g, " ").trim(),
+      crest: !!gr.querySelector("h4 .team-crest, h4 .team-fallback"),
+      filas: [...gr.querySelectorAll(".rd-fila")].map(
+        (x) =>
+          x.querySelector(".rd-txt b").textContent +
+          " " +
+          x.querySelector(".rd-num").textContent +
+          " " +
+          x.querySelector(".rd-est").textContent,
+      ),
+    }));
     return {
-      hay: !!r,
-      partidos: r?.querySelectorAll(".rd-partido").length,
-      cab: r?.querySelector(".rd-cab")?.textContent.replace(/\s+/g, " ").trim(),
-      abre: !!r?.querySelector(".rd-cab[data-open-saved-match]"),
-      filas,
       orden,
+      linea,
+      grande,
+      tarjetas: v.querySelectorAll(".rd-card").length,
+      abierta: card?.classList.contains("is-open"),
+      escudos: card?.querySelectorAll(".rd-head .team-crest, .rd-head .team-fallback").length,
+      cab: card?.querySelector(".rd-head")?.innerText.replace(/\s+/g, " ").trim(),
+      chips: card?.querySelector(".rd-chips")?.innerText.replace(/\s+/g, " ").trim(),
+      abre: !!card?.querySelector(".rd-ficha[data-open-saved-match]"),
+      grupos,
       ms: db.coupons.flatMap((c) => c.fixtures.flatMap((f) => f.markets.map((m) => m.settlement))),
     };
   });
   check(
-    "solo partidos en juego (el de dentro de 5 h no sale) y una sola vez cada línea aunque esté en dos cupones",
-    res.hay && res.partidos === 1 && res.filas.length === 3 && !/Futuro/.test(res.cab) && res.abre,
+    "Inicio: una sola línea «📡 Radar en vivo · 1 partido · 🔥 2 · ⚠️ 1 · Ver ›», debajo de «Tus partidos» y antes de los ganados",
+    /Radar en vivo 1 partido 🔥 2 ⚠️ 1 Ver/.test(res.linea) &&
+      !res.grande &&
+      res.orden.indexOf("rd-inicio") === res.orden.indexOf("hp-carousel-wrap") + 1 &&
+      res.orden.indexOf("hp-ganados") > res.orden.indexOf("rd-inicio"),
+    JSON.stringify({ linea: res.linea, orden: res.orden }),
+  );
+  check(
+    "pantalla aparte: solo el partido en juego (no el de dentro de 5 h), con los dos escudos, marcador y chips",
+    res.tarjetas === 1 &&
+      res.abierta &&
+      res.escudos === 2 &&
+      /Radar FC 1 – 0/.test(res.cab) &&
+      /4 mercados 🔥 2 a punto ⚠️ 1 al límite/.test(res.chips) &&
+      res.abre,
     JSON.stringify(res),
   );
   check(
-    "córners 8/9 → 🔥 falta 1 · remates a puerta de Mbappé 1/2 → 🔥 falta 1 · tarjetas 3/≤3 → ⚠️ al límite (sin 1X2)",
-    res.filas.some((f) => f.t === "Córners" && f.n === "8/9" && /falta 1/.test(f.e) && /is-hot/.test(f.c)) &&
-      res.filas.some(
-        (f) => /^Remates a puerta · Kylian Mbappe/.test(f.t) && f.n === "1/2" && /falta 1/.test(f.e),
-      ) &&
-      res.filas.some(
-        (f) => f.t === "Tarjetas" && f.n === "3/≤3" && /al límite/.test(f.e) && /is-warn/.test(f.c),
-      ) &&
-      res.filas[res.filas.length - 1].t === "Tarjetas" &&
-      /Radar FC 1–0 Rival FC/.test(res.cab),
-    JSON.stringify(res.filas) + " " + res.cab,
-  );
-  check(
-    "va justo debajo de «Tus partidos» y antes del resumen de ganados de hoy; no cambia ningún mercado",
-    res.orden.indexOf("rd-radar") === res.orden.indexOf("hp-carousel-wrap") + 1 &&
-      res.orden.indexOf("hp-ganados") > res.orden.indexOf("rd-radar") &&
+    "por grupos: ⚽ Partido (córners 8/9 🔥, tarjetas 3/≤3 ⚠️), Radar FC con su escudo (sus córners 2/4) y Rival FC con Mbappé 1/2 🔥",
+    res.grupos.length === 3 &&
+      /Partido/.test(res.grupos[0].t) &&
+      res.grupos[0].filas.some((f) => /^Córners 8\/9 🔥 falta 1/.test(f)) &&
+      /^Tarjetas 3\/≤3 ⚠️ al límite/.test(res.grupos[0].filas.at(-1)) &&
+      /Radar FC/.test(res.grupos[1].t) &&
+      res.grupos[1].crest &&
+      /^Córners 2\/4 falta 2/.test(res.grupos[1].filas[0]) &&
+      /Rival FC/.test(res.grupos[2].t) &&
+      /^Remates a puerta · Kylian Mbappe 1\/2 🔥 falta 1/.test(res.grupos[2].filas[0]) &&
       res.ms.every((s) => s === "pending"),
-    JSON.stringify(res.orden),
+    JSON.stringify(res.grupos),
+  );
+  const plegar = await page.evaluate(() => {
+    document.querySelector("#view-radar [data-rd-toggle]").click();
+    const cerrada = !document.querySelector("#view-radar .rd-card").classList.contains("is-open");
+    renderAll();
+    const sigue = !document.querySelector("#view-radar .rd-card").classList.contains("is-open");
+    document.querySelector('#view-radar [data-rd-todos="1"]').click();
+    return {
+      cerrada,
+      sigue,
+      abierta: document.querySelector("#view-radar .rd-card").classList.contains("is-open"),
+    };
+  });
+  check(
+    "plegable: se cierra al tocarla, sigue cerrada al actualizarse y «Abrir todos» la abre",
+    plegar.cerrada && plegar.sigue && plegar.abierta,
+    JSON.stringify(plegar),
   );
   const sinVivo = await page.evaluate(() => {
     db.coupons.forEach((c) => c.fixtures.forEach((f) => f.markets.forEach((m) => (m.settlement = "won"))));
     renderAll();
-    const hay = !!document.querySelector(".rd-radar");
+    const hay = !!document.querySelector(".rd-card"),
+      vacio = /Ningún partido tuyo en juego/.test(document.querySelector("#view-radar").innerText);
+    go("home");
+    const linea = !!document.querySelector(".rd-inicio");
     db.coupons.forEach((c) =>
       c.fixtures.forEach((f) => f.markets.forEach((m) => (m.settlement = "pending"))),
     );
     renderAll();
-    return hay;
+    go("radar");
+    return { hay, vacio, linea };
   });
-  check("sin mercados pendientes en juego, el radar no aparece", sinVivo === false);
-  await tap(page, "[data-rd-sync]");
+  check(
+    "sin mercados pendientes en juego: no hay tarjetas, la pantalla lo dice y en Inicio no sale la línea",
+    !sinVivo.hay && sinVivo.vacio && !sinVivo.linea,
+    JSON.stringify(sinVivo),
+  );
+  await tap(page, "#view-radar [data-rd-sync]");
   await page.waitForFunction(
-    () => !rdBusy && !!document.querySelector("[data-rd-sync]:not([disabled])"),
+    () => !rdBusy && !!document.querySelector("#view-radar [data-rd-sync]:not([disabled])"),
     null,
-    {
-      timeout: 15000,
-    },
+    { timeout: 15000 },
   );
   check("«🔄 Actualizar todo» pide a ESPN solo los partidos en juego y vuelve a quedar listo", true);
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("71. V90 · 🎁 Cupón de bono: no se resta del bank; si gana, suma solo la ganancia que pusiste");
+{
+  const { ctx, page } = await open(baseDb());
+  const res = await page.evaluate(() => {
+    const out = {};
+    const antes = housesTotal(),
+      txAntes = db.transactions.length;
+    const llenar = (nombre, monto, cuota) => {
+      go("new");
+      draftSelections = [
+        {
+          id: "b" + nombre,
+          home: "Bono FC",
+          away: "Rival " + nombre,
+          competition: "Prueba",
+          dateISO: "2026-12-20",
+          time: "12:00",
+          markets: [{ market: "1x2", pick: "Bono FC", odd: String(cuota), settlement: "pending" }],
+        },
+      ];
+      $("couponName").value = nombre;
+      $("couponHouse").value = "h1";
+      $("stake").value = String(monto);
+      $("totalOdds").value = String(cuota);
+      $("autoStakeTx").checked = true;
+      const b = $("esBono");
+      b.checked = true;
+      b.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    llenar("Bono gana", 50, 3);
+    out.caja = !$("bonoBox").hidden;
+    out.autoApagado = $("autoStakeTx").disabled && !$("autoStakeTx").checked;
+    out.sugerida = $("bonoGanancia").value;
+    const g = $("bonoGanancia");
+    g.value = "60";
+    g.dispatchEvent(new Event("input", { bubbles: true }));
+    saveCoupon();
+    const c1 = db.coupons.find((c) => c.name === "Bono gana");
+    out.c1 = {
+      stake: c1.stake,
+      bonoMonto: c1.bonoMonto,
+      payout: c1.payout,
+      esBono: c1.esBono,
+      tx: c1.stakeTxId,
+    };
+    out.limpio = !$("esBono").checked && $("bonoBox").hidden && !$("autoStakeTx").disabled;
+    out.bankAlGuardar = housesTotal() - antes;
+    out.txAlGuardar = db.transactions.length - txAntes;
+    llenar("Bono pierde", 40, 2);
+    saveCoupon();
+    const c2 = db.coupons.find((c) => c.name === "Bono pierde");
+    c1.fixtures[0].markets[0].settlement = "won";
+    c2.fixtures[0].markets[0].settlement = "lost";
+    renderAll();
+    out.bankFinal = housesTotal() - antes;
+    out.net = [calcCoupon(c1).net, calcCoupon(c2).net];
+    out.cobro = db.transactions.find((t) => t.couponId === c1.id)?.note;
+    out.cobro2 = db.transactions.filter((t) => t.couponId === c2.id && t.delta).length;
+    couponFilter = "won";
+    go("saved");
+    renderCoupons();
+    const card = document.querySelector('.saved-coupon[data-coupon-id="' + c1.id + '"]');
+    out.tag = card?.querySelector(".bono-tag")?.textContent;
+    out.metrica = card?.querySelector(".saved-metrics span")?.textContent;
+    document.querySelector('[data-detail="' + c1.id + '"]').click();
+    out.editar = {
+      bono: $("esBono").checked,
+      monto: $("stake").value,
+      gan: $("bonoGanancia").value,
+      caja: !$("bonoBox").hidden,
+    };
+    return out;
+  });
+  check(
+    "al marcar 🎁: aparece la ganancia del bono (propuesta 50 × 3 − 50 = 100) y se apaga «Registrar en el balance»",
+    res.caja && res.autoApagado && res.sugerida === "100",
+    JSON.stringify(res),
+  );
+  check(
+    "al guardar: no se resta nada de la casa (apuesta 0, bono 50 aparte, ganancia 60) y el formulario queda limpio",
+    res.c1.stake === 0 &&
+      res.c1.bonoMonto === 50 &&
+      res.c1.payout === 60 &&
+      res.c1.esBono === true &&
+      !res.c1.tx &&
+      res.bankAlGuardar === 0 &&
+      res.txAlGuardar === 0 &&
+      res.limpio,
+    JSON.stringify(res),
+  );
+  check(
+    "ganado → se suma solo la ganancia (+60) a la casa; perdido → el bank queda igual (neto 0)",
+    res.bankFinal === 60 &&
+      res.net[0] === 60 &&
+      res.net[1] === 0 &&
+      /Ganancia del bono/.test(res.cobro) &&
+      res.cobro2 === 0,
+    JSON.stringify(res),
+  );
+  check(
+    "en Mis cupones se ve 🎁 Bono L 50 y «gana hasta L 60»; al editar vuelve con el bono marcado y su ganancia",
+    /no afecta el bank/.test(res.tag) &&
+      /60/.test(res.tag) &&
+      /🎁 Bono\s*L\s?50/.test(res.metrica) &&
+      res.editar.bono &&
+      res.editar.monto === "50" &&
+      res.editar.gan === "60" &&
+      res.editar.caja,
+    JSON.stringify({ tag: res.tag, m: res.metrica, e: res.editar }),
+  );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

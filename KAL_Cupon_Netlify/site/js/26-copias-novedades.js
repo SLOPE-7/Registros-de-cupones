@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "89";
+const APP_VERSION = "90";
 const NOVEDADES = [
+  {
+    v: "90",
+    titulo: "📡 Radar aparte y 🎁 cupones de bono",
+    items: [
+      "El radar ahora tiene su propia pantalla (Más → 📡 Radar en vivo). En Inicio queda una sola línea que la abre.",
+      "Cada partido es una tarjeta plegable con los escudos, el marcador y el minuto. Por dentro: ⚽ Partido (totales) y cada equipo con su escudo, sus mercados y sus jugadores.",
+      "Al registrar un cupón: «🎁 Cupón de bono». El monto del bono no se resta de tu bank.",
+      "Escribe la ganancia que paga el bono (su límite). Si gana, solo esa ganancia se suma a la casa; si pierde, tu bank queda igual.",
+    ],
+  },
   {
     v: "89",
     titulo: "📡 Radar en vivo",

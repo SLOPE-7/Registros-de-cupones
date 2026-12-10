@@ -1087,3 +1087,13 @@ VERSIÓN 89 — 📡 RADAR EN VIVO (site/js/66-radar.js)
 - Lee el marcador de cada partido (db.stats o el contador propio): no hace pedidos solo. «🔄 Actualizar todo» llama a
   mvSync (ESPN gratis) solo para esos partidos, uno tras otro. No cambia ningún mercado por sí mismo.
 - Si no hay partidos en juego con mercados de línea pendientes, el bloque no aparece.
+
+VERSIÓN 90 — RADAR APARTE Y CUPÓN DE BONO (site/js/66-radar.js, site/js/67-bono.js, 05, 11, 45)
+- 📡 Radar: pantalla propia (Más → Radar en vivo, vista "radar"). En Inicio queda una línea con partidos, 🔥 y ⚠️.
+  Cada partido es una tarjeta plegable (escudos, marcador, minuto, chips). Dentro: ⚽ Partido (totales), el local con
+  su escudo (sus mercados y jugadores), el visitante igual; jugadores sin equipo conocido van aparte. El estado
+  abierto/cerrado se recuerda mientras la app está abierta; «Abrir todos / Cerrar todos».
+- 🎁 Cupón de bono: casilla al registrar. Se guarda con stake 0, esBono y bonoMonto (monto real del bono); payout =
+  «Ganancia que paga el bono» (se propone monto × cuota − monto y se edita al límite del bono). No crea débito.
+  Si gana, 45-cobros.js suma esa ganancia a la casa («🎁 Ganancia del bono»); si pierde, neto 0. Los cupones
+  existentes no cambian.
