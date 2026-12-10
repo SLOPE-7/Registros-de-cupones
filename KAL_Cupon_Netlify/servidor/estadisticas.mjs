@@ -5,7 +5,7 @@
 // Responde { disponible:false, motivo } si no se encuentra o { disponible:true, final, local, visitante, … }.
 // "local" y "visitante" siguen el orden que mandó la app (si ESPN los tiene al revés, se voltean).
 // Un partido terminado no cambia: se guarda para siempre en el almacén (si hay) y no se vuelve a pedir.
-import { findMatch } from "../cloudflare/datos-partido.mjs";
+import { findMatch, nameScore } from "../cloudflare/datos-partido.mjs";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/";
 const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -192,11 +192,24 @@ export async function buscarEspn(home, away, date, fetchImpl = fetch) {
   let mejor = null;
   for (const n of [0, 1, -1]) {
     const dia = await delDia(ymd(date, n), fetchImpl);
-    const m = findMatch(dia, home, away);
+    const m = findMatch(dia, home, away) || unSoloEquipo(dia, home, away);
     if (m && (!mejor || m.sc > mejor.sc)) mejor = m;
     if (mejor?.sc >= 0.75) break;
   }
   return mejor && mejor.sc >= 0.5 ? mejor : null;
+}
+// V91 · Respaldo: un equipo tiene el nombre idéntico y es su único partido del día, aunque el rival esté escrito
+// muy distinto («Hapoel Beer Sheva FC» / «Hapoel Be'er»). Puntúa justo 0.5: cualquier parecido de los dos gana.
+export function unSoloEquipo(dia, home, away) {
+  const hits = [];
+  // El rival tiene que compartir al menos una palabra («Hapoel»): «Real Madrid» nunca se vuelve «Hapoel Be'er».
+  const par = (a, b, c, d) =>
+    (nameScore(a, c) === 1 && nameScore(b, d) > 0) || (nameScore(b, d) === 1 && nameScore(a, c) > 0);
+  for (const m of dia || []) {
+    if (par(home, away, m.homeTeam, m.awayTeam)) hits.push({ m, swapped: false });
+    else if (par(home, away, m.awayTeam, m.homeTeam)) hits.push({ m, swapped: true });
+  }
+  return hits.length === 1 ? { ...hits[0], sc: 0.5, unSolo: true } : null;
 }
 
 export async function estadisticas(request, { store, fetchImpl = fetch } = {}) {

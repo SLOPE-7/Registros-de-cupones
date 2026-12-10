@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "90";
+const APP_VERSION = "91";
 const NOVEDADES = [
+  {
+    v: "91",
+    titulo: "🔎 Partidos que no se actualizaban",
+    items: [
+      "Arreglado: ESPN no encontraba equipos con apóstrofo o letras como ø («Hapoel Beer Sheva» ↔ «Hapoel Be'er», «FC Copenhague» ↔ «F.C. København»).",
+      "Si un equipo tiene el nombre idéntico y es su único partido del día, ahora se encuentra aunque el rival esté escrito distinto.",
+      "Si ESPN aún no encuentra un partido, el radar lo dice: «🔎 ESPN no lo encuentra · se cuenta a mano».",
+    ],
+  },
   {
     v: "90",
     titulo: "📡 Radar aparte y 🎁 cupones de bono",

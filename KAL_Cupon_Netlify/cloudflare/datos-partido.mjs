@@ -108,9 +108,29 @@ const TOKEN_ALIASES = {
   praga: "prague",
   lisboa: "lisbon",
   milano: "milan",
+  copenhague: "kobenhavn",
+  copenhagen: "kobenhavn",
+};
+// Letras que NFD no separa (antes «København» quedaba «k benhavn»).
+const LETRAS = {
+  ø: "o",
+  Ø: "o",
+  æ: "ae",
+  Æ: "ae",
+  œ: "oe",
+  Œ: "oe",
+  đ: "d",
+  Đ: "d",
+  ł: "l",
+  Ł: "l",
+  ı: "i",
+  þ: "th",
 };
 const limpiar = (v) =>
   String(v || "")
+    .replace(/[øØæÆœŒđĐłŁıþ]/g, (c) => LETRAS[c])
+    // «Be'er», «F.C.»: el apóstrofo y el punto unen, no separan (antes «be er» ya no se parecía a «beer»).
+    .replace(/[.'’`´]/g, "")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()

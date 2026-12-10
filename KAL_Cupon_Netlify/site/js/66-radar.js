@@ -193,6 +193,11 @@ function rdTarjeta({ g, filas }, i) {
     "</span>" +
     (hot ? '<span class="rd-chip is-hot">🔥 ' + hot + " a punto</span>" : "") +
     (warn ? '<span class="rd-chip is-warn">⚠️ ' + warn + " al límite</span>" : "") +
+    (typeof mvNoHallado !== "undefined" && mvNoHallado.has(fk)
+      ? '<span class="rd-chip is-nf" title="' +
+        esc(mvNoHallado.get(fk)) +
+        '">🔎 ESPN no lo encuentra · se cuenta a mano</span>'
+      : "") +
     '<button type="button" class="rd-ficha" ' +
     hpOpenAttrs(g) +
     '>Ficha ›</button><i class="rd-fold" aria-hidden="true">▾</i></div><div class="rd-body">' +

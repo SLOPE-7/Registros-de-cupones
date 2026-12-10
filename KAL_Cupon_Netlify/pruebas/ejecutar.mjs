@@ -715,7 +715,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "90");
+        localStorage.setItem("kal_version_vista", "91");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -12478,6 +12478,14 @@ section("70. V89/V90 · 📡 Radar en vivo: pantalla aparte, plegable, con escud
     { timeout: 15000 },
   );
   check("«🔄 Actualizar todo» pide a ESPN solo los partidos en juego y vuelve a quedar listo", true);
+  const nf = await page.evaluate(
+    () => document.querySelector("#view-radar .rd-chip.is-nf")?.textContent || "",
+  );
+  check(
+    "V91 · si ESPN no encuentra el partido, el radar lo dice («🔎 ESPN no lo encuentra · se cuenta a mano»)",
+    /ESPN no lo encuentra/.test(nf),
+    nf,
+  );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }
@@ -12594,6 +12602,49 @@ section("71. V90 · 🎁 Cupón de bono: no se resta del bank; si gana, suma sol
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
+}
+
+section("72. V91 · Nombres de equipos: apóstrofos, letras nórdicas, Copenhague y un solo equipo idéntico");
+{
+  const D = await import(path.join(ROOT, "cloudflare/datos-partido.mjs"));
+  const E = await import(path.join(ROOT, "servidor/estadisticas.mjs"));
+  const T = (name) => ({ name, shortName: name });
+  const dia = [
+    { id: "1", homeTeam: T("Hapoel Be'er"), awayTeam: T("Juventus") },
+    { id: "2", homeTeam: T("F.C. København"), awayTeam: T("FC Lugano") },
+    { id: "3", homeTeam: T("Maccabi Tel Aviv"), awayTeam: T("Real Betis") },
+    { id: "4", homeTeam: T("Stade Rennais"), awayTeam: T("Dinamo Zagreb") },
+  ];
+  const a = D.findMatch(dia, "Hapoel Beer Sheva FC", "Juventus"),
+    b = D.findMatch(dia, "FC Copenhague", "FC Lugano");
+  check(
+    "«Hapoel Beer Sheva FC» ↔ «Hapoel Be'er» y «FC Copenhague» ↔ «F.C. København» (antes no se encontraban)",
+    a?.m.id === "1" &&
+      a.sc >= 0.5 &&
+      b?.m.id === "2" &&
+      b.sc === 1 &&
+      D.normTeam("F.C. København") === D.normTeam("FC Copenhague"),
+    JSON.stringify({ a: a && [a.m.id, a.sc], b: b && [b.m.id, b.sc], n: D.normTeam("F.C. København") }),
+  );
+  const u1 = E.unSoloEquipo(dia, "Maccabi TA", "Real Betis"),
+    u2 = E.unSoloEquipo(dia, "Real Madrid", "Juventus"),
+    u3 = E.unSoloEquipo(
+      dia.concat([{ id: "5", homeTeam: T("Real Betis"), awayTeam: T("Maccabi Haifa") }]),
+      "Maccabi TA",
+      "Real Betis",
+    ),
+    u4 = E.unSoloEquipo(dia, "Real Betis", "Maccabi Tel-Aviv FC");
+  check(
+    "respaldo: un equipo idéntico y su único partido del día vale (0.5), pero el rival debe compartir una palabra y no puede haber dos",
+    u1?.m.id === "3" &&
+      u1.sc === 0.5 &&
+      !u1.swapped &&
+      u2 === null &&
+      u3 === null &&
+      u4?.m.id === "3" &&
+      u4.swapped === true,
+    JSON.stringify({ u1, u2, u3, u4: u4 && [u4.m.id, u4.swapped] }),
+  );
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------

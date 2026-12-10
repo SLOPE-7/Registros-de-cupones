@@ -12,6 +12,8 @@ const MV_AUTO_KEY = "kal_mv_auto", // "0" = sin actualización automática
   MV_CADA = 2 * 60000,
   MV_POR_VUELTA = 4;
 const mvBusy = new Set();
+// V91 · Partidos que ESPN no encontró en la última consulta (fk → motivo). Solo en memoria: se avisa en el radar.
+const mvNoHallado = new Map();
 
 const mvAutoOn = () => {
   try {
@@ -263,6 +265,8 @@ async function mvSync(fk, { manual = false } = {}) {
     );
     const o = await r.json().catch(() => ({}));
     if (!r.ok) throw Error(o.error || "ESPN no respondió.");
+    if (o.disponible) mvNoHallado.delete(fk);
+    else if (o.estado !== "pre" && !o.pendiente) mvNoHallado.set(fk, String(o.motivo || "").slice(0, 160));
     if (!o.disponible) {
       if (manual) toast("ESPN: " + (o.motivo || "no tiene este partido."));
       if (o.estado === "pre") {

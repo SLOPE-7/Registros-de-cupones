@@ -1097,3 +1097,10 @@ VERSIÓN 90 — RADAR APARTE Y CUPÓN DE BONO (site/js/66-radar.js, site/js/67-b
   «Ganancia que paga el bono» (se propone monto × cuota − monto y se edita al límite del bono). No crea débito.
   Si gana, 45-cobros.js suma esa ganancia a la casa («🎁 Ganancia del bono»); si pierde, neto 0. Los cupones
   existentes no cambian.
+
+VERSIÓN 91 — NOMBRES DE EQUIPOS EN ESPN (cloudflare/datos-partido.mjs, servidor/estadisticas.mjs, 64, 66)
+- limpiar(): ø/æ/œ/đ/ł/ı/þ se convierten en letras normales y el apóstrofo y el punto ya no separan palabras
+  («Be'er» → «beer», «F.C.» → «fc»). TOKEN_ALIASES: copenhague/copenhagen → kobenhavn.
+- buscarEspn: respaldo unSoloEquipo() — un equipo con nombre idéntico, su único partido del día y el rival comparte
+  al menos una palabra → se acepta con puntaje 0.5 (cualquier coincidencia normal gana).
+- El cliente recuerda en memoria (mvNoHallado) los partidos que ESPN no encontró y el radar lo muestra.

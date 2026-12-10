@@ -3540,3 +3540,7 @@ body:not([data-view="seguimiento"]) #segBar {
   background: rgba(250, 204, 21, 0.18);
   color: #fde047;
 }
+.rd-chip.is-nf {
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
