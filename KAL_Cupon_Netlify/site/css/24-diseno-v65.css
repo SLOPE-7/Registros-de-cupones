@@ -3721,8 +3721,10 @@ input.mv-switch[type="checkbox"]:focus-visible{outline:2px solid #22c55e;outline
 
 /* V102 · Pestaña «🎟️ Apostado»: cuadro verde ganado, rojo perdido, gris sombreado nulo */
 .ap-link{display:flex;align-items:center;gap:8px;width:100%;margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(127,127,127,.08);color:inherit;font:inherit;text-align:left;cursor:pointer}
-.ap-link>span:first-child{flex:1;min-width:0}
-.ap-link i{font-style:normal;font-size:1.3rem;opacity:.7}
+.ap-link{display:grid;grid-template-columns:1fr auto;row-gap:6px}
+.ap-link>span:first-child{min-width:0}
+.ap-link>.marked-summary{grid-column:1;grid-row:2;display:flex;flex-wrap:wrap;gap:6px}
+.ap-link i{grid-column:2;grid-row:1/3;align-self:center;font-style:normal;font-size:1.3rem;opacity:.7}
 .ap-resumen{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .ap-chip{padding:4px 10px;border-radius:999px;font-size:.82rem;border:1px solid transparent;background:rgba(127,127,127,.14)}
 .ap-chip.is-won{background:rgba(34,197,94,.16);border-color:#22c55e;color:#16a34a}
