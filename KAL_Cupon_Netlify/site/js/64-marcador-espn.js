@@ -184,12 +184,25 @@ function mvMerge(base, o, players, f) {
     if (cambios.length > antes) delete obj.off;
     return p;
   };
-  const subs = mvAutoSubs(st, o, players);
+  const subs = mvAutoSubs(st, o, players),
+    alin = {}; // V96 · titular / banco / entró / salió de tus jugadores (solo lo que ESPN confirma)
   for (const [pk, e] of players) {
     if (!e.lines && !e.tracked) continue;
     const name = e.name || st.players[pk]?.name || pk;
     const obj = (st.players[pk] = st.players[pk] || { onTarget: 0, shots: 0 });
     const p = jugador(obj, name, st.sides[pk] || "");
+    const ap = p || ofFindPlayer(o.jugadores, name);
+    if (ap) {
+      const a = ap.salio ? "salio" : ap.entro ? "entro" : ap.titular ? "titular" : "";
+      if (a) alin[pk] = a;
+    } else if (
+      Array.isArray(o.banco) &&
+      ofFindPlayer(
+        o.banco.map((n) => ({ nombre: n })),
+        name,
+      )
+    )
+      alin[pk] = "banco";
     if (p?.lado && !st.sides[pk]) st.sides[pk] = p.lado;
     if (obj.sub?.name) jugador(obj.sub, obj.sub.name, p?.lado || st.sides[pk] || "");
   }
@@ -201,6 +214,7 @@ function mvMerge(base, o, players, f) {
     periodo: Number(o.periodo) || 0,
     eventos: mvEventos(o),
     tj: mvTarjetas(o),
+    ...(Object.keys(alin).length ? { alin } : {}),
   };
   if (cambios.length || subs.length) st.updatedAt = new Date().toISOString();
   return { st, cambios, menos, goles, subs };

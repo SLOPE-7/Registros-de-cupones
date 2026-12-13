@@ -3637,3 +3637,10 @@ body:not([data-view="seguimiento"]) #segBar {
 #view-settings [data-news-open] {
   margin: 0 0 10px;
 }
+
+/* V96 · Alineación de tus jugadores en el radar */
+.rd-alin{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;font-size:.72rem;font-weight:700;line-height:1.5;white-space:nowrap;background:var(--soft,rgba(127,127,127,.14))}
+.rd-alin.is-tit{color:#16a34a}
+.rd-alin.is-ban{color:#d97706}
+.rd-alin.is-ent{color:#2563eb}
+.rd-alin.is-sal{color:#6b7280}

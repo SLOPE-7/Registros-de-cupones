@@ -72,6 +72,7 @@ function rdFilas(g) {
     }
     out.push({
       grupo,
+      alin: kind?.type === "player" ? db.stats?.[fk]?.espnVivo?.alin?.[kind.playerKey] || "" : "",
       icono: kind?.type === "player" ? (kind.stat === "onTarget" ? "🎯" : "👟") : info.icon,
       texto: rdEtiqueta(info, kind),
       linea: (over ? "Más de " : "Menos de ") + info.line,
@@ -107,6 +108,18 @@ function rdPartidos() {
     .slice(0, RD_MAX_PARTIDOS);
 }
 
+// V96 · Cómo está tu jugador en el partido (solo si ESPN lo confirma; si no, no se dice nada).
+const RD_ALIN = {
+  titular: ["is-tit", "🟢 titular"],
+  banco: ["is-ban", "🪑 en el banco"],
+  entro: ["is-ent", "⬆️ entró"],
+  salio: ["is-sal", "🔁 salió"],
+};
+function rdAlinHtml(a) {
+  const x = RD_ALIN[a];
+  return x ? ' <span class="rd-alin ' + x[0] + '">' + x[1] + "</span>" : "";
+}
+
 function rdFilaHtml(x) {
   const [cls, txt] = rdEstado(x);
   return (
@@ -119,6 +132,7 @@ function rdFilaHtml(x) {
     esc(x.texto) +
     "</b><small>" +
     esc(x.linea) +
+    rdAlinHtml(x.alin) +
     '</small></span><span class="rd-num"><b>' +
     x.v +
     "</b>/" +

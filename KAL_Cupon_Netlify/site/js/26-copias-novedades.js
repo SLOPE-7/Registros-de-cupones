@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "95";
+const APP_VERSION = "96";
 const NOVEDADES = [
+  {
+    v: "96",
+    titulo: "📡 Radar: cómo está tu jugador",
+    items: [
+      "En el radar en vivo, junto a cada jugador de tus mercados: 🟢 titular, 🪑 en el banco, ⬆️ entró o 🔁 salió.",
+      "Solo sale lo que ESPN confirma. Si no lo encuentra, no se dice nada.",
+    ],
+  },
   {
     v: "95",
     titulo: "🔥 Aviso «A punto»",

@@ -717,7 +717,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "95");
+        localStorage.setItem("kal_version_vista", "96");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -12938,6 +12938,92 @@ section("76. V95 · Aviso 🔥 «A punto» cuando a tu «Más de» le falta 1");
     () => AL_TIPOS.some(([k, t]) => k === "punto" && /A punto/.test(t)) && alTipos().punto === true,
   );
   check("en Ajustes → 🔔 Avisos aparece «🔥 A punto» (encendido)", ui, String(ui));
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("77. V96 · Radar: tu jugador 🟢 titular / 🪑 en el banco / ⬆️ entró / 🔁 salió (según ESPN)");
+{
+  const p2 = (n) => String(n).padStart(2, "0"),
+    k0 = new Date(Date.now() - 40 * 60000);
+  const mk = (market, pick) => ({ market, pick, odd: "1.8", settlement: "pending" });
+  const db0 = {
+    ...baseDb(),
+    coupons: [
+      {
+        id: "AL",
+        name: "AL",
+        created: new Date().toISOString(),
+        houseId: "",
+        type: "parlay",
+        stake: 5,
+        odds: 2,
+        payout: 10,
+        fixtures: [
+          {
+            id: "al1",
+            home: "Real Madrid",
+            away: "Getafe",
+            competition: "Prueba",
+            dateISO: k0.getFullYear() + "-" + p2(k0.getMonth() + 1) + "-" + p2(k0.getDate()),
+            time: p2(k0.getHours()) + ":" + p2(k0.getMinutes()),
+            markets: [
+              mk("Remates a Puerta (Kylian Mbappe (RMD))", "Más de 1.5"),
+              mk("Remates a Puerta (Vinicius Junior (RMD))", "Más de 0.5"),
+              mk("Remates a Puerta (Arda Guler (RMD))", "Más de 0.5"),
+              mk("Remates a Puerta (Mauro Arambarri (GET))", "Más de 0.5"),
+              mk("Total de córners", "Más de 8.5"),
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const { ctx, page } = await open(db0);
+  const r = await page.evaluate(() => {
+    const f = db.coupons[0].fixtures[0],
+      fk = fixtureKey(f);
+    db.stats = db.stats || {};
+    const base = { goals: 1, corners: 4, cards: 0, teams: {}, players: {}, sides: {}, auto: {} };
+    const o = {
+      disponible: true,
+      estado: "in",
+      detalle: "40'",
+      local: { goles: 1, corners: 3 },
+      visitante: { goles: 0, corners: 1 },
+      goles: [],
+      eventos: [],
+      jugadores: [
+        { nombre: "Kylian Mbappé", lado: "home", titular: true, tiros: 1, aPuerta: 1 },
+        { nombre: "Arda Güler", lado: "home", entro: true },
+        { nombre: "Mauro Arambarri", lado: "away", titular: true, salio: true },
+      ],
+      banco: ["Vinícius Júnior", "Dani Ceballos"],
+    };
+    const { st } = mvMerge(base, o, statsPlayers(fk), f);
+    db.stats[fk] = st;
+    go("radar");
+    renderAll();
+    const filas = [...document.querySelectorAll("#view-radar .rd-fila")].map((x) =>
+      x.querySelector(".rd-txt").innerText.replace(/\s+/g, " ").trim(),
+    );
+    return { alin: st.espnVivo.alin, filas };
+  });
+  const fila = (n) => r.filas.find((t) => new RegExp(n).test(t)) || "";
+  check(
+    "guarda solo lo que ESPN confirma: Mbappé titular, Vinícius en el banco, Güler entró, Arambarri salió",
+    Object.values(r.alin).sort().join() === "banco,entro,salio,titular",
+    JSON.stringify(r.alin),
+  );
+  check(
+    "el radar lo muestra junto a cada jugador, y nada en los mercados del partido",
+    /🟢 titular/.test(fila("Mbapp")) &&
+      /🪑 en el banco/.test(fila("Vinic")) &&
+      /⬆️ entró/.test(fila("Guler|Güler")) &&
+      /🔁 salió/.test(fila("Arambarri")) &&
+      !/titular|banco|entró|salió/.test(fila("órners")),
+    JSON.stringify(r.filas),
+  );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }
