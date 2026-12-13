@@ -14,7 +14,7 @@ const headers = { "content-type": "application/json; charset=utf-8", "cache-cont
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers });
 const memoria = globalThis.__kalVivo || (globalThis.__kalVivo = new Map());
 
-export const TIPOS = ["alineacion", "ausente", "roja", "cambio", "linea", "oficial", "contra"];
+export const TIPOS = ["alineacion", "ausente", "roja", "cambio", "punto", "linea", "oficial", "contra"];
 const MAX_PARTIDOS = 6;
 const ANTES = 90 * 60000,
   DESPUES = 210 * 60000;
@@ -102,6 +102,7 @@ export function detectar(previo, d, p, tipos = {}) {
     fin: !!ant.fin,
     contra: !!ant.contra,
     cambios: Array.isArray(ant.cambios) ? [...ant.cambios] : [],
+    punto: Array.isArray(ant.punto) ? [...ant.punto] : [],
   };
   const eventos = [];
   // Si la primera vez que se mira el partido ya terminó, solo se da el resultado (no una lluvia de avisos viejos).
@@ -183,6 +184,27 @@ export function detectar(previo, d, p, tipos = {}) {
       else avisar("cambio", `🔁 Entra ${l.jugador} (${ev.min})`, `${nombre} · Tu mercado: ${l.texto}.`);
     }
   }
+  // V95 · 🔥 A punto: a un «Más de» le falta 1 (solo en juego, una vez por línea; no para «marca gol», que empieza así).
+  if (d.estado === "in")
+    for (const l of p.lineas || []) {
+      if (
+        l.dir !== "over" ||
+        l.cat === "jugador" ||
+        !(l.line >= 1) ||
+        nuevo.lin[l.id] ||
+        nuevo.punto.includes(l.id)
+      )
+        continue;
+      const v = valorLinea(d, l);
+      if (v == null || !(v <= l.line && v + 1 > l.line)) continue;
+      nuevo.punto.push(l.id);
+      avisar(
+        "punto",
+        "🔥 A punto · falta 1",
+        `${l.texto}: van ${v}${d.detalle ? " (" + d.detalle + ")" : ""} · ${nombre}`,
+        { mercado: l.id, valor: v },
+      );
+    }
   // Líneas de tus mercados.
   if (jugando)
     for (const l of p.lineas || []) {

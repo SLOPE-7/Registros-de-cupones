@@ -1122,3 +1122,8 @@ VERSIÓN 94 — AJUSTES PLEGABLES Y PESTAÑA DE LA FICHA (site/js/69-ajustes.js,
 - Ajustes: cada h3 de #view-settings .pb y lo que sigue pasa a <details class="set-fold"> (mismos elementos e id).
   Abiertas recordadas en localStorage «kal_ajustes_abiertos» ("*" = todas). scrollIntoView y la 🔔 abren la sección.
 - Ficha: al abrir (o deslizar) a un partido con datos oficiales / final de ESPN, la pestaña inicial es «Final».
+
+VERSIÓN 95 — AVISO «A PUNTO» (servidor/vivo.mjs, site/js/62-alertas.js)
+- Nuevo tipo «punto» en TIPOS y AL_TIPOS (encendido por defecto, se apaga en Ajustes → Avisos).
+- detectar(): con estado "in", a cada línea «Más de» (line ≥ 1, no «marca gol») con valor v ≤ line < v + 1 se avisa
+  una vez (estado nuevo.punto). No marca resultados: solo avisa. Sirve igual para el push del Worker y la app abierta.

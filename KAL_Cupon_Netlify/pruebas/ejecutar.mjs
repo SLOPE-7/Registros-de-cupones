@@ -717,7 +717,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "94");
+        localStorage.setItem("kal_version_vista", "95");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9398,7 +9398,9 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
   // (la imagen real no carga en el entorno de prueba y «onerror» la quita: se lee el HTML que genera la app)
   const foto = await page.evaluate(() => {
     const f = db.coupons.find((c) => c.id === "E").fixtures[0];
-    return [...finalStatsHtml(f).matchAll(/class="fs-ava"[^>]*><b>[^<]*<\/b><img src="([^"]+)"/g)].map((m) => m[1]);
+    return [...finalStatsHtml(f).matchAll(/class="fs-ava"[^>]*><b>[^<]*<\/b><img src="([^"]+)"/g)].map(
+      (m) => m[1],
+    );
   });
   await page.evaluate(() => {
     const d = document.querySelector("[data-fs-more]");
@@ -11114,7 +11116,7 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   }));
   check(
     "🔔 abre Ajustes con los avisos durante el partido (cada tipo se puede apagar), el historial y la nota de cuotas",
-    ui.tipos === 9 &&
+    ui.tipos === 10 /* V95: + 🔥 A punto */ &&
       /Roja para Girona/.test(ui.txt) &&
       /Cambios de cuota: no hay una fuente gratis/.test(ui.txt) &&
       /Última revisión/.test(ui.txt) &&
@@ -12863,6 +12865,79 @@ section("75. V94 · Ajustes plegables y la ficha abre en «🏁 Final» si el pa
       c.sigue === "markets",
     JSON.stringify(c),
   );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("76. V95 · Aviso 🔥 «A punto» cuando a tu «Más de» le falta 1");
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  const d = (cambios = {}) => ({
+    estado: "in",
+    final: false,
+    detalle: "71'",
+    local: { goles: 1, corners: 5, amarillas: 0, rojas: 0 },
+    visitante: { goles: 1, corners: 3, amarillas: 1, rojas: 0 },
+    jugadores: [{ nombre: "Kylian Mbappé", lado: "home", titular: true, tiros: 2 }],
+    banco: [],
+    ...cambios,
+  });
+  const p = {
+    id: "x",
+    home: "Real Madrid",
+    away: "Getafe",
+    lineas: [
+      { id: "g", texto: "Más de 2.5 goles", cat: "goles", dir: "over", line: 2.5 },
+      { id: "c", texto: "Más de 9.5 córners", cat: "córners", dir: "over", line: 9.5 },
+      { id: "u", texto: "Menos de 3.5 tarjetas", cat: "tarjetas", dir: "under", line: 3.5 },
+      {
+        id: "m",
+        texto: "Mbappé: Más de 2.5 remates",
+        cat: "remates",
+        dir: "over",
+        line: 2.5,
+        jugador: "Kylian Mbappe",
+      },
+      { id: "s", texto: "Mbappé marca", cat: "jugador", dir: "over", line: 0, jugador: "Kylian Mbappe" },
+    ],
+  };
+  const ant = { alin: true };
+  const r1 = V.detectar(ant, d(), p, {});
+  const punto = r1.eventos.filter((e) => e.tipo === "punto");
+  check(
+    "en juego avisa 🔥 solo en los «Más de» a 1 (goles 2 de 2.5, remates de Mbappé 2 de 2.5); no córners (8 de 9.5), ni «Menos de», ni «marca»",
+    punto.length === 2 &&
+      punto.some((e) => e.mercado === "g" && /Más de 2\.5 goles: van 2 \(71'\)/.test(e.texto)) &&
+      punto.some((e) => e.mercado === "m" && e.valor === 2) &&
+      /🔥 A punto · falta 1/.test(punto[0].titulo) &&
+      !punto.some((e) => e.resultado),
+    JSON.stringify(r1.eventos),
+  );
+  const r2 = V.detectar(r1.nuevo, d(), p, {});
+  check("no lo repite", !r2.eventos.some((e) => e.tipo === "punto"), JSON.stringify(r2.eventos));
+  const r3 = V.detectar(r1.nuevo, d({ local: { goles: 2, corners: 5, amarillas: 0, rojas: 0 } }), p, {});
+  check(
+    "si luego se cumple, llega el ✅ de siempre (y no otro 🔥)",
+    r3.eventos.some((e) => e.tipo === "linea" && e.mercado === "g" && e.resultado === "won") &&
+      !r3.eventos.some((e) => e.tipo === "punto"),
+    JSON.stringify(r3.eventos),
+  );
+  const pre = V.detectar(ant, d({ estado: "pre" }), p, {}),
+    fin = V.detectar(ant, d({ estado: "post", final: true }), p, {}),
+    apagado = V.detectar(ant, d(), p, { punto: false });
+  check(
+    "no avisa antes del partido, ni si ya terminó, ni si lo apagaste en Ajustes",
+    !pre.eventos.some((e) => e.tipo === "punto") &&
+      !fin.eventos.some((e) => e.tipo === "punto") &&
+      !apagado.eventos.some((e) => e.tipo === "punto") &&
+      V.TIPOS.includes("punto"),
+    JSON.stringify([pre.eventos, fin.eventos, apagado.eventos]),
+  );
+  const { ctx, page } = await open(baseDb());
+  const ui = await page.evaluate(
+    () => AL_TIPOS.some(([k, t]) => k === "punto" && /A punto/.test(t)) && alTipos().punto === true,
+  );
+  check("en Ajustes → 🔔 Avisos aparece «🔥 A punto» (encendido)", ui, String(ui));
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

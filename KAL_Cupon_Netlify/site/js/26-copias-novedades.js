@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "94";
+const APP_VERSION = "95";
 const NOVEDADES = [
+  {
+    v: "95",
+    titulo: "🔥 Aviso «A punto»",
+    items: [
+      "Cuando a un «Más de» tuyo le falta 1 (goles, córners, tarjetas o remates), te llega el aviso «🔥 A punto · falta 1» con cuánto van y el minuto.",
+      "Llega una sola vez por mercado y solo con el partido en juego. Si después se cumple, recibes el ✅ de siempre.",
+      "Se apaga y se enciende en Ajustes → 🔔 Avisos, como los demás.",
+    ],
+  },
   {
     v: "94",
     titulo: "⚙️ Ajustes ordenados y ficha más directa",
