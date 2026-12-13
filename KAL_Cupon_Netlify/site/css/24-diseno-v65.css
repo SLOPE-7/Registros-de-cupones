@@ -3685,15 +3685,14 @@ body:not([data-view="seguimiento"]) #segBar {
 @media(min-width:700px){.el-sheet{align-items:center}.el-box{border-radius:18px}}
 
 /* V101 · Ficha en vivo: barra de ESPN en una fila, minuto a minuto con fotos y franja por equipo */
-.mv-bar{flex-wrap:nowrap;justify-content:space-between}
+.mv-bar{flex-wrap:wrap;justify-content:space-between}
 .mv-bar .mv-hace{margin-left:auto;white-space:nowrap}
 .mv-auto{white-space:nowrap;gap:6px;cursor:pointer}
-.mv-switch{appearance:none;-webkit-appearance:none;width:38px;height:22px;border-radius:999px;background:rgba(127,127,127,.35);position:relative;margin:0;flex:none;cursor:pointer;transition:background .2s}
-.mv-switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
-.mv-switch:checked{background:#22c55e}
-.mv-switch:checked::after{transform:translateX(16px)}
-.mv-switch:focus-visible{outline:2px solid #22c55e;outline-offset:2px}
-@media(max-width:380px){.mv-bar{flex-wrap:wrap}}
+input.mv-switch[type="checkbox"]{appearance:none;-webkit-appearance:none;width:38px;height:22px;border-radius:999px;background:rgba(127,127,127,.35);position:relative;margin:0;flex:none;cursor:pointer;transition:background .2s}
+input.mv-switch[type="checkbox"]::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+input.mv-switch[type="checkbox"]:checked{background:#22c55e}
+input.mv-switch[type="checkbox"]:checked::after{transform:translateX(16px)}
+input.mv-switch[type="checkbox"]:focus-visible{outline:2px solid #22c55e;outline-offset:2px}
 .mv-eventos summary{align-items:center;justify-content:space-between}
 .mv-cnt{display:inline-flex;gap:4px;flex-wrap:wrap}
 .mv-eventos summary .mv-cnt{opacity:1}
