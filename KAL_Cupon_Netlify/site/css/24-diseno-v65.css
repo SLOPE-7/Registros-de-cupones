@@ -3644,3 +3644,16 @@ body:not([data-view="seguimiento"]) #segBar {
 .rd-alin.is-ban{color:#d97706}
 .rd-alin.is-ent{color:#2563eb}
 .rd-alin.is-sal{color:#6b7280}
+
+/* V97 · Resumen de bonos en Casas */
+.bono-resumen{margin:12px 0;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--panel2,rgba(127,127,127,.06))}
+.bono-resumen>summary{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;cursor:pointer;list-style:none;font-weight:700}
+.bono-resumen>summary::-webkit-details-marker{display:none}
+.bono-resumen>summary b{margin-left:auto;font-size:1.1rem}
+.bono-resumen>summary small{width:100%;text-align:right;font-weight:400;opacity:.7}
+.bono-res-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.bono-res-grid span{display:flex;flex-direction:column;padding:6px 8px;border-radius:10px;background:var(--soft,rgba(127,127,127,.1))}
+.bono-res-grid small{opacity:.75;font-size:.72rem}
+.bono-res-casas{list-style:none;margin:6px 0;padding:0}
+.bono-res-casas li{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line)}
+.bono-res-casas li small{opacity:.7;flex:1}

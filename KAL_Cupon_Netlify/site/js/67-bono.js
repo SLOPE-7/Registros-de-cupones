@@ -79,3 +79,98 @@ document.addEventListener("input", (e) => {
   };
 }
 bonoPintar();
+
+// V97 · Resumen de tus bonos en «Casas y balances», aparte del bank: cuántos usaste, ganados, perdidos,
+// pendientes y cuánto te han pagado (en total y por casa). Solo lee tus cupones: no cambia balances.
+function bonoResumen() {
+  const bonos = db.coupons.filter((c) => c.esBono);
+  if (!bonos.length) return null;
+  const tot = { n: 0, won: 0, lost: 0, pending: 0, void: 0, monto: 0, pagado: 0, posible: 0 },
+    casas = new Map();
+  for (const c of bonos) {
+    const r = calcCoupon(c),
+      s = ["won", "lost", "pending", "void"].includes(r.status) ? r.status : "pending",
+      pago = s === "won" ? Number(r.gross) || Number(c.payout) || 0 : 0,
+      k = c.houseId || "",
+      h = casas.get(k) || { n: 0, won: 0, pagado: 0 };
+    tot.n++;
+    tot[s]++;
+    tot.monto += Number(c.bonoMonto) || 0;
+    tot.pagado += pago;
+    if (s === "pending") tot.posible += Number(c.payout) || 0;
+    h.n++;
+    if (s === "won") h.won++;
+    h.pagado += pago;
+    casas.set(k, h);
+  }
+  return { tot, casas };
+}
+function bonoResumenHtml() {
+  const x = bonoResumen();
+  if (!x) return "";
+  const { tot, casas } = x,
+    nombre = (id) => db.houses.find((h) => h.id === id)?.name || "Sin casa",
+    efect = tot.won + tot.lost ? Math.round((tot.won / (tot.won + tot.lost)) * 100) + " %" : "—";
+  return (
+    '<details class="bono-resumen"' +
+    (tot.pending ? " open" : "") +
+    "><summary><span>🎁 Tus bonos</span><b>" +
+    esc(money(tot.pagado)) +
+    '</b><small>cobrado · aparte del bank</small></summary><div class="bono-res-grid">' +
+    [
+      ["Usados", tot.n],
+      ["✅ Ganados", tot.won],
+      ["❌ Perdidos", tot.lost],
+      ["⏳ Pendientes", tot.pending],
+      ["Acierto", efect],
+      ["Monto en bonos", money(tot.monto)],
+    ]
+      .map(([t, v]) => "<span><small>" + t + "</small><b>" + esc(String(v)) + "</b></span>")
+      .join("") +
+    "</div>" +
+    (tot.pending
+      ? '<p class="small muted">Si ganan los pendientes: hasta <b>' +
+        esc(money(tot.posible)) +
+        "</b> más.</p>"
+      : "") +
+    '<ul class="bono-res-casas">' +
+    [...casas]
+      .map(
+        ([id, h]) =>
+          "<li><span>" +
+          esc(nombre(id)) +
+          "</span><small>" +
+          h.n +
+          (h.n === 1 ? " bono" : " bonos") +
+          " · " +
+          h.won +
+          " ganado" +
+          (h.won === 1 ? "" : "s") +
+          "</small><b>" +
+          esc(money(h.pagado)) +
+          "</b></li>",
+      )
+      .join("") +
+    '</ul><p class="small muted">Lo cobrado ya está sumado en el balance de cada casa (solo la ganancia del bono). El monto del bono nunca se restó.</p></details>'
+  );
+}
+{
+  const prev = renderHouses;
+  renderHouses = function () {
+    const out = prev.apply(this, arguments);
+    const bank = document.getElementById("bankTotal");
+    if (bank) {
+      let box = document.getElementById("bonoResumen");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "bonoResumen";
+        bank.insertAdjacentElement("afterend", box);
+      }
+      const abierto = box.querySelector("details")?.open;
+      box.innerHTML = bonoResumenHtml();
+      const d = box.querySelector("details");
+      if (d && abierto != null) d.open = abierto;
+    }
+    return out;
+  };
+}

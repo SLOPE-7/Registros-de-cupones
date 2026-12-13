@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "96";
+const APP_VERSION = "97";
 const NOVEDADES = [
+  {
+    v: "97",
+    titulo: "🎁 Resumen de tus bonos",
+    items: [
+      "En «Casas y balances», debajo del banco: cuántos bonos usaste, ganados, perdidos, pendientes, tu acierto y cuánto te han pagado.",
+      "También por casa, y lo que podrías cobrar si ganan los pendientes. Va aparte del bank: no cambia ningún balance.",
+    ],
+  },
   {
     v: "96",
     titulo: "📡 Radar: cómo está tu jugador",

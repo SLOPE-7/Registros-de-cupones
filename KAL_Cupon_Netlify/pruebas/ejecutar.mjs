@@ -717,7 +717,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "96");
+        localStorage.setItem("kal_version_vista", "97");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -13023,6 +13023,81 @@ section("77. V96 · Radar: tu jugador 🟢 titular / 🪑 en el banco / ⬆️ e
       /🔁 salió/.test(fila("Arambarri")) &&
       !/titular|banco|entró|salió/.test(fila("órners")),
     JSON.stringify(r.filas),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("78. V97 · Resumen de bonos en «Casas y balances»");
+{
+  const bono = (id, houseId, monto, gana, st) => ({
+    id,
+    name: id,
+    created: new Date().toISOString(),
+    houseId,
+    type: "simple",
+    stake: 0,
+    esBono: true,
+    bonoMonto: monto,
+    odds: 3,
+    payout: gana,
+    fixtures: [
+      {
+        id: id + "f",
+        home: "A",
+        away: "B",
+        dateISO: "2026-12-01",
+        time: "12:00",
+        markets: [{ market: "1X2", pick: "A", odd: "3", settlement: st }],
+      },
+    ],
+  });
+  const db0 = baseDb();
+  db0.coupons.push(
+    bono("BO1", "h2", 50, 100, "won"),
+    bono("BO2", "h2", 50, 100, "lost"),
+    bono("BO3", "h1", 20, 40, "pending"),
+  );
+  const { ctx, page } = await open(db0);
+  const r = await page.evaluate(() => {
+    const antes = JSON.stringify([db.houses, db.transactions]);
+    go("houses");
+    renderAll();
+    const box = document.querySelector("#bonoResumen .bono-resumen");
+    const r = {
+      despuesDeBank: document.getElementById("bankTotal").nextElementSibling?.id,
+      txt: box?.innerText.replace(/\s+/g, " ").trim(),
+      abierto: box?.open,
+      casas: [...document.querySelectorAll(".bono-res-casas li")].map((li) =>
+        li.innerText.replace(/\s+/g, " "),
+      ),
+      igual: antes === JSON.stringify([db.houses, db.transactions]),
+    };
+    db.coupons = db.coupons.filter((c) => !c.esBono);
+    renderAll();
+    r.sinBonos = document.getElementById("bonoResumen")?.innerHTML === "";
+    return r;
+  });
+  check(
+    "muestra usados 3, ganados 1, perdidos 1, pendientes 1, acierto 50 %, cobrado L 100 y lo posible de los pendientes",
+    r.despuesDeBank === "bonoResumen" &&
+      /Usados 3/.test(r.txt) &&
+      /Ganados 1/.test(r.txt) &&
+      /Perdidos 1/.test(r.txt) &&
+      /Pendientes 1/.test(r.txt) &&
+      /Acierto 50 %/.test(r.txt) &&
+      /Tus bonos L ?100/.test(r.txt) &&
+      /hasta L ?40/.test(r.txt) &&
+      r.abierto === true,
+    JSON.stringify(r),
+  );
+  check(
+    "por casa (Doradobet: 2 bonos, 1 ganado, L 100; Hondubet: 1 bono) y no toca ningún balance; sin bonos no sale",
+    r.casas.some((t) => /Doradobet 2 bonos · 1 ganado L ?100/.test(t)) &&
+      r.casas.some((t) => /Hondubet 1 bono · 0 ganados/.test(t)) &&
+      r.igual &&
+      r.sinBonos,
+    JSON.stringify(r.casas),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

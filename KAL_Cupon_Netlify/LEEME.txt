@@ -1132,3 +1132,7 @@ VERSIÓN 96 — ALINEACIÓN EN EL RADAR (site/js/64-marcador-espn.js, 66-radar.j
 - mvMerge guarda en st.espnVivo.alin { playerKey: "titular"|"banco"|"entro"|"salio" } con los datos de ESPN
   (jugadores[].titular/entro/salio y la lista banco). Un jugador que no aparece no se marca.
 - rdFilas añade alin a las filas de jugador y rdFilaHtml pinta la etiqueta (.rd-alin).
+
+VERSIÓN 97 — RESUMEN DE BONOS (site/js/67-bono.js, css/24-diseno-v65.css)
+- renderHouses envuelto: #bonoResumen tras #bankTotal con <details class="bono-resumen"> (solo si hay cupones esBono).
+  Cuenta por estado de calcCoupon; cobrado = gross del ganado (o payout). Por casa. Solo lectura.
