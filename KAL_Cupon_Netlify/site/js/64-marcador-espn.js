@@ -82,6 +82,25 @@ function mvEventos(o) {
     }));
   return [...goles, ...otros].sort((a, b) => mvMin(a.min) - mvMin(b.min)).slice(0, 60);
 }
+// V101 · Fotos de ESPN de quienes salen en el minuto a minuto y de tus jugadores (solo enlaces de ESPN).
+function mvFotosDe(o) {
+  const nombres = new Set();
+  for (const g of o.goles || []) if (g.jugador) nombres.add(g.jugador);
+  for (const e of o.eventos || []) {
+    if (e.jugador) nombres.add(e.jugador);
+    if (e.sale) nombres.add(e.sale);
+  }
+  const out = {};
+  let n = 0;
+  for (const j of o.jugadores || []) {
+    if (n >= 50 || !j?.nombre || !/^https:\/\/a\.espncdn\.com\//.test(j.foto || "")) continue;
+    if (!nombres.has(j.nombre) && ![...nombres].some((x) => ofFindPlayer([{ nombre: j.nombre }], x)))
+      continue;
+    out[String(j.nombre).slice(0, 60)] = String(j.foto).slice(0, 300);
+    n++;
+  }
+  return n ? out : null;
+}
 // Amarillas y rojas de cada equipo por separado (el marcador cuenta la roja como 2).
 function mvTarjetas(o) {
   const t = (x) => [ofNum(x?.amarillas), ofNum(x?.rojas)];
@@ -215,6 +234,7 @@ function mvMerge(base, o, players, f) {
     eventos: mvEventos(o),
     tj: mvTarjetas(o),
     ...(Object.keys(alin).length ? { alin } : {}),
+    ...(mvFotosDe(o) ? { fotos: mvFotosDe(o) } : {}),
   };
   if (cambios.length || subs.length) st.updatedAt = new Date().toISOString();
   return { st, cambios, menos, goles, subs };
@@ -324,6 +344,14 @@ async function mvSync(fk, { manual = false } = {}) {
     db.stats = db.stats || {};
     const { st, cambios, menos, goles, subs } = mvMerge(db.stats[fk], o, statsPlayers(fk), f);
     db.stats[fk] = st;
+    if (!mvFotosHechas.has(fk) && Array.isArray(o.jugadores) && typeof ofSavePhotos === "function") {
+      mvFotosHechas.add(fk);
+      ofSavePhotos(
+        fk,
+        f,
+        o.jugadores.map((j) => ({ n: j.nombre, l: j.lado, f: j.foto })),
+      ).catch(() => {});
+    }
     const reloj = mvReloj(st.espnVivo)?.t || o.detalle || "";
     if (subs.length) mvAvisarSubs(subs);
     if (goles.length) {
@@ -407,22 +435,16 @@ function mvBarHtml(f) {
   const fk = fixtureKey(f),
     st = db.stats?.[fk];
   if (st?.oficial || (!mvEnVentana(f) && !st?.espnVivo)) return "";
-  const r = mvReloj(st?.espnVivo),
-    E = esc(fk);
+  // V101: el minuto ya está grande arriba; aquí solo cuándo llegó el último dato.
+  const E = esc(fk);
   return (
-    '<div class="mv-bar"><span class="mv-reloj" data-mv-reloj="' +
-    E +
-    '"' +
-    (r ? "" : " hidden") +
-    ">" +
-    (r ? (r.vivo ? "🔴 " : "🏁 ") + esc(r.t) : "") +
-    '</span><button type="button" class="btn sm mv-btn" data-mv-sync="' +
+    '<div class="mv-bar"><button type="button" class="btn sm mv-btn" data-mv-sync="' +
     E +
     '"' +
     (mvBusy.has(fk) ? " disabled" : "") +
     ">" +
     (mvBusy.has(fk) ? "Buscando en ESPN…" : "🔄 Actualizar con ESPN") +
-    '</button><label class="mv-auto"><input type="checkbox" data-mv-auto' +
+    '</button><label class="mv-auto"><input type="checkbox" role="switch" class="mv-switch" data-mv-auto' +
     (mvAutoOn() ? " checked" : "") +
     "> Auto cada 2 min</label>" +
     (st?.espnVivo?.at
@@ -433,6 +455,49 @@ function mvBarHtml(f) {
 }
 
 // V87 · «⏱️ Minuto a minuto»: goles, amarillas, rojas y cambios; tus jugadores resaltados.
+const mvFotosHechas = new Set();
+// V101 · Minuto a minuto rediseñado: lo último arriba, contadores en etiquetas, franja del color del equipo,
+// foto del jugador (ESPN; si no hay, sus iniciales), cambios en dos líneas (⬆️ entra / ⬇️ sale), ⭐ en los tuyos.
+// Muestra los últimos 6 con «Ver todo» y el filtro «Solo mis jugadores».
+const mvVerTodo = new Set(),
+  mvSoloMios = new Set();
+const MV_CORTE = 6;
+function mvIniciales(n) {
+  return String(n || "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+}
+// Las iniciales van en un atributo (se pintan con CSS): así el texto de la fila es solo el minuto y el nombre.
+function mvAva(url, name) {
+  return (
+    '<span class="mv-ava" data-ini="' +
+    esc(mvIniciales(name)) +
+    '" aria-hidden="true">' +
+    (url ? '<img src="' + esc(url) + '" alt="" loading="lazy" onerror="this.remove()">' : "") +
+    "</span>"
+  );
+}
+function mvFotoBuscador(f, st) {
+  const vivo = st?.espnVivo?.fotos || {},
+    of = (st?.oficial?.jugadores || []).filter((j) => j.f).map((j) => ({ nombre: j.n, f: j.f, l: j.l })),
+    dir = typeof readCrestDirectory === "function" ? readCrestDirectory() : {},
+    lista = Object.entries(vivo).map(([nombre, url]) => ({ nombre, f: url }));
+  return (name, lado) => {
+    if (!name) return "";
+    if (vivo[name]) return vivo[name];
+    const a = ofFindPlayer(lista, name) || ofFindPlayer(of, name);
+    if (a?.f) return a.f;
+    const saved =
+      typeof findSavedPlayer === "function"
+        ? findSavedPlayer(name, lado === "away" ? f.away : f.home, dir)
+        : null;
+    return saved ? saved[1].photo || saved[1].url || "" : "";
+  };
+}
 function mvEventosHtml(f) {
   const fk = fixtureKey(f),
     st = db.stats?.[fk],
@@ -448,6 +513,7 @@ function mvEventosHtml(f) {
   }
   const esMio = (n) =>
     !!n && mios.some((m) => ofFindPlayer([{ nombre: n }], m) || ofFindPlayer([{ nombre: m }], n));
+  const foto = mvFotoBuscador(f, st);
   const eq = (l) => esc(l === "away" ? f.away : f.home);
   const cuenta = (t) => evs.filter((e) => e.t === t).length;
   const tj = src.tj,
@@ -463,54 +529,111 @@ function mvEventosHtml(f) {
           (tj.away[1] ?? "–") +
           "</span>"
         : "";
+  const persona = (n, lado, extra = "") =>
+    '<span class="mv-per' + extra + '">' + mvAva(foto(n, lado), n) + "<b>" + esc(n) + "</b></span>";
   const fila = (e) => {
     const ic = { gol: "⚽", amarilla: "🟨", roja: "🟥", cambio: "🔁" }[e.t],
       mio = esMio(e.jugador) || esMio(e.sale);
     const txt =
       e.t === "cambio"
-        ? "Entra <b>" + esc(e.jugador) + "</b> · sale " + esc(e.sale || "—")
-        : "<b>" +
-          esc(e.jugador || "Gol") +
-          "</b>" +
+        ? '<span class="mv-sub">⬆️ ' +
+          persona(e.jugador || "—", e.lado, esMio(e.jugador) ? " is-mio-n" : "").replace("<b>", "<b>Entra ") +
+          '</span><span class="mv-sub is-sale">⬇️ ' +
+          persona(e.sale || "—", e.lado, esMio(e.sale) ? " is-mio-n" : "").replace("<b>", "<b>Sale ") +
+          "</span>"
+        : persona(e.jugador || "Gol", e.lado) +
           (e.penal ? " (penal)" : "") +
           (e.propia ? " (en propia)" : "");
     return (
       '<li class="mv-e mv-' +
       e.t +
+      " mv-" +
+      (e.lado === "away" ? "away" : "home") +
       (mio ? " is-mio" : "") +
       '"><span class="mv-min">' +
       esc(e.min || "") +
-      "</span><i>" +
+      '</span><i aria-hidden="true">' +
       ic +
-      "</i><span>" +
+      '</i><span class="mv-txt">' +
       txt +
       " <small>" +
       eq(e.lado) +
       "</small></span>" +
-      (mio ? "<em>tu jugador</em>" : "") +
+      (mio ? '<em title="Tu jugador" aria-label="Tu jugador">⭐</em>' : "") +
       "</li>"
     );
   };
+  const soloMios = mvSoloMios.has(fk),
+    hayMios = evs.some((e) => esMio(e.jugador) || esMio(e.sale)),
+    todos = [...evs].reverse().filter((e) => !soloMios || esMio(e.jugador) || esMio(e.sale)),
+    verTodo = mvVerTodo.has(fk),
+    vista = verTodo ? todos : todos.slice(0, MV_CORTE);
+  const chip = (ic, n) => "<b>" + ic + " " + n + "</b>";
   return (
-    '<details class="mv-eventos"' +
-    (evs.some((e) => esMio(e.jugador) || esMio(e.sale)) ? " open" : "") +
-    "><summary>⏱️ Minuto a minuto <span>⚽ " +
-    cuenta("gol") +
-    " · 🟨 " +
-    cuenta("amarilla") +
-    " · 🟥 " +
-    cuenta("roja") +
-    " · 🔁 " +
-    cuenta("cambio") +
+    '<details class="mv-eventos" data-mv-ev="' +
+    esc(fk) +
+    '"' +
+    (hayMios || mvEvAbierto.get(fk) ? " open" : "") +
+    '><summary><span class="mv-ev-t">⏱️ Minuto a minuto</span><span class="mv-cnt">' +
+    chip("⚽", cuenta("gol")) +
+    chip("🟨", cuenta("amarilla")) +
+    chip("🟥", cuenta("roja")) +
+    chip("🔁", cuenta("cambio")) +
     "</span></summary>" +
     tjTxt +
-    '<ol class="mv-lista">' +
-    [...evs].reverse().map(fila).join("") +
-    '</ol><p class="small muted">Fuente: ESPN' +
+    (hayMios
+      ? '<div class="mv-ev-fil"><button type="button" class="mv-fchip' +
+        (soloMios ? " active" : "") +
+        '" data-mv-mios="' +
+        esc(fk) +
+        '" aria-pressed="' +
+        soloMios +
+        '">⭐ Solo mis jugadores</button></div>'
+      : "") +
+    (vista.length
+      ? '<ol class="mv-lista">' + vista.map(fila).join("") + "</ol>"
+      : '<p class="small muted">Tus jugadores aún no aparecen en el minuto a minuto.</p>') +
+    (todos.length > MV_CORTE
+      ? '<button type="button" class="linkish mv-vertodo" data-mv-ver="' +
+        esc(fk) +
+        '">' +
+        (verTodo ? "Ver menos" : "Ver todo (" + todos.length + ")") +
+        "</button>"
+      : "") +
+    '<p class="small muted">Fuente: ESPN' +
     (st?.oficial?.eventos ? " (final)" : st?.espnVivo?.at ? " · " + mvHace(st.espnVivo.at) : "") +
     "</p></details>"
   );
 }
+const mvEvAbierto = new Map();
+document.addEventListener(
+  "toggle",
+  (e) => {
+    const d = e.target;
+    if (d?.matches?.("[data-mv-ev]")) mvEvAbierto.set(d.dataset.mvEv, d.open);
+  },
+  true,
+);
+// «Ver todo» y «Solo mis jugadores»: se vuelve a dibujar solo el bloque (sin mover la ficha).
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-mv-ver],[data-mv-mios]");
+  if (!b) return;
+  e.preventDefault();
+  const fk = b.dataset.mvVer || b.dataset.mvMios,
+    set = b.dataset.mvVer ? mvVerTodo : mvSoloMios;
+  if (set.has(fk)) set.delete(fk);
+  else set.add(fk);
+  const f = fixtureByKey(fk),
+    viejo = document.querySelector('.mv-eventos[data-mv-ev="' + CSS.escape(fk) + '"]');
+  if (!f || !viejo) return;
+  const tmp = document.createElement("div");
+  tmp.innerHTML = mvEventosHtml(f);
+  const nuevo = tmp.firstElementChild;
+  if (nuevo) {
+    nuevo.open = true;
+    viejo.replaceWith(nuevo);
+  }
+});
 
 // Barra sobre el marcador de la ficha.
 {

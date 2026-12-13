@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "100");
+        localStorage.setItem("kal_version_vista", "101");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -12328,7 +12328,7 @@ section(
     "⏱️ minuto a minuto en la ficha: gol, tarjetas y cambio, del más reciente al primero, con tus jugadores resaltados",
     res.ev.length === 4 &&
       /^72' 🟥 Defensa Local/.test(res.ev[0]) &&
-      /^70' 🔁 Entra Endrick Felipe · sale Kylian Mbappe/.test(res.ev[1]) &&
+      /^70' 🔁 ⬆️ Entra Endrick Felipe ⬇️ Sale Kylian Mbappe/.test(res.ev[1]) &&
       /^20' ⚽ Kylian Mbappe/.test(res.ev[3]) &&
       res.mio === 2 &&
       res.abierto === true,
@@ -13371,6 +13371,162 @@ section("81. V100 · Abre más rápido: JS y CSS de la copia guardada de la vers
   await page.reload();
   await page.waitForTimeout(600);
   check("y sigue abriendo sin conexión", (await page.$eval("#sCoupons", (e) => e.textContent)) === "3");
+  await ctx.close();
+}
+
+section("82. V101 · Ficha en vivo: minuto a minuto con fotos, franja por equipo y barra de ESPN en una fila");
+{
+  const p2 = (n) => String(n).padStart(2, "0"),
+    k0 = new Date(Date.now() - 70 * 60000);
+  const db0 = baseDb();
+  db0.coupons.push({
+    id: "MV",
+    name: "MV",
+    created: new Date().toISOString(),
+    houseId: "",
+    type: "parlay",
+    stake: 5,
+    odds: 2,
+    payout: 10,
+    fixtures: [
+      {
+        id: "mv1",
+        home: "Coventry",
+        away: "Aston Villa",
+        competition: "Premier League",
+        dateISO: k0.getFullYear() + "-" + p2(k0.getMonth() + 1) + "-" + p2(k0.getDate()),
+        time: p2(k0.getHours()) + ":" + p2(k0.getMinutes()),
+        markets: [
+          {
+            market: "Remates a Puerta (Johan Manzambi (AVL))",
+            pick: "Más de 0.5",
+            odd: "1.5",
+            settlement: "pending",
+          },
+          { market: "Total de córners", pick: "Más de 8.5", odd: "1.8", settlement: "pending" },
+        ],
+      },
+    ],
+  });
+  const { ctx, page } = await open(db0);
+  const r = await page.evaluate(() => {
+    const f = db.coupons.find((c) => c.id === "MV").fixtures[0],
+      fk = fixtureKey(f);
+    const o = {
+      estado: "in",
+      detalle: "67'",
+      reloj: "67'",
+      periodo: 2,
+      local: { goles: 0, corners: 4, amarillas: 1, rojas: 0 },
+      visitante: { goles: 3, corners: 4, amarillas: 2, rojas: 0 },
+      goles: [
+        { jugador: "Johan Manzambi", lado: "away", min: "18'" },
+        { jugador: "Nicolas Jackson", lado: "away", min: "49'" },
+        { jugador: "Ollie Watkins", lado: "away", min: "60'" },
+      ],
+      eventos: [
+        { t: "amarilla", min: "40'", lado: "home", jugador: "Milan van Ewijk" },
+        { t: "amarilla", min: "51'", lado: "away", jugador: "Johan Manzambi" },
+        { t: "amarilla", min: "52'", lado: "away", jugador: "Victor Lindelöf" },
+        { t: "cambio", min: "56'", lado: "away", jugador: "Emiliano Buendía", sale: "Johan Manzambi" },
+        { t: "cambio", min: "57'", lado: "away", jugador: "Matty Cash", sale: "Victor Lindelöf" },
+        { t: "cambio", min: "65'", lado: "home", jugador: "Ephron Mason-Clark", sale: "Jay Da Silva" },
+      ],
+      jugadores: [
+        {
+          nombre: "Johan Manzambi",
+          lado: "away",
+          titular: true,
+          salio: true,
+          aPuerta: 1,
+          tiros: 2,
+          foto: "https://a.espncdn.com/i/headshots/soccer/players/full/111.png",
+        },
+        {
+          nombre: "Emiliano Buendía",
+          lado: "away",
+          entro: true,
+          foto: "https://a.espncdn.com/i/headshots/soccer/players/full/222.png",
+        },
+        {
+          nombre: "Otro Sin Evento",
+          lado: "home",
+          titular: true,
+          foto: "https://a.espncdn.com/i/headshots/soccer/players/full/333.png",
+        },
+        { nombre: "Nicolas Jackson", lado: "away", titular: true, foto: "https://evil.example/x.png" },
+      ],
+      banco: [],
+    };
+    const { st } = mvMerge(db.stats?.[fk], o, statsPlayers(fk), f);
+    db.stats = db.stats || {};
+    db.stats[fk] = st;
+    openMatchDetails({ couponId: "MV", fixtureIndex: 0 });
+    const ev = () => [...document.querySelectorAll(".mv-e")];
+    const filas = ev().map((x) => x.innerText.replace(/\s+/g, " ").trim());
+    const out = {
+      fotos: st.espnVivo.fotos,
+      n: filas.length,
+      primera: filas[0],
+      cambio: ev()[0].querySelector(".mv-sub.is-sale")?.innerText.replace(/\s+/g, " "),
+      franjas: ev()
+        .map((x) => (x.classList.contains("mv-away") ? "a" : "h"))
+        .join(""),
+      estrella: ev().filter((x) => x.querySelector("em")?.textContent === "⭐").length,
+      img: [...document.querySelectorAll(".mv-e .mv-ava img")].map((i) => i.getAttribute("src")),
+      ini: document.querySelector('.mv-ava[data-ini="OW"]:not(:has(img))') ? "OW" : "",
+      chips: document.querySelector(".mv-cnt")?.innerText.replace(/\s+/g, " "),
+      verTodo: document.querySelector("[data-mv-ver]")?.textContent,
+      barra: document.querySelector(".mv-bar")?.innerText.replace(/\s+/g, " "),
+      relojEnBarra: !!document.querySelector(".mv-bar [data-mv-reloj]"),
+      switch: document.querySelector(".mv-bar input[data-mv-auto]")?.getAttribute("role"),
+      escudos: document.querySelector(".match-edit-crests")?.textContent,
+    };
+    return out;
+  });
+  check(
+    "guarda solo fotos de ESPN de quienes salen en el minuto a minuto (no de otros ni de otro sitio)",
+    Object.keys(r.fotos || {})
+      .sort()
+      .join() === "Emiliano Buendía,Johan Manzambi",
+    JSON.stringify(r.fotos),
+  );
+  check(
+    "lo último arriba, 6 de 9 con «Ver todo (9)», contadores ⚽ 3 🟨 3 🟥 0 🔁 3 y franja del color de cada equipo",
+    r.n === 6 &&
+      /^65' 🔁 ⬆️ Entra Ephron Mason-Clark ⬇️ Sale Jay Da Silva Coventry$/.test(r.primera) &&
+      r.franjas === "haaaaa" &&
+      r.verTodo === "Ver todo (9)" &&
+      r.chips === "⚽ 3 🟨 3 🟥 0 🔁 3",
+    JSON.stringify(r),
+  );
+  check(
+    "foto de ESPN en la fila (Buendía y Manzambi), iniciales si no hay (OW), ⭐ en tus jugadores",
+    r.img.includes("https://a.espncdn.com/i/headshots/soccer/players/full/222.png") &&
+      r.img.includes("https://a.espncdn.com/i/headshots/soccer/players/full/111.png") &&
+      !r.img.some((u) => /evil/.test(u)) &&
+      r.ini === "OW" &&
+      r.estrella >= 1,
+    JSON.stringify(r.img),
+  );
+  check(
+    "barra de ESPN sin el minuto repetido (ya está arriba), con interruptor; «✏️ Escudos» más discreto",
+    !r.relojEnBarra &&
+      r.switch === "switch" &&
+      /Actualizar con ESPN/.test(r.barra) &&
+      r.escudos === "✏️ Escudos",
+    JSON.stringify(r),
+  );
+  await page.click("[data-mv-ver]");
+  const n2 = await page.$$eval(".mv-e", (x) => x.length);
+  await page.click("[data-mv-mios]");
+  const mios = await page.$$eval(".mv-e", (x) => x.map((e) => e.innerText.replace(/\s+/g, " ")));
+  check(
+    "«Ver todo» muestra los 9 y «⭐ Solo mis jugadores» deja solo los de Manzambi",
+    n2 === 9 && mios.length === 3 && mios.every((t) => /Manzambi/.test(t)),
+    JSON.stringify({ n2, mios }),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }
 

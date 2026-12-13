@@ -252,8 +252,20 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "100";
+const APP_VERSION = "101";
 const NOVEDADES = [
+  {
+    v: "101",
+    titulo: "⏱️ Ficha en vivo renovada",
+    items: [
+      "Minuto a minuto con la foto de cada jugador (de ESPN; si no hay, sus iniciales) y lo más reciente arriba.",
+      "Franja verde para el local y azul para el visitante, como en el marcador. Tus jugadores con ⭐.",
+      "Cambios en dos líneas: ⬆️ quién entra y ⬇️ quién sale.",
+      "Se ven los últimos 6, con «Ver todo» y el filtro «⭐ Solo mis jugadores».",
+      "La barra de ESPN va en una sola fila con interruptor, y el botón de escudos es más discreto.",
+      "Las fotos de tus jugadores se guardan desde que empieza el partido, no solo al final.",
+    ],
+  },
   {
     v: "100",
     titulo: "⚡ KAL abre más rápido",

@@ -3683,3 +3683,39 @@ body:not([data-view="seguimiento"]) #segBar {
 .el-item{display:block;width:100%;text-align:left;padding:10px 4px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer}
 .el-item small{display:block;opacity:.7;margin-top:2px}
 @media(min-width:700px){.el-sheet{align-items:center}.el-box{border-radius:18px}}
+
+/* V101 · Ficha en vivo: barra de ESPN en una fila, minuto a minuto con fotos y franja por equipo */
+.mv-bar{flex-wrap:nowrap;justify-content:space-between}
+.mv-bar .mv-hace{margin-left:auto;white-space:nowrap}
+.mv-auto{white-space:nowrap;gap:6px;cursor:pointer}
+.mv-switch{appearance:none;-webkit-appearance:none;width:38px;height:22px;border-radius:999px;background:rgba(127,127,127,.35);position:relative;margin:0;flex:none;cursor:pointer;transition:background .2s}
+.mv-switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.mv-switch:checked{background:#22c55e}
+.mv-switch:checked::after{transform:translateX(16px)}
+.mv-switch:focus-visible{outline:2px solid #22c55e;outline-offset:2px}
+@media(max-width:380px){.mv-bar{flex-wrap:wrap}}
+.mv-eventos summary{align-items:center;justify-content:space-between}
+.mv-cnt{display:inline-flex;gap:4px;flex-wrap:wrap}
+.mv-eventos summary .mv-cnt{opacity:1}
+.mv-cnt b{font-weight:800;font-size:.8rem;padding:2px 7px;border-radius:999px;background:rgba(127,127,127,.16);white-space:nowrap}
+.mv-ev-fil{margin:8px 0 2px}
+.mv-fchip{border:1px solid rgba(127,127,127,.4);background:none;color:inherit;font:inherit;font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:999px;cursor:pointer}
+.mv-fchip.active{background:#22c55e;border-color:#22c55e;color:#04210f}
+.mv-e{grid-template-columns:40px 22px minmax(0,1fr) auto;align-items:center;padding:6px 8px 6px 10px;border-left:4px solid #22c55e;background:rgba(127,127,127,.07)}
+.mv-e.mv-away{border-left-color:#3b82f6}
+.mv-e.is-mio{background:rgba(34,197,94,.16)}
+.mv-e em{font-size:1rem}
+.mv-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.mv-txt>small{opacity:.65}
+.mv-per{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.mv-per b{min-width:0;overflow-wrap:anywhere}
+.mv-sub{display:flex;align-items:center;gap:4px;min-width:0}
+.mv-sub.is-sale{opacity:.75;font-size:.84rem}
+.mv-sub.is-sale b{font-weight:600}
+.mv-e.mv-gol .mv-per b,.mv-per.is-mio-n b{color:#16a34a}
+.mv-ava{position:relative;flex:none;width:28px;height:28px;border-radius:50%;overflow:hidden;display:inline-grid;place-items:center;background:rgba(127,127,127,.22);font-size:.62rem;font-weight:800}
+.mv-sub.is-sale .mv-ava{width:22px;height:22px;font-size:.55rem}
+.mv-ava::before{content:attr(data-ini);opacity:.85}
+.mv-ava img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;background:#e5e7eb}
+.mv-vertodo{margin:4px 0 0;font-weight:700}
+.match-edit-crests{font-size:.78rem;padding:4px 12px;min-height:0;opacity:.85}

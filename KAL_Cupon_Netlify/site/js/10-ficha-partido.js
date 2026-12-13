@@ -543,7 +543,7 @@ function renderMatchDetail(ref = currentMatchRef) {
     esc(f.home) +
     '" data-away="' +
     esc(f.away) +
-    '">⚽ Editar escudos</button></header><nav class="match-tabs" aria-label="Secciones del partido">' +
+    '" title="Editar escudos">✏️ Escudos</button></header><nav class="match-tabs" aria-label="Secciones del partido">' +
     tabs.map(([id, label]) => matchTabButton(id, label)).join("") +
     '</nav><section class="match-modal-markets ' +
     (ref.draft ? "is-draft" : "") +

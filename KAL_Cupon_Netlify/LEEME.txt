@@ -1155,3 +1155,10 @@ VERSIÓN 100 — ABRE MÁS RÁPIDO (site/sw.js)
   app se recarga sola (13-app-instalable.js, controllerchange).
 - Navegación: red primero con tope de 3 s; luego la copia guardada (/index.html o /).
 - Por eso CADA cambio de JS/CSS publicado DEBE subir CACHE en sw.js (como ya se hace en cada versión).
+
+VERSIÓN 101 — FICHA EN VIVO RENOVADA (site/js/64-marcador-espn.js, 50, 10, css/24-diseno-v65.css)
+- espnVivo.fotos: { nombre: url de a.espncdn.com } de quienes salen en goles/eventos (máx. 50).
+- mvEventosHtml: lo último arriba, .mv-home/.mv-away (franja), foto (.mv-ava con iniciales en data-ini por CSS),
+  cambios en dos líneas, ⭐ en los tuyos, 6 + «Ver todo», «Solo mis jugadores» (se redibuja solo el bloque).
+- Barra: sin el minuto (está en el héroe), interruptor (role=switch). ofSavePhotos acepta la lista en vivo y se
+  llama una vez por partido y sesión. Botón de escudos: «✏️ Escudos».

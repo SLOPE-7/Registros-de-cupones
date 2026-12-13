@@ -449,10 +449,11 @@ async function ofFetch(fk, f, { auto = true } = {}) {
 }
 
 // Fotos de ESPN: tus jugadores (mercados y los que sigues) sin foto en Logos la toman sola, si la imagen existe.
-async function ofSavePhotos(fk, f) {
-  const of = db.stats?.[fk]?.oficial;
-  if (!of?.jugadores?.some((j) => j.f) || typeof setPlayerPhoto !== "function") return 0;
-  const list = of.jugadores.map((j) => ({ ...j, nombre: j.n, lado: j.l })),
+// V101: también en vivo, con la lista de jugadores de ESPN del momento ({ n, l, f }).
+async function ofSavePhotos(fk, f, jugadores) {
+  const src = jugadores || db.stats?.[fk]?.oficial?.jugadores;
+  if (!src?.some((j) => j.f) || typeof setPlayerPhoto !== "function") return 0;
+  const list = src.map((j) => ({ ...j, nombre: j.n, lado: j.l })),
     dir = readCrestDirectory();
   let n = 0;
   for (const [, pl] of statsPlayers(fk)) {
