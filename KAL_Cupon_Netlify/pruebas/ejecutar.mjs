@@ -308,6 +308,23 @@ const server = http.createServer((req, res) => {
   }
   if (url.pathname === "/api/estadisticas") {
     const h = url.searchParams.get("home");
+    if (url.searchParams.get("lista") === "1") {
+      seen.push("lista:" + h);
+      return sendJson({
+        partidos: [
+          {
+            id: "501",
+            fecha: "2026-12-10T18:00Z",
+            estado: "in",
+            home: "Universitatea Craiova",
+            away: "FK Kairat",
+            sc: 0.5,
+            alReves: true,
+          },
+          { id: "502", fecha: "2026-12-10T19:00Z", estado: "in", home: "Otro Club", away: "Más Club", sc: 0 },
+        ],
+      });
+    }
     seen.push("estadisticas:" + h + "|" + url.searchParams.get("away") + "|" + url.searchParams.get("date"));
     if (h === "Cambio FC" && url.searchParams.get("vivo") === "1") {
       seen.push("vivo:" + h);
@@ -717,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "98");
+        localStorage.setItem("kal_version_vista", "99");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -13181,6 +13198,140 @@ section("79. V98 · Ganados y perdidos: 👤 tus jugadores («Mbappé 2 de 3»)"
       b.filas.some((t) => /✅/.test(t)) &&
       b.filas.some((t) => /❌/.test(t)),
     JSON.stringify(b),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("80. V99 · Elegir el partido cuando ESPN no lo encuentra (y recordar el nombre)");
+{
+  const E = await import(path.join(ROOT, "servidor/estadisticas.mjs"));
+  const ev = (id, h, a, hora) => ({
+    id,
+    date: "2026-12-10T" + hora + "Z",
+    competitions: [
+      {
+        status: { type: { state: "in" } },
+        competitors: [
+          { homeAway: "home", team: { displayName: h } },
+          { homeAway: "away", team: { displayName: a } },
+        ],
+      },
+    ],
+  });
+  const fx = async (u) =>
+    new Response(
+      JSON.stringify(
+        /20261210/.test(String(u))
+          ? {
+              events: [
+                ev("9", "Alfa", "Beta", "15:00"),
+                ev("7", "Universitatea Craiova", "FK Kairat", "18:00"),
+              ],
+            }
+          : { events: [] },
+      ),
+    );
+  const l = await E.listaDelDia("Kairat Almaty", "Craiova", "2026-12-10", fx);
+  check(
+    "servidor: lista los partidos del día con el más parecido primero y avisa si está al revés",
+    l.length === 2 && l[0].id === "7" && l[0].alReves === true && l[0].sc > 0 && l[1].home === "Alfa",
+    JSON.stringify(l),
+  );
+  const rq = await (
+    await E.estadisticas(
+      new Request(
+        "https://x/api/estadisticas?" +
+          new URLSearchParams({ lista: "1", home: "Kairat Almaty", away: "Craiova", date: "2026-12-10" }),
+      ),
+      { fetchImpl: fx },
+    )
+  ).json();
+  check(
+    "servidor: /api/estadisticas?lista=1 responde la lista",
+    rq.partidos?.length === 2,
+    JSON.stringify(rq),
+  );
+
+  const p2 = (n) => String(n).padStart(2, "0"),
+    k0 = new Date(Date.now() - 30 * 60000);
+  const db0 = baseDb();
+  db0.coupons.push({
+    id: "EL",
+    name: "EL",
+    created: new Date().toISOString(),
+    houseId: "h1",
+    type: "simple",
+    stake: 5,
+    odds: 2,
+    payout: 10,
+    fixtures: [
+      {
+        id: "el1",
+        home: "Kairat Almaty",
+        away: "Craiova",
+        competition: "Prueba",
+        dateISO: k0.getFullYear() + "-" + p2(k0.getMonth() + 1) + "-" + p2(k0.getDate()),
+        time: p2(k0.getHours()) + ":" + p2(k0.getMinutes()),
+        markets: [{ market: "Total de córners", pick: "Más de 8.5", odd: "1.8", settlement: "pending" }],
+      },
+    ],
+  });
+  const { ctx, page } = await open(db0);
+  await page.evaluate(() => {
+    const fk = fixtureKey(db.coupons.find((c) => c.id === "EL").fixtures[0]);
+    mvNoHallado.set(fk, "ESPN no tiene este partido");
+    go("radar");
+    renderAll();
+  });
+  await page.click("#view-radar .rd-chip.is-elegir");
+  await page.waitForSelector("#espnElegir .el-item", { timeout: 5000 });
+  const a = await page.evaluate(() => ({
+    tuyo: document.querySelector("#espnElegir .el-tuyo").innerText,
+    items: [...document.querySelectorAll("#espnElegir .el-item")].map((x) =>
+      x.innerText.replace(/\s+/g, " "),
+    ),
+  }));
+  await page.fill("#espnElegir [data-el-q]", "kairat");
+  const filtrado = await page.$$eval("#espnElegir .el-item", (xs) => xs.length);
+  check(
+    "en el radar: «Elegir el partido ›» abre la lista del día (con tu partido arriba) y se puede buscar",
+    /Kairat Almaty/.test(a.tuyo) &&
+      a.items.length === 2 &&
+      /Universitatea Craiova vs FK Kairat/.test(a.items[0]) &&
+      filtrado === 1 &&
+      seen.includes("lista:Kairat Almaty"),
+    JSON.stringify({ a, filtrado }),
+  );
+  const antes = seen.length;
+  await page.click('#espnElegir [data-el-id="501"]');
+  await page.waitForTimeout(400);
+  const b = await page.evaluate(() => {
+    const f = db.coupons.find((c) => c.id === "EL").fixtures[0];
+    const g = agendaGroups().groups.find((x) => fixtureKey(x.f) === fixtureKey(f));
+    return {
+      alias: db.espnAlias,
+      cerrado: !document.getElementById("espnElegir"),
+      cupon: f.home + "|" + f.away,
+      aviso: g ? alArmar(g, openCouponIds()) : null,
+      nf: mvNoHallado.has(fixtureKey(f)),
+    };
+  });
+  const pedidos = seen.slice(antes);
+  check(
+    "al elegirlo guarda «Kairat Almaty» = «FK Kairat» y «Craiova» = «Universitatea Craiova» (al revés bien) sin tocar el cupón",
+    b.alias?.["kairat almaty"]?.espn === "FK Kairat" &&
+      b.alias?.craiova?.espn === "Universitatea Craiova" &&
+      b.cerrado &&
+      b.cupon === "Kairat Almaty|Craiova",
+    JSON.stringify(b),
+  );
+  check(
+    "desde entonces ESPN se pide con esos nombres (marcador y avisos en vivo)",
+    pedidos.some((x) => x.startsWith("estadisticas:FK Kairat|Universitatea Craiova|")) &&
+      b.aviso?.home === "FK Kairat" &&
+      b.aviso?.away === "Universitatea Craiova",
+    JSON.stringify({ pedidos, aviso: b.aviso && [b.aviso.home, b.aviso.away] }),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

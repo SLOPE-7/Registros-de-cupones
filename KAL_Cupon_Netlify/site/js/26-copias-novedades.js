@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "98";
+const APP_VERSION = "99";
 const NOVEDADES = [
+  {
+    v: "99",
+    titulo: "🔎 Elige el partido cuando ESPN no lo encuentra",
+    items: [
+      "Si ESPN no encuentra un partido por el nombre, toca «Elegir el partido ›» en el radar o «🔎 Elegir el partido» en la ficha.",
+      "Sale la lista de partidos de ese día, con los más parecidos primero, y puedes buscar por equipo.",
+      "KAL recuerda cómo llama ESPN a esos equipos y lo usa para el marcador, 🏁 Final, los avisos y sus próximos partidos. Tus cupones no cambian.",
+    ],
+  },
   {
     v: "98",
     titulo: "👤 Tus jugadores en «Ganados y perdidos»",

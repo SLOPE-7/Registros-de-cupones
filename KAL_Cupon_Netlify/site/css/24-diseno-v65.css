@@ -3670,3 +3670,16 @@ body:not([data-view="seguimiento"]) #segBar {
 .rs-jug em.is-ok{color:#16a34a}
 .rs-jug em.is-bad{color:#dc2626}
 .rs-jugs-mas>summary{cursor:pointer;font-size:.85rem;opacity:.8}
+
+/* V99 · Elegir el partido en ESPN */
+.rd-chip.is-elegir{cursor:pointer;border:1px solid currentColor;background:none;color:var(--gold,#d4a017);font:inherit;font-size:.75rem;font-weight:700}
+.el-sheet{position:fixed;inset:0;z-index:1200;display:flex;align-items:flex-end;justify-content:center}
+.el-back{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.el-box{position:relative;width:min(560px,100%);max-height:86vh;overflow:auto;background:var(--panel,#111);color:var(--text,inherit);border-radius:18px 18px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
+.el-box header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.el-box h3{margin:0;font-size:1.05rem}
+.el-box .input{width:100%;margin:8px 0}
+.el-lista{list-style:none;margin:0;padding:0}
+.el-item{display:block;width:100%;text-align:left;padding:10px 4px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer}
+.el-item small{display:block;opacity:.7;margin-top:2px}
+@media(min-width:700px){.el-sheet{align-items:center}.el-box{border-radius:18px}}

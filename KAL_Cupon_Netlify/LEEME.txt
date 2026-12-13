@@ -1141,3 +1141,10 @@ VERSIÓN 98 — TUS JUGADORES (site/js/65-ganados.js, css/24-diseno-v65.css)
 - rsPartidos("todo") recorre todo el historial; los mercados llevan player y pk (playerKey de statKind).
 - rsJugadores(): por jugador, ganados de resueltos (won/lost; sin nulos) y últimos 5. <details data-rs-jugs> en la
   pantalla; tocar uno pone el filtro q = nombre, modo Todos y rango 30 días.
+
+VERSIÓN 99 — ELEGIR EL PARTIDO EN ESPN (site/js/71-espn-elegir.js, servidor/estadisticas.mjs, 66-radar.js)
+- Servidor: GET /api/estadisticas?lista=1&date&home&away → { partidos: [{ id, fecha, estado, home, away, sc, alReves }] }
+  del día y sus vecinos (delDia, ya en memoria 10 min), los más parecidos primero.
+- App: db.espnAlias { crestNorm(nombre de tu casa): { mi, espn } }. window.fetch envuelto: /api/estadisticas sale con
+  el nombre de ESPN; alArmar (avisos en vivo y push) también. Botón en el radar y en la barra de ESPN de la ficha solo
+  cuando mvNoHallado tiene el partido. «Olvidar» borra esos nombres. Los cupones no se tocan.

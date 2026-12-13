@@ -212,6 +212,35 @@ export function unSoloEquipo(dia, home, away) {
   return hits.length === 1 ? { ...hits[0], sc: 0.5, unSolo: true } : null;
 }
 
+// V99 · Los partidos de ESPN del día (y sus vecinos), para elegir a mano el correcto cuando no se encuentra por
+// nombre. Primero los más parecidos a tus equipos (puntaje de cada lado, sumado) y luego por hora.
+//   GET /api/estadisticas?lista=1&date=AAAA-MM-DD&home=…&away=…
+export async function listaDelDia(home, away, date, fetchImpl = fetch) {
+  const out = [],
+    vistos = new Set();
+  for (const n of [0, -1, 1]) {
+    for (const m of await delDia(ymd(date, n), fetchImpl)) {
+      if (!m?.id || vistos.has(m.id)) continue;
+      vistos.add(m.id);
+      const d = nameScore(home, m.homeTeam) + nameScore(away, m.awayTeam),
+        s = nameScore(home, m.awayTeam) + nameScore(away, m.homeTeam);
+      out.push({
+        id: String(m.id).slice(0, 20),
+        fecha: m.fecha || "",
+        estado: m.estado || "",
+        home: String(m.homeTeam?.name || "").slice(0, 80),
+        away: String(m.awayTeam?.name || "").slice(0, 80),
+        sc: Math.round(Math.max(d, s) * 100) / 100,
+        alReves: s > d,
+      });
+    }
+  }
+  return out
+    .filter((x) => x.home && x.away)
+    .sort((a, b) => b.sc - a.sc || String(a.fecha).localeCompare(String(b.fecha)))
+    .slice(0, 400);
+}
+
 export async function estadisticas(request, { store, fetchImpl = fetch } = {}) {
   if (request.method !== "GET") return reply(405, { error: "Usa GET." });
   const p = new URL(request.url).searchParams,
@@ -222,6 +251,8 @@ export async function estadisticas(request, { store, fetchImpl = fetch } = {}) {
   if (home.length < 2 || away.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(date))
     return reply(400, { error: "Faltan los equipos o la fecha (AAAA-MM-DD)." });
   try {
+    if (p.get("lista") === "1")
+      return reply(200, { partidos: await listaDelDia(home, away, date, fetchImpl) });
     // La fecha de la app es la hora de Honduras; ESPN agrupa por día de EE. UU.: se mira el día y sus vecinos.
     const mejor = await buscarEspn(home, away, date, fetchImpl);
     if (!mejor)

@@ -212,7 +212,9 @@ function rdTarjeta({ g, filas }, i) {
     (typeof mvNoHallado !== "undefined" && mvNoHallado.has(fk)
       ? '<span class="rd-chip is-nf" title="' +
         esc(mvNoHallado.get(fk)) +
-        '">🔎 ESPN no lo encuentra · se cuenta a mano</span>'
+        '">🔎 ESPN no lo encuentra · se cuenta a mano</span><button type="button" class="rd-chip is-elegir" data-el-abrir="' +
+        esc(fk) +
+        '">Elegir el partido ›</button>'
       : "") +
     '<button type="button" class="rd-ficha" ' +
     hpOpenAttrs(g) +
