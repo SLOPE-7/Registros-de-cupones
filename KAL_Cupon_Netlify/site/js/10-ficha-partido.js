@@ -500,7 +500,12 @@ function renderMatchDetail(ref = currentMatchRef) {
       ["markets", "◎ Mercados"],
       ["datos", "📊 Resumen"],
       ["coupons", "▣ Cupones"],
-      ...(ref.draft ? [] : [["final", "🏁 Final"]]),
+      ...(ref.draft
+        ? []
+        : [
+            ["apuestas", "🎟️ Apostado"],
+            ["final", "🏁 Final"],
+          ]),
     ];
   const content = renderMatchDataPanel(matchActiveTab, f, merged),
     prevScroll = $("matchModalContent").querySelector(".match-modal-markets"),

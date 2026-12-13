@@ -221,28 +221,18 @@ function mlPlace(x) {
       trackButtonsHtml(fk, f0) +
       "</section>";
     html += matchAiHtml(f0);
-    // Ya marcados y cerrados (con ↺ para deshacer) y las fichas de jugadores ya terminadas.
-    const doneBoard = [...players]
-        .filter(([pk, pl]) => !showPlayer(pk, pl))
-        .map(([pk, pl]) => playerBlockHtml(fk, f0, st, pk, pl))
-        .join(""),
-      count = (s) => done.filter((x) => x.m.settlement === s).length,
-      closedN = done.filter((x) => x.closed).length;
-    if (done.length || doneBoard)
+    // V102 · Lo ya marcado y cerrado pasó a la pestaña «🎟️ Apostado» (antes de 🏁 Final); aquí queda un acceso.
+    const count = (s) => done.filter((x) => x.m.settlement === s).length;
+    if (done.length)
       html +=
-        '<section class="fold marked-fold' +
-        (matchMarkedOpen ? " is-open" : "") +
-        '"><button type="button" class="fold-head" data-marked-toggle aria-expanded="' +
-        matchMarkedOpen +
-        '"><span class="fold-title">Ya marcados y cerrados</span><span class="marked-summary">' +
+        '<button type="button" class="ap-link" data-match-tab="apuestas"><span>🎟️ <b>Lo apostado en este partido</b></span><span class="marked-summary">' +
         (count("won") ? '<span class="st st-won">' + count("won") + " ✓</span>" : "") +
         (count("lost") ? '<span class="st st-lost">' + count("lost") + " ✕</span>" : "") +
         (count("void") ? '<span class="st st-void">' + count("void") + " ＝</span>" : "") +
-        (closedN ? '<span class="st st-lost">' + closedN + " cupón perdido</span>" : "") +
-        '</span><span class="fold-icon" aria-hidden="true">▾</span></button><div class="fold-body">' +
-        done.map((x) => mlRow(x, true)).join("") +
-        (doneBoard ? '<div class="live-board lb-part lb-players lb-done">' + doneBoard + "</div>" : "") +
-        "</div></section>";
+        (done.some((x) => x.closed)
+          ? '<span class="st st-lost">' + done.filter((x) => x.closed).length + " cupón perdido</span>"
+          : "") +
+        '</span><i aria-hidden="true">›</i></button>';
     return html + "</section>";
   };
 }
@@ -342,3 +332,68 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-ml-null]");
   if (b) openNullPicker(b.dataset.mlNull);
 });
+
+// V102 · Pestaña «🎟️ Apostado»: todos los mercados que apostaste en el partido, con su resultado en un cuadro de
+// color: verde = ganado, rojo = perdido, gris sombreado = nulo (pendientes y de cupones ya perdidos, sin color).
+// Lo marcado conserva ↺ para volver a pendiente, y abajo van las fichas de jugadores ya terminadas (para corregir).
+function apostadoHtml(merged) {
+  const all = [...merged.values()];
+  if (!all.length) return '<div class="empty">Este partido aún no tiene mercados.</div>';
+  const open = openCouponIds(),
+    alive = (x) => marketIsActive(x.m, x.coupons, open);
+  all.forEach((x) => (x.closed = (x.m.settlement || "pending") === "pending" && !alive(x)));
+  const f0 = all[0].f,
+    fk = fixtureKey(f0),
+    st = statsOf(f0),
+    players = statsPlayers(fk);
+  const orden = { won: 0, lost: 1, void: 2, cashout: 3, pending: 4 },
+    peso = (x) => (x.closed ? 5 : (orden[x.m.settlement || "pending"] ?? 4)),
+    lista = all.slice().sort((a, b) => peso(a) - peso(b));
+  const n = (s) => all.filter((x) => !x.closed && (x.m.settlement || "pending") === s).length,
+    cerrados = all.filter((x) => x.closed).length;
+  // Fichas de jugadores sin mercados pendientes (antes iban en «Ya marcados y cerrados»).
+  const pendientes = new Set();
+  all.filter(alive).forEach((x) => {
+    const info = parseLine(x.m, x.f),
+      k = info && statKind(x.m, x.f, info),
+      bet = parsePlayerBet(x.m, x.f);
+    if (k?.playerKey) pendientes.add(k.playerKey);
+    if (bet) pendientes.add(playerKeyOf(bet.name));
+  });
+  const fichas = [...players]
+    .filter(([pk, pl]) => !(pendientes.has(pk) || (pl.tracked && !pl.lines && !st?.final)))
+    .map(([pk, pl]) => playerBlockHtml(fk, f0, st, pk, pl))
+    .join("");
+  const chip = (cls, v, t) =>
+    v ? '<span class="ap-chip ' + cls + '"><b>' + v + "</b> " + t + "</span>" : "";
+  return (
+    '<section class="ap-tab"><div class="ap-resumen">' +
+    chip("is-won", n("won"), n("won") === 1 ? "ganado" : "ganados") +
+    chip("is-lost", n("lost"), n("lost") === 1 ? "perdido" : "perdidos") +
+    chip("is-void", n("void"), n("void") === 1 ? "nulo" : "nulos") +
+    chip("is-cash", n("cashout"), "cobrado") +
+    chip("is-pend", n("pending"), n("pending") === 1 ? "pendiente" : "pendientes") +
+    chip("is-closed", cerrados, "de cupón perdido") +
+    '</div><div class="ap-lista">' +
+    lista
+      .map((x) => {
+        const s = x.m.settlement || "pending";
+        return mlRow(x, s !== "pending" || x.closed);
+      })
+      .join("") +
+    "</div>" +
+    (fichas
+      ? '<section class="ap-fichas"><h4>👤 Jugadores ya terminados</h4><div class="live-board lb-part lb-players lb-done">' +
+        fichas +
+        "</div></section>"
+      : "") +
+    '<p class="small muted ap-nota">🟩 ganado · 🟥 perdido · ⬜ nulo. Toca ↺ para volver un mercado a pendiente.</p></section>'
+  );
+}
+{
+  const prevPanel = renderMatchDataPanel;
+  renderMatchDataPanel = function (tab, f, merged) {
+    if (tab === "apuestas") return apostadoHtml(merged);
+    return prevPanel.apply(this, arguments);
+  };
+}

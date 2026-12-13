@@ -1162,3 +1162,8 @@ VERSIÓN 101 — FICHA EN VIVO RENOVADA (site/js/64-marcador-espn.js, 50, 10, cs
   cambios en dos líneas, ⭐ en los tuyos, 6 + «Ver todo», «Solo mis jugadores» (se redibuja solo el bloque).
 - Barra: sin el minuto (está en el héroe), interruptor (role=switch). ofSavePhotos acepta la lista en vivo y se
   llama una vez por partido y sesión. Botón de escudos: «✏️ Escudos».
+
+VERSIÓN 102 — PESTAÑA «APOSTADO» (site/js/56-lista-mercados.js, 10-ficha-partido.js, css/24-diseno-v65.css)
+- Pestaña "apuestas" (antes de "final", no en borradores): apostadoHtml(merged) con mlRow de todos los mercados,
+  orden ganado, perdido, nulo, cobrado, pendiente y de cupón perdido; cuadro de color por .st-*; fichas de jugadores
+  terminadas (.ap-fichas). En Mercados, el bloque «Ya marcados y cerrados» se cambió por el acceso .ap-link.

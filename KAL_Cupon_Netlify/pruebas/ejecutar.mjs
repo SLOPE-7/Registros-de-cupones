@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "101");
+        localStorage.setItem("kal_version_vista", "102");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -3233,8 +3233,13 @@ section("23. Marcador en vivo compartido entre cupones (goles y jugadores)");
     (await status()) === "www www",
     await status(),
   );
+  // V102: con todo ganado, la ficha de Olise está en «🎟️ Apostado» (jugadores ya terminados)
+  await page.evaluate(() => document.querySelector('[data-match-tab="apuestas"]').click());
+  await page.waitForTimeout(120);
   await tap(page, stBtn(`player:${pk}:main:shots`, -1));
   await page.waitForTimeout(150);
+  await page.evaluate(() => document.querySelector('[data-match-tab="markets"]').click());
+  await page.waitForTimeout(120);
   check(
     "si restas, las líneas que ganó el marcador vuelven a pendiente",
     (await status()) === "wwp wwp",
@@ -3261,12 +3266,21 @@ section("23. Marcador en vivo compartido entre cupones (goles y jugadores)");
     db.stats = {};
     save();
     renderAll();
+    // V102: si sus líneas siguen ganadas, la ficha de Olise está en «🎟️ Apostado»
+    if (!document.querySelector(".live-board button[data-st-set]"))
+      document.querySelector('[data-match-tab="apuestas"]')?.click();
   });
   await page.waitForTimeout(100);
   page.promptAnswer = "4";
   await tap(page, `.live-board button[data-st-set][data-st-target="player:${pk}:main:shots"]`);
   await page.waitForTimeout(150);
   page.promptAnswer = "2";
+  // V102: con 4 remates sus líneas quedan ganadas y la ficha pasa a «🎟️ Apostado»
+  await page.evaluate(() => {
+    if (!document.querySelector(".live-board button[data-st-set][data-st-target$=':main:onTarget']"))
+      document.querySelector('[data-match-tab="apuestas"]')?.click();
+  });
+  await page.waitForTimeout(100);
   await tap(page, `.live-board button[data-st-set][data-st-target="player:${pk}:main:onTarget"]`);
   await page.waitForTimeout(150);
   const typed = await page.evaluate((pk) => Object.values(db.stats)[0].players[pk], pk);
@@ -3824,19 +3838,18 @@ section("26. Ficha del partido: marcador por equipo, resultado automático, IA y
     await status(),
   );
   // Desmarcar tocando de nuevo
-  await page.evaluate(() => {
-    document.querySelector('[data-msub="goals"]')?.click();
-    if (!document.querySelector(".marked-fold.is-open"))
-      document.querySelector("[data-marked-toggle]").click();
-  });
+  // V102: lo ya marcado está en la pestaña «🎟️ Apostado» (con ↺)
+  await page.evaluate(() => document.querySelector('[data-match-tab="apuestas"]').click());
   await page.waitForTimeout(120);
   await page.evaluate(() =>
-    [...document.querySelectorAll(".marked-fold .mkr")]
+    [...document.querySelectorAll(".ap-lista .mkr")]
       .find((e) => /Ambos equipos/.test(e.innerText))
       .querySelector(".mkr-undo")
       .click(),
   );
   await page.waitForTimeout(200);
+  await page.evaluate(() => document.querySelector('[data-match-tab="markets"]').click());
+  await page.waitForTimeout(120);
   await page.evaluate(() => document.querySelector(".result-card-wrap")?.click());
   check(
     "tocar de nuevo un estado ya marcado lo devuelve a pendiente",
@@ -4145,6 +4158,12 @@ section("27. Registros propios de equipos y jugadores (promedios y goleadores)")
   await tap(page, '[data-scorer-add="home"]');
   await page.waitForTimeout(250);
   await reveal(page, ".lb-player");
+  // V102: con el partido terminado, la ficha de un jugador sin mercados está en «🎟️ Apostado»
+  await page.evaluate(() => {
+    if (![...document.querySelectorAll(".lb-player")].some((e) => /Rodrygo Goes/.test(e.innerText)))
+      document.querySelector('[data-match-tab="apuestas"]')?.click();
+  });
+  await page.waitForTimeout(120);
   const g4 = await page.evaluate(() => {
     const st = Object.values(db.stats).find((x) => x.tracked?.length);
     return {
@@ -5098,12 +5117,13 @@ section("34. Pestañas del partido y nombres de equipos");
   await page.waitForSelector(".match-tabs");
   const tabs = await page.$$eval(".match-tabs .match-tab", (e) => e.map((x) => x.textContent.trim()));
   check(
-    "la ficha tiene Mercados, Resumen, Cupones y 🏁 Final",
-    tabs.length === 4 &&
+    "la ficha tiene Mercados, Resumen, Cupones, 🎟️ Apostado y 🏁 Final",
+    tabs.length === 5 &&
+      /Apostado/.test(tabs[3]) &&
       /Mercados/.test(tabs[0]) &&
       /Resumen/.test(tabs[1]) &&
       /Cupones/.test(tabs[2]) &&
-      /Final/.test(tabs[3]),
+      /Final/.test(tabs[4]),
     tabs.join(" | "),
   );
   check("abre en Mercados", await page.$eval(".match-tab.active", (e) => /Mercados/.test(e.textContent)));
@@ -6734,7 +6754,7 @@ section("41. Mercados por subpestañas y por equipo");
   await page.waitForTimeout(150);
   const tras = await page.evaluate(() => ({
     top: document.querySelectorAll(".ml-top .mkr.is-pend").length,
-    marcados: !!document.querySelector(".marked-fold"),
+    marcados: !!document.querySelector(".ap-link"),
     nulo: db.coupons[0].fixtures[0].markets.filter((m) => m.settlement === "void").length,
   }));
   check(
@@ -7147,12 +7167,17 @@ section("43. La ficha del partido muestra solo lo que falta");
     const arriba = [...body.querySelectorAll(".ml-players .msub-team .lb-player-head b")].map((x) =>
       x.innerText.split("·")[0].trim(),
     );
-    const fold = [...body.querySelectorAll(".marked-fold .lb-player-head b")].map((x) =>
-      x.innerText.split("·")[0].trim(),
-    );
     const lineas = [...body.querySelectorAll(".ml-players .msub-team .lb-line")].map((x) =>
       x.innerText.trim(),
     );
+    // V102: las fichas terminadas están en la pestaña «🎟️ Apostado»
+    matchActiveTab = "apuestas";
+    renderMatchDetail();
+    const fold = [...document.querySelectorAll(".ap-fichas .lb-player-head b")].map((x) =>
+      x.innerText.split("·")[0].trim(),
+    );
+    matchActiveTab = "markets";
+    renderMatchDetail();
     return { arriba, fold, lineas };
   });
   check(
@@ -13525,6 +13550,105 @@ section("82. V101 · Ficha en vivo: minuto a minuto con fotos, franja por equipo
     "«Ver todo» muestra los 9 y «⭐ Solo mis jugadores» deja solo los de Manzambi",
     n2 === 9 && mios.length === 3 && mios.every((t) => /Manzambi/.test(t)),
     JSON.stringify({ n2, mios }),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("83. V102 · Pestaña «🎟️ Apostado»: verde ganado, rojo perdido, gris nulo");
+{
+  const db0 = baseDb();
+  db0.coupons.push({
+    id: "AP",
+    name: "AP",
+    created: new Date().toISOString(),
+    houseId: "h1",
+    type: "parlay",
+    stake: 5,
+    odds: 5,
+    payout: 25,
+    fixtures: [
+      {
+        id: "ap1",
+        home: "Werder Bremen",
+        away: "Bayer Leverkusen",
+        competition: "Bundesliga",
+        dateISO: "2026-12-13",
+        time: "12:30",
+        markets: [
+          { market: "Total de goles", pick: "Más de 2.5", odd: "1.68", settlement: "pending" },
+          { market: "Hándicap", pick: "2 (+1.5)", odd: "1.4", settlement: "won" },
+          { market: "Total de córners", pick: "Más de 8.5", odd: "1.8", settlement: "lost" },
+          {
+            market: "Remates a Puerta (Patrik Schick (LEV))",
+            pick: "Más de 0.5",
+            odd: "1.5",
+            settlement: "void",
+          },
+        ],
+      },
+    ],
+  });
+  const { ctx, page } = await open(db0);
+  await page.evaluate(() => openMatchDetails({ couponId: "AP", fixtureIndex: 0 }));
+  await page.waitForTimeout(200);
+  const a = await page.evaluate(() => ({
+    tabs: [...document.querySelectorAll("[data-match-tab]")]
+      .filter((b) => b.closest(".match-tabs"))
+      .map((b) => b.dataset.matchTab),
+    link: document.querySelector(".ap-link")?.innerText.replace(/\s+/g, " "),
+    viejo: !!document.querySelector(".marked-fold"),
+  }));
+  check(
+    "la pestaña «🎟️ Apostado» va justo antes de «🏁 Final»; en Mercados queda solo un acceso (sin el bloque de abajo)",
+    a.tabs.join() === "markets,datos,coupons,apuestas,final" && /Lo apostado/.test(a.link || "") && !a.viejo,
+    JSON.stringify(a),
+  );
+  await page.click(".ap-link");
+  await page.waitForTimeout(150);
+  const b = await page.evaluate(() => {
+    const filas = [...document.querySelectorAll(".ap-lista .mkr")];
+    const col = (el) => getComputedStyle(el).borderTopColor;
+    return {
+      activa: matchActiveTab,
+      orden: filas.map((x) => x.className.match(/st-(\w+)/)[1]),
+      colores: filas.map(col),
+      resumen: document.querySelector(".ap-resumen")?.innerText.replace(/\s+/g, " "),
+      deshacer: filas.filter((x) => x.querySelector(".mkr-undo")).length,
+    };
+  });
+  check(
+    "muestra los 4 mercados: ganado, perdido, nulo y al final el pendiente (de cupón ya perdido), con resumen",
+    b.activa === "apuestas" &&
+      b.orden.join() === "won,lost,void,pending" &&
+      /1 ganado/.test(b.resumen) &&
+      /1 perdido/.test(b.resumen) &&
+      /1 nulo/.test(b.resumen) &&
+      /1 de cupón perdido/.test(b.resumen) &&
+      b.deshacer === 3,
+    JSON.stringify(b),
+  );
+  check(
+    "cuadro verde el ganado, rojo el perdido y gris el nulo",
+    b.colores[0] === "rgb(34, 197, 94)" &&
+      b.colores[1] === "rgb(239, 68, 68)" &&
+      b.colores[2] === "rgb(148, 163, 184)",
+    JSON.stringify(b.colores),
+  );
+  await page.evaluate(() =>
+    [...document.querySelectorAll(".ap-lista .mkr")]
+      .find((e) => /córners/.test(e.innerText))
+      .querySelector(".mkr-undo")
+      .click(),
+  );
+  await page.waitForTimeout(150);
+  const c = await page.evaluate(() =>
+    db.coupons.find((x) => x.id === "AP").fixtures[0].markets.map((m) => m.settlement),
+  );
+  check(
+    "↺ vuelve un mercado a pendiente desde aquí",
+    c.join() === "pending,won,pending,void",
+    JSON.stringify(c),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

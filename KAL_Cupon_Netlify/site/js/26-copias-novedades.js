@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "101";
+const APP_VERSION = "102";
 const NOVEDADES = [
+  {
+    v: "102",
+    titulo: "🎟️ Pestaña «Apostado» en cada partido",
+    items: [
+      "Nueva pestaña antes de «🏁 Final» con todos los mercados que apostaste en ese partido.",
+      "Cuadro verde = ganado, rojo = perdido y gris sombreado = nulo. Arriba, el resumen.",
+      "Lo que antes salía abajo en «Ya marcados y cerrados» ahora está aquí, con ↺ para volver a pendiente y las fichas de jugadores ya terminados.",
+      "En Mercados queda un acceso rápido: «🎟️ Lo apostado en este partido ›».",
+    ],
+  },
   {
     v: "101",
     titulo: "⏱️ Ficha en vivo renovada",
