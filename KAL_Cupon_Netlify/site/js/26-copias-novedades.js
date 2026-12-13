@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "91";
+const APP_VERSION = "92";
 const NOVEDADES = [
+  {
+    v: "92",
+    titulo: "🟰 Regla de nulos de tu casa",
+    items: [
+      "Si en un partido de tu combinada un mercado queda nulo (por ejemplo, el jugador no jugó), se anula todo ese partido, aunque otro mercado de ese partido haya fallado.",
+      "El boleto sigue con los demás partidos y paga sin la cuota del partido anulado. KAL calcula ese retorno solo; si la casa pagó otra cifra, la puedes poner.",
+      "Solo pasa cuando de verdad marcas un mercado como nulo. Sin nulos, todo funciona igual que antes.",
+    ],
+  },
   {
     v: "91",
     titulo: "🔎 Partidos que no se actualizaban",

@@ -10,7 +10,8 @@
 const payoutTxId = (c) => "cobro-" + c.id;
 function payoutTarget(c) {
   const r = calcCoupon(c);
-  if (r.status === "won") return Number(c.payout) || Number(r.gross) || 0;
+  // V92 · Con un partido anulado el retorno baja (sin su cuota): se usa el calculado, no el del boleto.
+  if (r.status === "won") return Number(r.gross) || Number(c.payout) || 0;
   if (r.status === "void" || r.status === "cashout") return Number(r.gross) || 0;
   return 0;
 }

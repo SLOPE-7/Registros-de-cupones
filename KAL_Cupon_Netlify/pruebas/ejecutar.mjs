@@ -715,7 +715,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "91");
+        localStorage.setItem("kal_version_vista", "92");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -6717,8 +6717,8 @@ section("41. Mercados por subpestañas y por equipo");
     nulo: db.coupons[0].fixtures[0].markets.filter((m) => m.settlement === "void").length,
   }));
   check(
-    "V66: al aceptar, el elegido queda nulo y pasa a «Ya marcados»",
-    tras.top === 2 && tras.marcados && tras.nulo === 1 && !(await page.$(".ml-pick")),
+    "V66/V92: al aceptar, el elegido queda nulo y pasa a «Ya marcados»; como es el único partido del cupón, se anula todo (nada queda pendiente)",
+    tras.top === 0 && tras.marcados && tras.nulo === 1 && !(await page.$(".ml-pick")),
     JSON.stringify(tras),
   );
   // «Ambos marcan» se marca solo al haber un gol de cada lado
@@ -12645,6 +12645,90 @@ section("72. V91 · Nombres de equipos: apóstrofos, letras nórdicas, Copenhagu
       u4.swapped === true,
     JSON.stringify({ u1, u2, u3, u4: u4 && [u4.m.id, u4.swapped] }),
   );
+}
+
+section("73. V92 · Un mercado nulo anula todo su partido; la combinada sigue sin su cuota");
+{
+  const { ctx, page } = await open(baseDb());
+  const r = await page.evaluate(() => {
+    const m = (market, pick, s, odd = "") => ({ market, pick, odd, settlement: s });
+    const cup = (fixtures, extra = {}) => ({
+      id: "V" + Math.random(),
+      name: "Nulos",
+      created: new Date().toISOString(),
+      houseId: "h1",
+      type: "parlay",
+      stake: 100,
+      odds: 1.48 * 1.16 * 1.2,
+      payout: 100 * 1.48 * 1.16 * 1.2,
+      fixtures,
+      ...extra,
+    });
+    const sunderland = (corners, igor) => ({
+      home: "Sunderland",
+      away: "Nottingham Forest",
+      builderOdd: "1.48",
+      totalOdds: "1.48",
+      markets: [
+        m("Hándicap", "Sunderland (+2,5)", "won"),
+        m("Total Tiros De Esquina", "Más de 5,5", corners),
+        m("Remates (Igor Jesus ()) y suplente", "Más de 1,5", igor),
+      ],
+    });
+    const brighton = (s) => ({
+      home: "Brighton",
+      away: "Everton",
+      builderOdd: "1.16",
+      totalOdds: "1.16",
+      markets: [m("Total Tiros De Esquina", "Más de 6,5", s), m("Hándicap", "Brighton (+1,5)", s)],
+    });
+    const atleti = (s) => ({
+      home: "Atletico Madrid",
+      away: "Valencia",
+      markets: [m("Remates (Álex Grimaldo ()) y suplente", "Más de 0,5", s, "1.20")],
+    });
+    const out = {};
+    // Caso de la captura: córners ✗ pero Igor Jesus nulo → el partido se anula; los demás siguen.
+    out.vivo = calcCoupon(cup([sunderland("lost", "void"), brighton("won"), atleti("pending")])).status;
+    const g = calcCoupon(cup([sunderland("lost", "void"), brighton("won"), atleti("won")]));
+    out.gana = [g.status, Math.round(g.gross * 100) / 100, g.anulados, g.estimado];
+    // Sin nulo, el córner fallado sí pierde la combinada (como siempre).
+    out.sinNulo = calcCoupon(cup([sunderland("lost", "won"), brighton("won"), atleti("won")])).status;
+    // Otro partido con un fallo de verdad: perdida.
+    out.otroFallo = calcCoupon(cup([sunderland("lost", "void"), brighton("lost"), atleti("won")])).status;
+    // Todo anulado: devuelve la apuesta.
+    const t = calcCoupon(cup([sunderland("won", "void")]));
+    out.todo = [t.status, t.gross, t.net];
+    // Si pusiste lo que pagó la casa, manda ese número.
+    out.casa = calcCoupon(
+      cup([sunderland("lost", "void"), brighton("won"), atleti("won")], { voidGross: 135 }),
+    ).gross;
+    // En la tarjeta del cupón se explica.
+    const c = cup([sunderland("lost", "void"), brighton("won"), atleti("pending")]);
+    out.texto = couponProgress(c);
+    return out;
+  });
+  check(
+    "captura: Sunderland con córners ✗ e Igor Jesus nulo → el partido se anula y el boleto sigue (no perdido)",
+    r.vivo === "pending" && /1 partido anulado/.test(r.texto),
+    JSON.stringify(r),
+  );
+  check(
+    "si los demás ganan: ganado, pagando sin la cuota del partido anulado (100 × 1.16 × 1.20 = 139.2)",
+    r.gana[0] === "won" && r.gana[1] === 139.2 && r.gana[2] === 1 && r.gana[3] === true && r.casa === 135,
+    JSON.stringify(r.gana) + " casa " + r.casa,
+  );
+  check(
+    "solo con un nulo de verdad: sin nulo el córner fallado pierde; un fallo en otro partido también pierde; todo nulo devuelve la apuesta",
+    r.sinNulo === "lost" &&
+      r.otroFallo === "lost" &&
+      r.todo[0] === "void" &&
+      r.todo[1] === 100 &&
+      r.todo[2] === 0,
+    JSON.stringify(r),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------

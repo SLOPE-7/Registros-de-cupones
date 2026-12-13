@@ -1104,3 +1104,11 @@ VERSIÓN 91 — NOMBRES DE EQUIPOS EN ESPN (cloudflare/datos-partido.mjs, servid
 - buscarEspn: respaldo unSoloEquipo() — un equipo con nombre idéntico, su único partido del día y el rival comparte
   al menos una palabra → se acepta con puntaje 0.5 (cualquier coincidencia normal gana).
 - El cliente recuerda en memoria (mvNoHallado) los partidos que ESPN no encontró y el radar lo muestra.
+
+VERSIÓN 92 — UN NULO ANULA SU PARTIDO (site/js/05-nuevo-cupon-resultados.js, 03, 45, 66)
+- calcCoupon por partido: fixtureStatus(f) = void si algún mercado es nulo (gana a lost), luego lost, pending, won.
+  El cupón pierde solo si un partido NO anulado está perdido. Si todos los partidos están anulados → nulo (devuelve).
+- Retorno con partidos anulados: payout ÷ cuota de cada partido anulado (fixtureLegOdd: builderOdd/totalOdds o el
+  producto de sus cuotas). Si la casa pagó otra cifra, voidGross manda. Resultado «won» con anulados y estimado.
+- 45-cobros: el cobro de un ganado usa ese retorno calculado. couponProgress lo explica en la tarjeta.
+- No se cambia ningún registro guardado: solo cómo se calcula el resultado.

@@ -42,6 +42,8 @@ function rdFilas(g) {
     fk = fixtureKey(f),
     seen = new Set(),
     out = [];
+  // V92 · Partido anulado (un mercado nulo): lo que quede pendiente ya no cuenta.
+  if (g.markets.some(({ m }) => m.settlement === "void")) return out;
   g.markets.forEach(({ m, coupons }) => {
     if (!marketIsActive(m, coupons, open)) return;
     const info = parseLine(m, f);

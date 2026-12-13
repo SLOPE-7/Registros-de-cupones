@@ -113,30 +113,60 @@ function readText() {
       : `Detecté ${draftSelections.length} partidos. Revisa los mercados y datos financieros.`,
   );
 }
+// V92 · Regla de la casa: si en un partido de la combinada un mercado queda NULO, se anula TODO ese partido (aunque otro
+// mercado del mismo partido haya fallado) y el cupón sigue con los demás partidos, pagando sin la cuota de ese partido.
+// Solo pasa cuando de verdad hay un mercado marcado nulo; sin nulos todo funciona como siempre.
+function fixtureStatus(f) {
+  const ms = f.markets || [];
+  if (ms.some((m) => m.settlement === "void")) return "void";
+  if (ms.some((m) => m.settlement === "lost")) return "lost";
+  if (ms.some((m) => m.settlement === "pending" || !m.settlement)) return "pending";
+  return ms.length ? "won" : "pending";
+}
+// Cuota del partido dentro de la combinada: la del «Bet Builder» o la de su único mercado; si no se sabe, null.
+function fixtureLegOdd(f) {
+  const b = Number(String(f.builderOdd || f.totalOdds || "").replace(",", "."));
+  if (b > 1) return b;
+  const ms = f.markets || [];
+  const odds = ms.map((m) => Number(String(m.odd || "").replace(",", ".")));
+  return odds.length && odds.every((o) => o > 1) ? odds.reduce((x, o) => x * o, 1) : null;
+}
 function calcCoupon(c) {
-  const all = c.fixtures.flatMap((f) => f.markets),
-    stake = Number(c.stake) || 0;
+  const stake = Number(c.stake) || 0;
   if (c.cashoutGross != null)
     return {
       status: "cashout",
       gross: Number(c.cashoutGross) || 0,
       net: (Number(c.cashoutGross) || 0) - stake,
     };
-  const lost = all.some((m) => m.settlement === "lost"),
-    pending = all.some((m) => m.settlement === "pending"),
-    hasVoid = all.some((m) => m.settlement === "void"),
-    allVoid = all.length > 0 && all.every((m) => m.settlement === "void"),
-    won = all.length > 0 && all.every((m) => m.settlement === "won" || m.settlement === "void");
-  if (lost) return { status: "lost", gross: 0, net: -stake };
-  if (pending) return { status: "pending", gross: Number(c.payout) || 0, net: null };
-  if (hasVoid && c.voidGross != null)
-    return { status: "void", gross: Number(c.voidGross) || 0, net: (Number(c.voidGross) || 0) - stake };
-  if (allVoid) return { status: "void", gross: stake, net: 0 };
-  if (won) {
-    const gross = Number(c.payout) || stake * (Number(c.odds) || 1);
-    return { status: "won", gross, net: gross - stake };
+  const fx = (c.fixtures || []).filter((f) => (f.markets || []).length),
+    est = fx.map(fixtureStatus),
+    vivos = fx.filter((_, i) => est[i] !== "void"),
+    nulos = fx.filter((_, i) => est[i] === "void");
+  if (!fx.length) return { status: "pending", gross: Number(c.payout) || 0, net: null };
+  if (est.some((s) => s === "lost")) return { status: "lost", gross: 0, net: -stake };
+  // Retorno: el que pusiste de la casa (voidGross) o la ganancia sin la cuota de los partidos anulados.
+  let gross = Number(c.payout) || stake * (Number(c.odds) || 1),
+    estimado = false;
+  if (nulos.length) {
+    const div = nulos.map(fixtureLegOdd);
+    if (div.every(Boolean)) {
+      gross = Math.round((gross / div.reduce((x, o) => x * o, 1)) * 100) / 100;
+      estimado = true;
+    }
   }
-  return { status: "pending", gross: Number(c.payout) || 0, net: null };
+  if (est.some((s) => s === "pending")) return { status: "pending", gross, net: null };
+  if (!vivos.length) {
+    const g = c.voidGross != null ? Number(c.voidGross) || 0 : stake;
+    return { status: "void", gross: g, net: g - stake };
+  }
+  if (nulos.length && c.voidGross != null) gross = Number(c.voidGross) || 0;
+  return {
+    status: "won",
+    gross,
+    net: gross - stake,
+    ...(nulos.length ? { anulados: nulos.length, estimado: estimado && c.voidGross == null } : {}),
+  };
 }
 function markDeleted(kind, ids, undo = false) {
   db.deleted = db.deleted || {};
@@ -358,8 +388,10 @@ function setMarketStatus(key, status) {
       )
       .forEach((c) => {
         const a = prompt(
-          "Mercados anulados en " + c.name + ". ¿Cuánto pagó la casa en total (Lempiras)?",
-          String(c.stake || 0),
+          "Partido anulado en " +
+            c.name +
+            " (un mercado nulo anula todo ese partido). ¿Cuánto pagó la casa en total (Lempiras)?",
+          String(calcCoupon(c).status === "lost" ? 0 : calcCoupon(c).gross || c.stake || 0),
         );
         if (a !== null && Number.isFinite(Number(a.replace(",", "."))) && Number(a.replace(",", ".")) >= 0)
           c.voidGross = Number(a.replace(",", "."));

@@ -140,7 +140,19 @@ function marketKey(f, m) {
 function couponProgress(c) {
   const all = c.fixtures.flatMap((f) => f.markets),
     done = all.filter((m) => m.settlement !== "pending").length;
-  return `Mercados liquidados: ${done} de ${all.length}${calcCoupon(c).status === "lost" ? " · Combinada perdida" : ""}`;
+  const r = calcCoupon(c),
+    nulos = c.fixtures.filter((f) => fixtureStatus(f) === "void").length;
+  return `Mercados liquidados: ${done} de ${all.length}${r.status === "lost" ? " · Combinada perdida" : ""}${
+    nulos && r.status !== "lost" && r.status !== "void"
+      ? " · 🟰 " +
+        nulos +
+        " partido" +
+        (nulos === 1 ? "" : "s") +
+        " anulado" +
+        (nulos === 1 ? "" : "s") +
+        " (sigue sin su cuota)"
+      : ""
+  }`;
 }
 function populateHouses() {
   const opts =
