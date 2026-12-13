@@ -1167,3 +1167,13 @@ VERSIÓN 102 — PESTAÑA «APOSTADO» (site/js/56-lista-mercados.js, 10-ficha-p
 - Pestaña "apuestas" (antes de "final", no en borradores): apostadoHtml(merged) con mlRow de todos los mercados,
   orden ganado, perdido, nulo, cobrado, pendiente y de cupón perdido; cuadro de color por .st-*; fichas de jugadores
   terminadas (.ap-fichas). En Mercados, el bloque «Ya marcados y cerrados» se cambió por el acceso .ap-link.
+
+VERSIÓN 103 — AVISO «MERCADOS COMPLETADOS» (site/js/72-completos.js, servidor/vivo.mjs, cloudflare/avisos.mjs)
+- Tipo de aviso "completo" (TIPOS y AL_TIPOS). Clave = id del cupón + "|" + fixtureKey (máx. 160).
+- Servidor: cada partido trae grupos [{ id, nombre, ids }] (líneas pendientes de un cupón; si falta una, se descarta).
+  detectar avisa una vez (nuevo.completos) cuando todas están: «Más de» en lin "ok"; «Menos de» al final con número
+  de ESPN sin pasar. Título = «Local vs Visitante», texto = «Cupón X · Mercados completados ✅».
+- App: alArmar añade grupos solo si el cupón está abierto, sus mercados del partido son ganados o pendientes y todos
+  los pendientes son líneas de ESPN. Tras cada save(), cpRevisar avisa los cupones con todos sus mercados de un
+  partido en "won" (localStorage kal_completos; la primera vez solo recuerda, sin avisar). Las claves que trae el
+  servidor se recuerdan en alMarcarMercados antes de marcar, así no sale dos veces.

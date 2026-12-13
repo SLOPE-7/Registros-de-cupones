@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "102");
+        localStorage.setItem("kal_version_vista", "103");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -11158,7 +11158,7 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   }));
   check(
     "🔔 abre Ajustes con los avisos durante el partido (cada tipo se puede apagar), el historial y la nota de cuotas",
-    ui.tipos === 10 /* V95: + 🔥 A punto */ &&
+    ui.tipos === 11 /* V95: + 🔥 A punto · V103: + ✅ completados */ &&
       /Roja para Girona/.test(ui.txt) &&
       /Cambios de cuota: no hay una fuente gratis/.test(ui.txt) &&
       /Última revisión/.test(ui.txt) &&
@@ -13651,6 +13651,158 @@ section("83. V102 · Pestaña «🎟️ Apostado»: verde ganado, rojo perdido, 
     JSON.stringify(c),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("84. V103 · Aviso «✅ Mercados completados» por cupón");
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  const k = new Date().toISOString();
+  const lp = V.limpiarPartido({
+    id: "x",
+    home: "Barcelona",
+    away: "Real Madrid",
+    date: "2026-12-13",
+    kickoff: k,
+    lineas: [
+      { id: "g", texto: "Más de 2.5 goles", cat: "goles", dir: "over", line: 2.5 },
+      { id: "c", texto: "Menos de 9.5 córners", cat: "córners", dir: "under", line: 9.5 },
+    ],
+    grupos: [
+      { id: "C1|x", nombre: "Domingo", ids: ["g"] },
+      { id: "C2|x", nombre: "Falta uno", ids: ["g", "zz"] },
+      { id: "C3|x", nombre: "Mixto", ids: ["g", "c"] },
+    ],
+  });
+  check(
+    "el servidor acepta los grupos por cupón y descarta el que tiene un mercado que no puede seguir",
+    lp.grupos.map((g) => g.id).join() === "C1|x,C3|x" && lp.grupos[0].nombre === "Domingo",
+    JSON.stringify(lp.grupos),
+  );
+  const d = (goles, corners, estado = "in") => ({
+    estado,
+    final: estado === "post",
+    detalle: estado === "post" ? "FT" : "70'",
+    local: { goles: goles[0], corners: corners[0], amarillas: 0, rojas: 0 },
+    visitante: { goles: goles[1], corners: corners[1], amarillas: 0, rojas: 0 },
+    jugadores: [],
+    banco: [],
+  });
+  const p = { ...lp, apuesta: null };
+  const r1 = V.detectar({ alin: true }, d([1, 1], [3, 2]), p, {});
+  const r2 = V.detectar(r1.nuevo, d([2, 1], [3, 2]), p, {});
+  const r3 = V.detectar(r2.nuevo, d([2, 1], [4, 2]), p, {});
+  const c2 = r2.eventos.filter((e) => e.tipo === "completo");
+  check(
+    "cuando todos los mercados del cupón se cumplen: «Barcelona vs Real Madrid · Cupón Domingo · Mercados completados ✅», una sola vez",
+    !r1.eventos.some((e) => e.tipo === "completo") &&
+      c2.length === 1 &&
+      c2[0].titulo === "Barcelona vs Real Madrid" &&
+      c2[0].texto === "Cupón Domingo · Mercados completados ✅" &&
+      c2[0].clave === "C1|x" &&
+      !r3.eventos.some((e) => e.tipo === "completo") &&
+      V.TIPOS.includes("completo"),
+    JSON.stringify(r2.eventos),
+  );
+  const r4 = V.detectar(r3.nuevo, d([2, 1], [5, 3], "post"), p, {});
+  const r5 = V.detectar(r2.nuevo, d([2, 1], [6, 5], "post"), p, {});
+  const r6 = V.detectar({ alin: true }, d([2, 1], [3, 2]), p, { completo: false });
+  check(
+    "un «Menos de» solo cuenta al final si ESPN trae el número y no pasó la línea; se puede apagar",
+    !r3.eventos.some((e) => e.clave === "C3|x") &&
+      r4.eventos.some((e) => e.tipo === "completo" && /Cupón Mixto/.test(e.texto)) &&
+      !r5.eventos.some((e) => e.clave === "C3|x") &&
+      !r6.eventos.some((e) => e.tipo === "completo"),
+    JSON.stringify([r4.eventos, r5.eventos]),
+  );
+
+  const fx = (id, markets) => ({
+    id,
+    home: "Barcelona",
+    away: "Real Madrid",
+    competition: "LaLiga",
+    dateISO: "2026-12-13",
+    time: "14:00",
+    markets,
+  });
+  const cup = (id, name, markets) => ({
+    id,
+    name,
+    created: new Date().toISOString(),
+    houseId: "h1",
+    type: "parlay",
+    stake: 5,
+    odds: 3,
+    payout: 15,
+    fixtures: [fx("f" + id, markets)],
+  });
+  const db0 = baseDb();
+  db0.coupons.push(
+    cup("VIEJO", "Viejo", [{ market: "Total de goles", pick: "Más de 1.5", odd: "1.3", settlement: "won" }]),
+    cup("DOM", "Domingo", [
+      { market: "Total de goles", pick: "Más de 2.5", odd: "1.7", settlement: "pending" },
+      { market: "Total de córners", pick: "Más de 8.5", odd: "1.8", settlement: "pending" },
+    ]),
+    cup("HAN", "Hándicap", [
+      { market: "Total de goles", pick: "Más de 2.5", odd: "1.7", settlement: "pending" },
+      { market: "Hándicap", pick: "1 (-1.5)", odd: "2.1", settlement: "pending" },
+    ]),
+  );
+  const { ctx, page } = await open(db0);
+  await page.waitForTimeout(1500);
+  const a = await page.evaluate(() => {
+    const g = agendaGroups().groups.find((x) => x.items.some((i) => i.c.id === "DOM"));
+    const p = alArmar(g, openCouponIds());
+    return {
+      grupos: p.grupos.map((x) => x.nombre + ":" + x.ids.length),
+      hist: JSON.parse(localStorage.getItem("kal_alertas_hist") || "[]").filter((x) => x.tipo === "completo"),
+      tipo: AL_TIPOS.some(([k]) => k === "completo"),
+    };
+  });
+  check(
+    "la app manda al servidor solo los cupones que ESPN puede comprobar enteros (no el del hándicap); el cupón ya ganado de antes no avisa",
+    a.grupos.join() === "Domingo:2" && !a.hist.length && a.tipo,
+    JSON.stringify(a),
+  );
+  const b = await page.evaluate(async () => {
+    const c = db.coupons.find((x) => x.id === "DOM"),
+      f = c.fixtures[0];
+    setMarketStatus(marketKey(f, f.markets[0]), "won");
+    await new Promise((r) => setTimeout(r, 50));
+    const antes = JSON.parse(localStorage.getItem("kal_alertas_hist") || "[]").filter(
+      (x) => x.tipo === "completo",
+    ).length;
+    setMarketStatus(marketKey(f, f.markets[1]), "won");
+    await new Promise((r) => setTimeout(r, 50));
+    setMarketStatus(marketKey(f, f.markets[1]), "pending");
+    await new Promise((r) => setTimeout(r, 50));
+    setMarketStatus(marketKey(f, f.markets[1]), "won");
+    await new Promise((r) => setTimeout(r, 50));
+    return {
+      antes,
+      hist: JSON.parse(localStorage.getItem("kal_alertas_hist") || "[]").filter((x) => x.tipo === "completo"),
+    };
+  });
+  check(
+    "en la app: al quedar ganado el último mercado del cupón sale el aviso (no antes) y no se repite al deshacer y volver a marcar",
+    b.antes === 0 &&
+      b.hist.length === 1 &&
+      b.hist[0].titulo === "Barcelona vs Real Madrid" &&
+      b.hist[0].texto === "Cupón Domingo · Mercados completados ✅",
+    JSON.stringify(b),
+  );
+  const c = await page.evaluate(async () => {
+    const cu = db.coupons.find((x) => x.id === "HAN"),
+      f = cu.fixtures[0];
+    // El servidor ya lo avisó al teléfono: llega en el historial junto con la línea que marca el mercado.
+    alMarcarMercados([{ tipo: "completo", clave: (cu.id + "|" + fixtureKey(f)).slice(0, 160) }]);
+    setMarketStatus(marketKey(f, f.markets[0]), "won");
+    setMarketStatus(marketKey(f, f.markets[1]), "won");
+    await new Promise((r) => setTimeout(r, 50));
+    return JSON.parse(localStorage.getItem("kal_alertas_hist") || "[]").filter((x) => x.tipo === "completo")
+      .length;
+  });
+  check("si el aviso ya llegó del servidor, la app no lo vuelve a dar", c === 1, String(c));
   await ctx.close();
 }
 

@@ -14,7 +14,17 @@ const headers = { "content-type": "application/json; charset=utf-8", "cache-cont
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers });
 const memoria = globalThis.__kalVivo || (globalThis.__kalVivo = new Map());
 
-export const TIPOS = ["alineacion", "ausente", "roja", "cambio", "punto", "linea", "oficial", "contra"];
+export const TIPOS = [
+  "alineacion",
+  "ausente",
+  "roja",
+  "cambio",
+  "punto",
+  "linea",
+  "completo",
+  "oficial",
+  "contra",
+];
 const MAX_PARTIDOS = 6;
 const ANTES = 90 * 60000,
   DESPUES = 210 * 60000;
@@ -103,11 +113,12 @@ export function detectar(previo, d, p, tipos = {}) {
     contra: !!ant.contra,
     cambios: Array.isArray(ant.cambios) ? [...ant.cambios] : [],
     punto: Array.isArray(ant.punto) ? [...ant.punto] : [],
+    completos: Array.isArray(ant.completos) ? [...ant.completos] : [],
   };
   const eventos = [];
   // Si la primera vez que se mira el partido ya terminó, solo se da el resultado (no una lluvia de avisos viejos).
   const tarde = d.final && !Object.keys(ant).length;
-  const quiere = (t) => tipos[t] !== false && (!tarde || t === "oficial");
+  const quiere = (t) => tipos[t] !== false && (!tarde || t === "oficial" || t === "completo");
   const avisar = (tipo, titulo, cuerpo, extra = {}) =>
     quiere(tipo) && eventos.push({ tipo, titulo, texto: cuerpo, ...extra });
   const nombre = `${p.home} vs ${p.away}`;
@@ -218,6 +229,24 @@ export function detectar(previo, d, p, tipos = {}) {
       if (l.dir === "over") avisar("linea", "✅ Línea alcanzada · ¡ganado!", `${l.texto}: ${cuenta}`, extra);
       else avisar("linea", "❌ Se pasó la línea · perdido", `${l.texto}: ${cuenta}`, extra);
     }
+  // V103 · ✅ Mercados completados: todos los mercados pendientes de un cupón en este partido ya se ganaron.
+  // La app solo manda el grupo si todos sus mercados pendientes se pueden seguir con ESPN y ninguno está perdido o nulo.
+  // «Más de»: línea alcanzada. «Menos de»: solo al final, si ESPN trae el número y no pasó la línea.
+  if (jugando)
+    for (const g of p.grupos || []) {
+      if (nuevo.completos.includes(g.id)) continue;
+      const ok = g.ids.every((id) => {
+        const l = (p.lineas || []).find((x) => x.id === id);
+        if (!l) return false;
+        if (l.dir === "over") return nuevo.lin[id] === "ok";
+        if (!d.final || nuevo.lin[id]) return false;
+        const v = valorLinea(d, l);
+        return v != null && v <= l.line;
+      });
+      if (!ok) continue;
+      nuevo.completos.push(g.id);
+      avisar("completo", nombre, `Cupón ${g.nombre} · Mercados completados ✅`, { clave: g.id });
+    }
   // Tu apuesta va en contra (desde el minuto 60).
   const min = minuto(d.detalle);
   if (d.estado === "in" && !nuevo.contra && p.apuesta && min >= 60) {
@@ -268,7 +297,7 @@ export function limpiarPartido(p) {
     kickoff = Date.parse(p.kickoff);
   if (home.length < 2 || away.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(kickoff))
     return null;
-  return {
+  const out = {
     id: texto(p.id, 120),
     home,
     away,
@@ -288,6 +317,16 @@ export function limpiarPartido(p) {
       }))
       .filter((l) => l.id && Number.isFinite(l.line)),
   };
+  // V103 · Grupos por cupón (para «Mercados completados»): solo con ids que estén en las líneas.
+  const ids = new Set(out.lineas.map((l) => l.id));
+  out.grupos = [];
+  for (const g of (Array.isArray(p.grupos) ? p.grupos : []).slice(0, 10)) {
+    const gi = (Array.isArray(g?.ids) ? g.ids : []).map((x) => texto(x, 160));
+    // Si falta alguno de sus mercados en las líneas, el grupo no se puede comprobar entero: no se manda.
+    if (!texto(g?.id, 160) || !gi.length || !gi.every((x) => ids.has(x))) continue;
+    out.grupos.push({ id: texto(g.id, 160), nombre: texto(g?.nombre, 60) || "sin nombre", ids: gi });
+  }
+  return out;
 }
 
 // Revisa un partido: lo busca en ESPN, lee cómo va y detecta los avisos nuevos.

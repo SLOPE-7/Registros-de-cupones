@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "102";
+const APP_VERSION = "103";
 const NOVEDADES = [
+  {
+    v: "103",
+    titulo: "✅ Aviso «Mercados completados»",
+    items: [
+      "Cuando todos tus mercados de un cupón en un partido quedan ganados, te llega: «Barcelona vs Real Madrid · Cupón (nombre) · Mercados completados ✅».",
+      "Con los avisos del teléfono activados llega aunque KAL esté cerrada, si todos esos mercados se pueden seguir con ESPN (goles, córners, tarjetas, remates…).",
+      "Si marcas el último a mano o con el resultado oficial, el aviso sale en la app. Nunca se repite.",
+      "Se apaga en Ajustes → 🔔 Avisos.",
+    ],
+  },
   {
     v: "102",
     titulo: "🎟️ Pestaña «Apostado» en cada partido",

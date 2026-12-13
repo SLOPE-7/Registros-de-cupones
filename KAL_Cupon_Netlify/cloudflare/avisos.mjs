@@ -135,6 +135,7 @@ export async function avisosHandler(request, store, send = sendWebPush) {
                     date: vivo.date,
                     apuesta: vivo.apuesta,
                     lineas: vivo.lineas,
+                    grupos: vivo.grupos,
                   },
                   vivoEstado: old?.vivoEstado || {},
                 }
@@ -277,6 +278,7 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
               texto: ev.texto,
               at: now + i,
               ...(ev.mercado ? { mercado: ev.mercado, resultado: ev.resultado, valor: ev.valor } : {}),
+              ...(ev.clave ? { clave: ev.clave } : {}),
             },
             ...(rec.vivoHist || []),
           ].slice(0, 30);

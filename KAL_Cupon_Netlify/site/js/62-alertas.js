@@ -120,6 +120,7 @@ if (typeof upcomingMatches === "function") {
       date: p.date,
       apuesta: p.apuesta,
       lineas: p.lineas,
+      grupos: p.grupos || [],
     });
     const lista = ms.map((m) => (extra.has(m.id) ? { ...m, vivo: conVivo(extra.get(m.id)) } : m));
     // Al guardar en el servidor también van los partidos ya en juego (si no, dejaría de seguirlos a mitad).
