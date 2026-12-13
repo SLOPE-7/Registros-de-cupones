@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "99";
+const APP_VERSION = "100";
 const NOVEDADES = [
+  {
+    v: "100",
+    titulo: "⚡ KAL abre más rápido",
+    items: [
+      "La app ya no descarga sus ~100 archivos cada vez que la abres: usa los que guardó de esta versión. Con mala señal se nota mucho.",
+      "Cuando hay versión nueva se descarga sola y KAL se recarga una vez, como siempre.",
+      "Si la red tarda más de 3 segundos al abrir, KAL entra con la copia guardada.",
+    ],
+  },
   {
     v: "99",
     titulo: "🔎 Elige el partido cuando ESPN no lo encuentra",

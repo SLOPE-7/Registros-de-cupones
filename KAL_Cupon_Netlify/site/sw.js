@@ -1,9 +1,11 @@
 // Service worker de KAL: permite abrir la app sin conexión.
-// - La página se pide primero a la red (para recibir siempre la última versión) y, si no hay
-//   conexión, se usa la copia guardada.
+// - La página se pide primero a la red (para recibir siempre la última versión); si no hay conexión
+//   o tarda más de 3 s, se usa la copia guardada.
+// - V100 · Estilos y lógica (JS/CSS) salen de la copia guardada de ESTA versión (abre mucho más rápido): cada
+//   versión nueva cambia CACHE, se instala con todo fresco y la app se recarga sola para usarla.
 // - Iconos y manifiesto se sirven desde la caché.
 // - Las funciones del servidor (/api/…) nunca se guardan: siempre van a la red.
-const CACHE = 'kal-v151';
+const CACHE = 'kal-v152';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png',
   '/img/carga/c1.webp', '/img/carga/c2.webp', '/img/carga/c3.webp', '/img/carga/c4.webp', '/img/carga/c5.webp', '/img/carga/c6.webp', '/img/carga/c7.webp', '/img/carga/c8.webp', '/img/carga/c9.webp',
   '/css/01-base.css',
@@ -105,7 +107,8 @@ const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon
   '/js/99-arranque.js'];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' → siempre la copia nueva del servidor (no una vieja de la caché del navegador).
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -119,8 +122,32 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/.netlify/') || url.pathname.startsWith('/api/')) return;
-  // Página, estilos y lógica: primero la red (así llegan las actualizaciones) y, sin conexión, la copia guardada.
-  // Imágenes (íconos): primero la copia guardada.
+  // V100 · JS y CSS: primero la copia de esta versión; si falta, la red (y se guarda).
+  if (/\.(js|css)$/i.test(url.pathname) && url.pathname !== '/sw.js' && !url.search) {
+    event.respondWith(
+      caches.open(CACHE).then(cache => cache.match(url.pathname).then(hit => hit || fetch(req).then(res => {
+        if (res.ok) cache.put(url.pathname, res.clone());
+        return res;
+      })))
+    );
+    return;
+  }
+  // Página: primero la red (así llegan las actualizaciones); sin conexión o si tarda más de 3 s, la copia guardada.
+  if (req.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+    const red = fetch(req).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(cache => cache.put('/index.html', copy)); }
+      return res;
+    });
+    const guardada = () => caches.match('/index.html').then(r => r || caches.match('/'));
+    event.respondWith(new Promise(resolve => {
+      let listo = false;
+      const dar = r => { if (!listo && r) { listo = true; resolve(r); } };
+      const t = setTimeout(() => guardada().then(dar), 3000);
+      red.then(r => { clearTimeout(t); dar(r); }).catch(() => { clearTimeout(t); guardada().then(r => dar(r || Response.error())); });
+    }));
+    return;
+  }
+  // Otros (manifiesto…): primero la red y, sin conexión, la copia guardada. Imágenes: primero la copia guardada.
   const isImage = /\.(png|jpe?g|svg|webp|ico)$/i.test(url.pathname);
   if (!isImage) {
     const cacheKey = req.mode === 'navigate' || url.pathname === '/' ? '/index.html' : url.pathname;

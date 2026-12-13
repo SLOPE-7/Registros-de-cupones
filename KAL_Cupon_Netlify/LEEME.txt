@@ -1148,3 +1148,10 @@ VERSIÓN 99 — ELEGIR EL PARTIDO EN ESPN (site/js/71-espn-elegir.js, servidor/e
 - App: db.espnAlias { crestNorm(nombre de tu casa): { mi, espn } }. window.fetch envuelto: /api/estadisticas sale con
   el nombre de ESPN; alArmar (avisos en vivo y push) también. Botón en el radar y en la barra de ESPN de la ficha solo
   cuando mvNoHallado tiene el partido. «Olvidar» borra esos nombres. Los cupones no se tocan.
+
+VERSIÓN 100 — ABRE MÁS RÁPIDO (site/sw.js)
+- JS y CSS (sin parámetros): cache-first dentro de CACHE (si falta, red y se guarda). Antes era red primero: ~97
+  peticiones en cada apertura. Cada versión cambia CACHE → instala todo fresco (cache:'reload'), skipWaiting y la
+  app se recarga sola (13-app-instalable.js, controllerchange).
+- Navegación: red primero con tope de 3 s; luego la copia guardada (/index.html o /).
+- Por eso CADA cambio de JS/CSS publicado DEBE subir CACHE en sw.js (como ya se hace en cada versión).

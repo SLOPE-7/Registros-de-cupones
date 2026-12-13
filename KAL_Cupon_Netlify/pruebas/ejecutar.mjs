@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "99");
+        localStorage.setItem("kal_version_vista", "100");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -13334,6 +13334,43 @@ section("80. V99 · Elegir el partido cuando ESPN no lo encuentra (y recordar el
     JSON.stringify({ pedidos, aviso: b.aviso && [b.aviso.home, b.aviso.away] }),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("81. V100 · Abre más rápido: JS y CSS de la copia guardada de la versión");
+{
+  const sw = fs.readFileSync(path.join(SITE, "sw.js"), "utf8");
+  check(
+    "el service worker sirve JS/CSS desde la caché de la versión, precarga con cache:'reload' y la página tiene tope de 3 s",
+    /JS y CSS: primero la copia de esta versión/.test(sw) &&
+      /cache: 'reload'/.test(sw) &&
+      /setTimeout\(\(\) => guardada\(\)\.then\(dar\), 3000\)/.test(sw),
+  );
+  const { ctx, page } = await open(baseDb());
+  await page.evaluate(async () => (await navigator.serviceWorker.ready).active);
+  await page.reload();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 10000 });
+  const r = await page.evaluate(async () => {
+    const c = await caches.open((await caches.keys()).find((k) => /^kal-v/.test(k)));
+    const js = await c.match("/js/99-arranque.js");
+    const t0 = performance.now();
+    const res = await fetch("/js/01-nucleo.js");
+    return {
+      guardado: !!js,
+      ok: res.ok,
+      ms: performance.now() - t0,
+      sCoupons: document.getElementById("sCoupons").textContent,
+    };
+  });
+  check(
+    "tras instalar, la lógica sale de la copia guardada y la app funciona",
+    r.guardado && r.ok && r.sCoupons === "3",
+    JSON.stringify(r),
+  );
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.waitForTimeout(600);
+  check("y sigue abriendo sin conexión", (await page.$eval("#sCoupons", (e) => e.textContent)) === "3");
   await ctx.close();
 }
 
