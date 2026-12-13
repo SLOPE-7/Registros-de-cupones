@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "92";
+const APP_VERSION = "93";
 const NOVEDADES = [
+  {
+    v: "93",
+    titulo: "🧹 Pantallas más limpias",
+    items: [
+      "En el teléfono ya no sale la fila de secciones de arriba: repetía la barra de abajo. Todo sigue abajo y en «☰ Más».",
+      "Cada cupón muestra solo «📤 Compartir». Corregir, Editar, Cash out, Exportar y Eliminar están en «⋯ Más».",
+      "«Eliminar casa» está dentro de «⋯ Opciones» y sigue pidiendo confirmación: ya no se toca por error.",
+    ],
+  },
   {
     v: "92",
     titulo: "🟰 Regla de nulos de tu casa",

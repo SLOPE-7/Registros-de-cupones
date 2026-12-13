@@ -1112,3 +1112,8 @@ VERSIÓN 92 — UN NULO ANULA SU PARTIDO (site/js/05-nuevo-cupon-resultados.js, 
   producto de sus cuotas). Si la casa pagó otra cifra, voidGross manda. Resultado «won» con anulados y estimado.
 - 45-cobros: el cobro de un ganado usa ese retorno calculado. couponProgress lo explica en la tarjeta.
 - No se cambia ningún registro guardado: solo cómo se calcula el resultado.
+
+VERSIÓN 93 — PANTALLAS MÁS LIMPIAS (site/js/68-acciones.js, css/24-diseno-v65.css)
+- #topNav oculto en pantallas ≤ 620 px (sigue en el HTML y en escritorio; todo está en la barra de abajo y «Más»).
+- Cupones: tras renderCoupons, los botones salvo «Compartir» se mueven a <details class="ac-mas"> «⋯ Más».
+- Casas: «Eliminar casa» se mueve a «⋯ Opciones» (mantiene su confirm()). Los botones se mueven, no se recrean.

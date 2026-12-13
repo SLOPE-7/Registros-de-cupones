@@ -715,7 +715,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "92");
+        localStorage.setItem("kal_version_vista", "93");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -1125,6 +1125,8 @@ section("3. Eliminar cupón, balance y deshacer");
   };
   check("balance inicial con la apuesta de B", /-70\.00/.test(await bal()));
   await view(page, "saved");
+  // V93: «Eliminar» está dentro del menú «⋯ Más» del cupón.
+  await page.click('.saved-coupon[data-coupon-id="B"] .ac-mas > summary');
   await page.click('[data-remove="B"]');
   await page.waitForTimeout(100);
   check("eliminar B quita su apuesta del balance", /Movimientos netos L 0\.00/.test(await bal()));
@@ -12726,6 +12728,55 @@ section("73. V92 · Un mercado nulo anula todo su partido; la combinada sigue si
       r.todo[1] === 100 &&
       r.todo[2] === 0,
     JSON.stringify(r),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("74. V93 · Menos botones: sin la fila de arriba en el teléfono, «⋯ Más» en cupones y casas");
+{
+  const { ctx, page } = await open(baseDb());
+  const r = await page.evaluate(() => {
+    const out = {};
+    out.topNav = getComputedStyle(document.getElementById("topNav")).display;
+    go("saved");
+    const card = document.querySelector('.saved-coupon[data-coupon-id="A"]');
+    const row = card.querySelector(".couponbody > .row");
+    out.visibles = [...row.children].filter((x) => x.matches("button")).map((b) => b.textContent.trim());
+    out.menu = [...card.querySelectorAll(".ac-mas .ac-menu button")].map((b) => b.textContent.trim());
+    out.cerrado = !card.querySelector(".ac-mas").open;
+    go("houses");
+    const rm = document.querySelector("[data-house-remove]");
+    out.casa = !!rm?.closest("details.ac-mas") && !rm.closest("details").open;
+    return out;
+  });
+  check(
+    "en el teléfono no se ve la fila de secciones de arriba (todo sigue en la barra de abajo y en «Más»)",
+    r.topNav === "none",
+    r.topNav,
+  );
+  check(
+    "cada cupón deja a la vista solo «📤 Compartir»; Corregir, Editar, Cash out, Exportar y Eliminar están en «⋯ Más»",
+    r.visibles.length === 1 &&
+      /Compartir/.test(r.visibles[0]) &&
+      ["Corregir", "Editar", "Cash out", "Exportar", "Eliminar"].every((t) =>
+        r.menu.some((m) => m.includes(t)),
+      ) &&
+      r.cerrado,
+    JSON.stringify(r),
+  );
+  check("«Eliminar casa» queda dentro de «⋯ Opciones» (cerrado)", r.casa, JSON.stringify(r));
+  // La acción sigue funcionando desde el menú (pide confirmación).
+  let pregunta = "";
+  page.once("dialog", (d) => (pregunta = d.message()));
+  await page.click(".ac-casa > summary");
+  await page.click("[data-house-remove]");
+  await page.waitForTimeout(150);
+  const casas = await page.evaluate(() => db.houses.length);
+  check(
+    "desde el menú, «Eliminar casa» sigue funcionando y pide confirmación antes",
+    casas === 1 && /Eliminar esta casa/.test(pregunta),
+    casas + " " + pregunta,
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

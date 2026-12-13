@@ -3544,3 +3544,56 @@ body:not([data-view="seguimiento"]) #segBar {
   background: rgba(148, 163, 184, 0.18);
   color: #cbd5e1;
 }
+
+/* V93 · En el teléfono la fila de secciones de arriba repetía la barra de abajo (todo está abajo o en «Más»). */
+@media (max-width: 620px) {
+  #topNav {
+    display: none !important;
+  }
+}
+
+/* V93 · Menú «⋯» de cupones y casas */
+.ac-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ac-row > [data-share-coupon] {
+  flex: 1 1 auto;
+}
+.ac-mas {
+  position: relative;
+}
+.ac-mas > summary {
+  list-style: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ac-mas > summary::-webkit-details-marker {
+  display: none;
+}
+.ac-casa {
+  margin-top: 8px;
+}
+.ac-menu {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(15, 23, 42, 0.96);
+  min-width: 180px;
+}
+.ac-menu .btn {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+.ac-cupon {
+  flex: 1 1 100%;
+}
+.ac-cupon > summary {
+  display: inline-flex;
+}
