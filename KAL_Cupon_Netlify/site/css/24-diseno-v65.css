@@ -3657,3 +3657,16 @@ body:not([data-view="seguimiento"]) #segBar {
 .bono-res-casas{list-style:none;margin:6px 0;padding:0}
 .bono-res-casas li{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line)}
 .bono-res-casas li small{opacity:.7;flex:1}
+
+/* V98 · Tus jugadores en Ganados y perdidos */
+.rs-jugs{margin:12px 0;border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+.rs-jugs>summary{cursor:pointer;font-weight:700}
+.rs-jugs>summary small{font-weight:400;opacity:.7}
+.rs-jugs ul{list-style:none;margin:8px 0;padding:0}
+.rs-jug{display:flex;align-items:center;gap:8px;width:100%;padding:7px 2px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rs-jn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-ju{font-size:.7rem;letter-spacing:-1px}
+.rs-jug em{font-style:normal;font-size:.8rem;min-width:40px;text-align:right;opacity:.85}
+.rs-jug em.is-ok{color:#16a34a}
+.rs-jug em.is-bad{color:#dc2626}
+.rs-jugs-mas>summary{cursor:pointer;font-size:.85rem;opacity:.8}

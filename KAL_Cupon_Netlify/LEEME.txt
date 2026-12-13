@@ -1136,3 +1136,8 @@ VERSIÓN 96 — ALINEACIÓN EN EL RADAR (site/js/64-marcador-espn.js, 66-radar.j
 VERSIÓN 97 — RESUMEN DE BONOS (site/js/67-bono.js, css/24-diseno-v65.css)
 - renderHouses envuelto: #bonoResumen tras #bankTotal con <details class="bono-resumen"> (solo si hay cupones esBono).
   Cuenta por estado de calcCoupon; cobrado = gross del ganado (o payout). Por casa. Solo lectura.
+
+VERSIÓN 98 — TUS JUGADORES (site/js/65-ganados.js, css/24-diseno-v65.css)
+- rsPartidos("todo") recorre todo el historial; los mercados llevan player y pk (playerKey de statKind).
+- rsJugadores(): por jugador, ganados de resueltos (won/lost; sin nulos) y últimos 5. <details data-rs-jugs> en la
+  pantalla; tocar uno pone el filtro q = nombre, modo Todos y rango 30 días.

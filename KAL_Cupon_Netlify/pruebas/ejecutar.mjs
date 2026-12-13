@@ -717,7 +717,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "97");
+        localStorage.setItem("kal_version_vista", "98");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -13098,6 +13098,89 @@ section("78. V97 · Resumen de bonos en «Casas y balances»");
       r.igual &&
       r.sinBonos,
     JSON.stringify(r.casas),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("79. V98 · Ganados y perdidos: 👤 tus jugadores («Mbappé 2 de 3»)");
+{
+  const p2 = (n) => String(n).padStart(2, "0"),
+    dia = (n) => {
+      const d = new Date(Date.now() - n * 864e5);
+      return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+    };
+  const mk = (market, pick, settlement) => ({ market, pick, odd: "1.8", settlement });
+  const fx = (id, home, away, n, markets) => ({
+    id,
+    home,
+    away,
+    competition: "Liga",
+    dateISO: dia(n),
+    time: "12:00",
+    markets,
+  });
+  const db0 = baseDb();
+  db0.coupons.push({
+    id: "JG",
+    name: "JG",
+    created: new Date().toISOString(),
+    houseId: "h1",
+    type: "parlay",
+    stake: 5,
+    odds: 2,
+    payout: 10,
+    fixtures: [
+      fx("j1", "Real Madrid", "Getafe", 1, [
+        mk("Remates a Puerta (Kylian Mbappe (RMD))", "Más de 1.5", "won"),
+        mk("Remates a Puerta (Vinicius Junior (RMD))", "Más de 0.5", "lost"),
+      ]),
+      fx("j2", "Real Madrid", "Sevilla", 3, [
+        mk("Remates a Puerta (Kylian Mbappe (RMD))", "Más de 1.5", "lost"),
+        mk("Total de córners", "Más de 8.5", "won"),
+      ]),
+      fx("j3", "Real Madrid", "Betis", 60, [
+        mk("Remates a Puerta (Kylian Mbappe (RMD))", "Más de 0.5", "won"),
+        mk("Remates a Puerta (Vinicius Junior (RMD))", "Más de 0.5", "void"),
+      ]),
+    ],
+  });
+  const { ctx, page } = await open(db0);
+  await page.evaluate(() => {
+    localStorage.setItem("kal_resultados_cfg", JSON.stringify({ modo: "won", rango: "hoy" }));
+    go("resultados");
+  });
+  await page.evaluate(() => (document.querySelector("[data-rs-jugs]").open = true));
+  const a = await page.evaluate(() =>
+    [...document.querySelectorAll("#view-resultados .rs-jug")].map((b) =>
+      b.innerText.replace(/\s+/g, " ").trim(),
+    ),
+  );
+  check(
+    "lista cada jugador con su historial completo (aunque el rango sea «Hoy»), sin contar nulos ni mercados del partido",
+    a.length === 2 &&
+      /Mbapp\S* .*2 de 3 67%/.test(a[0]) &&
+      /Vinicius .*0 de 1 0%/.test(a[1]) &&
+      !a.some((t) => /córners/i.test(t)),
+    JSON.stringify(a),
+  );
+  await page.click('#view-resultados .rs-jug[data-rs-jug*="Mbapp"]');
+  await page.waitForTimeout(100);
+  const b = await page.evaluate(() => ({
+    cfg: JSON.parse(localStorage.getItem("kal_resultados_cfg")),
+    filas: [...document.querySelectorAll("#view-resultados .rs-m")].map((x) =>
+      x.textContent.replace(/\s+/g, " "),
+    ),
+  }));
+  check(
+    "al tocarlo filtra sus partidos (Todos, 30 días): ganado y perdido de Mbappé, nada más",
+    b.cfg.modo === "todos" &&
+      b.cfg.rango === "mes" &&
+      b.filas.length === 2 &&
+      b.filas.every((t) => /Mbapp/.test(t)) &&
+      b.filas.some((t) => /✅/.test(t)) &&
+      b.filas.some((t) => /❌/.test(t)),
+    JSON.stringify(b),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

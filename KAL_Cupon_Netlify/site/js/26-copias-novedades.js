@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "97";
+const APP_VERSION = "98";
 const NOVEDADES = [
+  {
+    v: "98",
+    titulo: "👤 Tus jugadores en «Ganados y perdidos»",
+    items: [
+      "Nuevo bloque «👤 Tus jugadores»: cuántos mercados ganaste con cada uno en todo tu historial (ej.: «Mbappé 7 de 9 · 78 %») y sus últimos resultados.",
+      "Toca un jugador para ver sus partidos. Los nulos no cuentan.",
+    ],
+  },
   {
     v: "97",
     titulo: "🎁 Resumen de tus bonos",

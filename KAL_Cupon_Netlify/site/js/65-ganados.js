@@ -64,6 +64,7 @@ function hgLabel(market, player) {
 }
 
 function rsDentro(iso, rango, now = new Date()) {
+  if (rango === "todo") return true; // V98 · historial completo (tus jugadores), con o sin fecha
   if (!iso) return false;
   const d0 = new Date(now);
   d0.setHours(0, 0, 0, 0);
@@ -87,6 +88,8 @@ function rsPartidos(rango, now = new Date()) {
             player = k?.type === "player" ? k.player?.name || "" : "";
           return {
             label: hgLabel(x.m.market, player),
+            player,
+            pk: k?.type === "player" ? k.playerKey || "" : "",
             pick: x.m.pick || "",
             estado: x.m.settlement,
             auto: !!st?.auto?.[marketKey(x.f, x.m)] && st.auto[marketKey(x.f, x.m)] === x.m.settlement,
@@ -273,9 +276,83 @@ function renderResultados() {
         esc(nombreRango === "hoy" || nombreRango === "ayer" ? nombreRango : "en " + nombreRango) +
         (filtros ? " con estos filtros" : "") +
         ".</p>") +
+    rsJugadoresHtml() +
     '<p class="small muted rs-nota">Solo para llevar el control: no cambia nada de tus cupones. 🤖 = lo marcó KAL solo.</p></section>';
   showCrestImagesIn(v);
 }
+
+// V98 · 👤 Tus jugadores: en todo tu historial, cuántos mercados de cada jugador ganaste («Mbappé 7 de 9»).
+// Los nulos no cuentan. Al tocar uno, la lista de abajo se filtra por ese jugador (Todos, 30 días).
+let rsJugAbierto = false;
+function rsJugadores() {
+  const m = new Map();
+  for (const p of rsPartidos("todo"))
+    for (const x of p.mercados) {
+      if (!x.pk || (x.estado !== "won" && x.estado !== "lost")) continue;
+      const j = m.get(x.pk) || { name: x.player, won: 0, n: 0, ult: [] };
+      j.n++;
+      if (x.estado === "won") j.won++;
+      if (j.ult.length < 5) j.ult.push(x.estado); // rsPartidos ya viene del más reciente al más viejo
+      m.set(x.pk, j);
+    }
+  return [...m.values()].sort(
+    (a, b) => b.n - a.n || b.won / b.n - a.won / a.n || a.name.localeCompare(b.name),
+  );
+}
+function rsJugadoresHtml() {
+  const js = rsJugadores();
+  if (!js.length) return "";
+  const fila = (j) =>
+    '<li><button type="button" class="rs-jug" data-rs-jug="' +
+    esc(j.name) +
+    '"><span class="rs-jn">' +
+    esc(j.name) +
+    '</span><span class="rs-ju" aria-label="Últimos">' +
+    j.ult.map((e) => (e === "won" ? "✅" : "❌")).join("") +
+    "</span><b>" +
+    j.won +
+    " de " +
+    j.n +
+    '</b><em class="' +
+    (j.won / j.n >= 0.6 ? "is-ok" : j.won / j.n < 0.4 ? "is-bad" : "") +
+    '">' +
+    Math.round((j.won / j.n) * 100) +
+    "%</em></button></li>";
+  return (
+    '<details class="rs-jugs" data-rs-jugs' +
+    (rsJugAbierto ? " open" : "") +
+    "><summary>👤 Tus jugadores <small>" +
+    js.length +
+    " · todo tu historial</small></summary><ul>" +
+    js.slice(0, 12).map(fila).join("") +
+    "</ul>" +
+    (js.length > 12
+      ? '<details class="rs-jugs-mas"><summary>Ver ' +
+        (js.length - 12) +
+        " más</summary><ul>" +
+        js.slice(12).map(fila).join("") +
+        "</ul></details>"
+      : "") +
+    '<p class="small muted">Mercados de jugador ganados de los que se resolvieron (los nulos no cuentan). Toca uno para ver sus partidos.</p></details>'
+  );
+}
+document.addEventListener(
+  "toggle",
+  (e) => {
+    if (e.target?.matches?.("[data-rs-jugs]")) rsJugAbierto = e.target.open;
+  },
+  true,
+);
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("#view-resultados [data-rs-jug]");
+  if (!b) return;
+  rsGuardar({ q: b.dataset.rsJug.slice(0, 40), modo: "todos", rango: "mes", liga: "", auto: false });
+  rsFiltrosVisibles = true;
+  renderResultados();
+  document
+    .querySelector("#view-resultados .rs-resumen")
+    ?.scrollIntoView({ block: "start", behavior: "smooth" });
+});
 
 // ---------- Inicio: resumen de hoy que lleva a la pantalla ----------
 function hgHtml() {
