@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "93";
+const APP_VERSION = "94";
 const NOVEDADES = [
+  {
+    v: "94",
+    titulo: "⚙️ Ajustes ordenados y ficha más directa",
+    items: [
+      "Ajustes en secciones plegables: Avisos, Banca, Copias, Espacio, Alias, Instalar, Apariencia y Cuenta. KAL recuerda cuáles dejaste abiertas.",
+      "La 🔔 abre directo la sección de Avisos.",
+      "La ficha de un partido que ya terminó abre en «🏁 Final». Antes del partido y en vivo sigue abriendo en «Mercados».",
+    ],
+  },
   {
     v: "93",
     titulo: "🧹 Pantallas más limpias",

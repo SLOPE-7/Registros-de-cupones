@@ -712,10 +712,12 @@ async function open(db, { ctxOpts = {}, init } = {}) {
         localStorage.setItem("kal_coupon_organizer_v2", JSON.stringify(d));
       localStorage.setItem("kal_last_backup", String(Date.now()));
       localStorage.setItem("kal_espacio_v46", "1");
+      // V94: Ajustes plegable; las pruebas antiguas usan Ajustes con todo abierto (la sección 75 prueba el plegado).
+      if (!localStorage.getItem("kal_ajustes_abiertos")) localStorage.setItem("kal_ajustes_abiertos", "*");
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "93");
+        localStorage.setItem("kal_version_vista", "94");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -9393,7 +9395,11 @@ section("53. Estadísticas oficiales (ESPN), modo experto y gol = remate a puert
   await page.waitForTimeout(150);
   await tap(page, '[data-match-tab="final"]');
   await page.waitForTimeout(150);
-  const foto = await page.$$eval(".fs-prow .fs-ava img", (xs) => xs.map((x) => x.getAttribute("src")));
+  // (la imagen real no carga en el entorno de prueba y «onerror» la quita: se lee el HTML que genera la app)
+  const foto = await page.evaluate(() => {
+    const f = db.coupons.find((c) => c.id === "E").fixtures[0];
+    return [...finalStatsHtml(f).matchAll(/class="fs-ava"[^>]*><b>[^<]*<\/b><img src="([^"]+)"/g)].map((m) => m[1]);
+  });
   await page.evaluate(() => {
     const d = document.querySelector("[data-fs-more]");
     d.open = true;
@@ -12777,6 +12783,85 @@ section("74. V93 · Menos botones: sin la fila de arriba en el teléfono, «⋯ 
     "desde el menú, «Eliminar casa» sigue funcionando y pide confirmación antes",
     casas === 1 && /Eliminar esta casa/.test(pregunta),
     casas + " " + pregunta,
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("75. V94 · Ajustes plegables y la ficha abre en «🏁 Final» si el partido terminó");
+{
+  const { ctx, page } = await open(baseDb());
+  await page.evaluate(() => localStorage.setItem("kal_ajustes_abiertos", "[]"));
+  await page.reload();
+  await page.waitForFunction(() => typeof go === "function" && !!document.querySelector(".set-fold"), null, {
+    timeout: 15000,
+  });
+  const a = await page.evaluate(() => {
+    go("settings");
+    const folds = [...document.querySelectorAll("#view-settings details.set-fold")];
+    return {
+      titulos: folds.map((d) => d.dataset.set),
+      abiertos: folds.filter((d) => d.open).length,
+      alto: document.documentElement.scrollHeight,
+      ids: ["alertsBox", "bankrollBox", "snapshotBox", "storageBox", "aliasBox", "installHelp"].every(
+        (id) => !!document.getElementById(id)?.closest("details.set-fold"),
+      ),
+      novedades: !document.querySelector("[data-news-open]").closest("details"),
+    };
+  });
+  check(
+    "Ajustes: cada sección es plegable (Avisos, Banca, Copias, Espacio, Alias, Instalar, Apariencia, Cuenta…) y empiezan cerradas",
+    a.titulos.length >= 8 &&
+      /Avisos/.test(a.titulos[0]) &&
+      a.titulos.some((t) => /Cuenta/.test(t)) &&
+      a.abiertos === 0 &&
+      a.ids &&
+      a.novedades &&
+      a.alto < 1700,
+    JSON.stringify(a),
+  );
+  await page.click('details.set-fold[data-set*="banca"] > summary');
+  await page.waitForTimeout(300);
+  await page.reload();
+  await page.waitForFunction(() => !!document.querySelector(".set-fold"), null, { timeout: 15000 });
+  const b = await page.evaluate(() => {
+    go("settings");
+    const banca = document.querySelector('details.set-fold[data-set*="banca"]').open;
+    go("home");
+    document.getElementById("bellBtn").click();
+    const avisos = document.getElementById("alertsBox").closest("details").open;
+    return { banca, avisos };
+  });
+  check(
+    "recuerda la sección que abriste, y la 🔔 abre «Avisos» sola",
+    b.banca && b.avisos,
+    JSON.stringify(b),
+  );
+  const c = await page.evaluate(() => {
+    const f = db.coupons[0].fixtures[0],
+      fk = fixtureKey(f);
+    db.stats = db.stats || {};
+    delete db.stats[fk];
+    openMatchDetails({ couponId: db.coupons[0].id, fixtureIndex: 0 });
+    const antes = matchActiveTab;
+    closeMatchDetails();
+    db.stats[fk] = { goals: 2, corners: 9, cards: 3, players: {}, auto: {}, final: true, oficial: { at: 1 } };
+    openMatchDetails({ couponId: db.coupons[0].id, fixtureIndex: 0 });
+    const despues = matchActiveTab,
+      activa = document.querySelector(".match-tabs .active")?.dataset.matchTab;
+    document.querySelector('[data-match-tab="markets"]').click();
+    const elegida = matchActiveTab;
+    renderMatchDetail();
+    return { antes, despues, activa, elegida, sigue: matchActiveTab };
+  });
+  check(
+    "ficha: sin terminar abre en Mercados; terminado abre en 🏁 Final; si eliges otra pestaña se respeta",
+    c.antes === "markets" &&
+      c.despues === "final" &&
+      c.activa === "final" &&
+      c.elegida === "markets" &&
+      c.sigue === "markets",
+    JSON.stringify(c),
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();

@@ -1117,3 +1117,8 @@ VERSIÓN 93 — PANTALLAS MÁS LIMPIAS (site/js/68-acciones.js, css/24-diseno-v6
 - #topNav oculto en pantallas ≤ 620 px (sigue en el HTML y en escritorio; todo está en la barra de abajo y «Más»).
 - Cupones: tras renderCoupons, los botones salvo «Compartir» se mueven a <details class="ac-mas"> «⋯ Más».
 - Casas: «Eliminar casa» se mueve a «⋯ Opciones» (mantiene su confirm()). Los botones se mueven, no se recrean.
+
+VERSIÓN 94 — AJUSTES PLEGABLES Y PESTAÑA DE LA FICHA (site/js/69-ajustes.js, site/js/70-ficha-pestana.js)
+- Ajustes: cada h3 de #view-settings .pb y lo que sigue pasa a <details class="set-fold"> (mismos elementos e id).
+  Abiertas recordadas en localStorage «kal_ajustes_abiertos» ("*" = todas). scrollIntoView y la 🔔 abren la sección.
+- Ficha: al abrir (o deslizar) a un partido con datos oficiales / final de ESPN, la pestaña inicial es «Final».
