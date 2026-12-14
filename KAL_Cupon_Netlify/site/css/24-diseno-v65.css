@@ -3743,3 +3743,15 @@ input.mv-switch[type="checkbox"]:focus-visible{outline:2px solid #22c55e;outline
 .ap-fichas h4{margin:0 0 8px}
 .ap-nota{margin-top:12px}
 .match-tabs{overflow-x:auto;scrollbar-width:none}
+/* V104 · Poner al día el bank */
+.bd-box{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:rgba(234,179,8,.06)}
+.bd-box>summary{cursor:pointer;font-weight:700;list-style:none;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bd-box>summary::-webkit-details-marker{display:none}
+.bd-n{font-weight:600;font-size:.82rem;padding:2px 8px;border-radius:999px;background:rgba(234,179,8,.18);color:#eab308}
+.bd-lista{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:360px;overflow:auto}
+.bd-fila{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:10px}
+.bd-info{flex:1;min-width:0;display:flex;flex-direction:column}
+.bd-info small{opacity:.75}
+.bd-efecto.pos{color:#22c55e}.bd-efecto.neg{color:#ef4444}
+.bd-ajuste{display:flex;gap:8px}.bd-ajuste .input{flex:1;min-width:0}
+.bd-box h5{margin:14px 0 4px}

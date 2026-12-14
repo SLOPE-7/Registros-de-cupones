@@ -1177,3 +1177,11 @@ VERSIÓN 103 — AVISO «MERCADOS COMPLETADOS» (site/js/72-completos.js, servid
   los pendientes son líneas de ESPN. Tras cada save(), cpRevisar avisa los cupones con todos sus mercados de un
   partido en "won" (localStorage kal_completos; la primera vez solo recuerda, sin avisar). Las claves que trae el
   servidor se recuerdan en alMarcarMercados antes de marcar, así no sale dos veces.
+
+VERSIÓN 104 — PONER AL DÍA EL BANK (site/js/73-bank-al-dia.js, 15-guardado-rapido.js, css/24-diseno-v65.css)
+- Causa: el cobro (45-cobros.js) solo se suma a cupones con stakeTxId, y «Registrar la apuesta en el balance» venía
+  apagada. Ahora se marca sola si hay casas, salvo que la desmarques (kal_auto_stake_tx = "0").
+- En cada casa, <details data-bd-casa>: cupones sin stakeTxId (ni bono) de esa casa, o sin casa si solo hay una, desde
+  la fecha elegida (por defecto el primer movimiento de la casa). «Registrar» asigna la casa si no tenía, llama a
+  syncAutoStakeTransaction(c, true) y syncPayoutTransactions(). «Ajustar» añade un movimiento por la diferencia con el
+  saldo real. Ambos piden confirmación.

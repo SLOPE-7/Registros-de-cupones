@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "103");
+        localStorage.setItem("kal_version_vista", "104");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -13803,6 +13803,119 @@ section("84. V103 · Aviso «✅ Mercados completados» por cupón");
       .length;
   });
   check("si el aviso ya llegó del servidor, la app no lo vuelve a dar", c === 1, String(c));
+  await ctx.close();
+}
+
+section("85. V104 · Los cobros suben al bank (poner al día y ajustar al saldo real)");
+{
+  const db0 = {
+    ...baseDb(),
+    houses: [{ id: "hd", name: "Doradobet", initial: 550 }],
+    transactions: [
+      {
+        id: "t0",
+        houseId: "hd",
+        delta: -30,
+        label: "Movimiento",
+        date: new Date(Date.now() - 3 * 86400000).toISOString(),
+      },
+    ],
+  };
+  const fx = (st) => [
+    {
+      id: "f" + st,
+      home: "Barcelona",
+      away: "Real Madrid",
+      competition: "LaLiga",
+      dateISO: isoDay(-1),
+      time: "14:00",
+      markets: [{ market: "Total de goles", pick: "Más de 1.5", odd: "2", settlement: st }],
+    },
+  ];
+  const cup = (id, st, dias, extra = {}) => ({
+    id,
+    name: "Cupón " + id,
+    created: new Date(Date.now() - dias * 86400000).toISOString(),
+    houseId: "hd",
+    type: "simple",
+    stake: 20,
+    odds: 2,
+    payout: 40,
+    fixtures: fx(st),
+    ...extra,
+  });
+  db0.coupons = [
+    cup("GAN", "won", 1),
+    cup("PER", "lost", 1),
+    cup("SINCASA", "won", 2, { houseId: "" }),
+    cup("VIEJO", "won", 10),
+    cup("BONO", "won", 1, { esBono: true }),
+  ];
+  const { ctx, page } = await open(db0);
+  await page.evaluate(() => go("houses"));
+  await page.waitForTimeout(200);
+  const a = await page.evaluate(() => {
+    const box = document.querySelector("[data-bd-casa]");
+    return {
+      n: [...box.querySelectorAll("[data-bd-cupon]")].map((x) => x.dataset.bdCupon),
+      sum: box.querySelector("summary").innerText.replace(/\s+/g, " "),
+      desde: box.querySelector("[data-bd-desde]").value,
+      saldo: (() => {
+        const h = db.houses[0];
+        return h.initial + db.transactions.filter((t) => t.houseId === h.id).reduce((s, t) => s + t.delta, 0);
+      })(),
+    };
+  });
+  check(
+    "en la casa aparecen los cupones que no subieron al bank desde el primer movimiento (no los de antes ni el bono); el sin casa entra si solo tienes una",
+    a.n.sort().join() === "GAN,PER,SINCASA" && /3 cupones sin registrar · \+L ?20\.00/.test(a.sum),
+    JSON.stringify(a),
+  );
+  await page.evaluate(() => (document.querySelector("[data-bd-casa]").open = true));
+  await page.click('[data-bd-cupon="PER"]');
+  await page.click("[data-bd-registrar]");
+  await page.waitForTimeout(200);
+  const b = await page.evaluate(() => {
+    const h = db.houses[0];
+    return {
+      saldo: h.initial + db.transactions.filter((t) => t.houseId === h.id).reduce((s, t) => s + t.delta, 0),
+      sinCasa: db.coupons.find((c) => c.id === "SINCASA").houseId,
+      quedan: [...document.querySelectorAll("[data-bd-cupon]")].map((x) => x.dataset.bdCupon),
+    };
+  });
+  check(
+    "«Registrar en el bank» resta la apuesta y suma el cobro de los elegidos (2 ganados de 20 a cuota 2 → +40); queda el que no elegiste",
+    b.saldo === a.saldo + 40 && b.sinCasa === "hd" && b.quedan.join() === "PER",
+    JSON.stringify(b),
+  );
+  await page.evaluate(() => (document.querySelector("[data-bd-casa]").open = true));
+  await page.fill("[data-bd-real]", "700");
+  await page.click("[data-bd-ajustar]");
+  await page.waitForTimeout(200);
+  const c = await page.evaluate(() => {
+    const h = db.houses[0];
+    return {
+      saldo: h.initial + db.transactions.filter((t) => t.houseId === h.id).reduce((s, t) => s + t.delta, 0),
+      ult: db.transactions.at(-1).label,
+      cupones: db.coupons.length,
+    };
+  });
+  check(
+    "«Ajustar al saldo real» deja la casa en lo que escribiste con un movimiento «Ajuste» (sin tocar cupones)",
+    c.saldo === 700 && c.ult === "Ajuste al saldo real" && c.cupones === 5,
+    JSON.stringify(c),
+  );
+  const d = await page.evaluate(() => {
+    go("new");
+    $("raw").value = "Barcelona vs Real Madrid\nTotal de goles\nMás de 1.5\n2.00\nApuesta 20";
+    $("readBtn").click();
+    return $("autoStakeTx").checked;
+  });
+  check(
+    "al leer un cupón nuevo, «Registrar la apuesta en el balance» ya viene marcada",
+    d === true,
+    String(d),
+  );
   await ctx.close();
 }
 

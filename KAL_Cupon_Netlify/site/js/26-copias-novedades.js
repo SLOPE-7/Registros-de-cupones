@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "103";
+const APP_VERSION = "104";
 const NOVEDADES = [
+  {
+    v: "104",
+    titulo: "💰 Los cobros ahora suben al bank",
+    items: [
+      "«Registrar la apuesta en el balance» viene marcada al guardar un cupón: se resta lo apostado y, cuando gana, se suma el cobro solo.",
+      "En Casas, cada casa tiene «💰 Poner al día el bank»: los cupones que no se registraron, para sumarlos tú desde la fecha que elijas.",
+      "O «Ajustar al saldo real»: escribes el saldo que te muestra tu casa y KAL cuadra la diferencia.",
+    ],
+  },
   {
     v: "103",
     titulo: "✅ Aviso «Mercados completados»",

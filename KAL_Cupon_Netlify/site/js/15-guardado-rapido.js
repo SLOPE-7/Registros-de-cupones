@@ -109,7 +109,9 @@ function applyQuickDefaults() {
     const s = usualStakes()[0];
     if (s) $("stake").value = s;
   }
-  if (readLS("kal_auto_stake_tx") === "1") $("autoStakeTx").checked = true;
+  // V104 · Marcada por defecto si tienes casas (antes venía apagada y los cobros nunca subían al bank).
+  // Si la desmarcas, se recuerda.
+  if (readLS("kal_auto_stake_tx") !== "0" && db.houses.length) $("autoStakeTx").checked = true;
   renderStakeChips();
   updateSaveBar();
 }
