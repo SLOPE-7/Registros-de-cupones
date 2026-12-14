@@ -1185,3 +1185,9 @@ VERSIÓN 104 — PONER AL DÍA EL BANK (site/js/73-bank-al-dia.js, 15-guardado-r
   la fecha elegida (por defecto el primer movimiento de la casa). «Registrar» asigna la casa si no tenía, llama a
   syncAutoStakeTransaction(c, true) y syncPayoutTransactions(). «Ajustar» añade un movimiento por la diferencia con el
   saldo real. Ambos piden confirmación.
+
+VERSIÓN 105 — ARREGLO DE AVISOS REPETIDOS (site/js/72-completos.js)
+- Error de la V103: kal_completos guardaba como máximo 400 claves (slice(-400)). Con más partidos completados, las
+  viejas se borraban y en el siguiente save() volvían a salir como nuevas: avisos de partidos de semanas atrás.
+- Ahora: solo partidos con fecha de ayer a mañana (scheduleISO), formato { v: 2, claves: { clave: ms } } que olvida a
+  los 7 días, el formato viejo se reemplaza en silencio y más de 3 a la vez van en un solo aviso.

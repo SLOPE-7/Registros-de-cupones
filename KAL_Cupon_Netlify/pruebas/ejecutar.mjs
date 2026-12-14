@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "104");
+        localStorage.setItem("kal_version_vista", "105");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -13721,7 +13721,7 @@ section("84. V103 · Aviso «✅ Mercados completados» por cupón");
     home: "Barcelona",
     away: "Real Madrid",
     competition: "LaLiga",
-    dateISO: "2026-12-13",
+    dateISO: isoDay(Date.now()),
     time: "14:00",
     markets,
   });
@@ -13827,7 +13827,7 @@ section("85. V104 · Los cobros suben al bank (poner al día y ajustar al saldo 
       home: "Barcelona",
       away: "Real Madrid",
       competition: "LaLiga",
-      dateISO: isoDay(-1),
+      dateISO: isoDay(Date.now() - 86400000),
       time: "14:00",
       markets: [{ market: "Total de goles", pick: "Más de 1.5", odd: "2", settlement: st }],
     },
@@ -13915,6 +13915,102 @@ section("85. V104 · Los cobros suben al bank (poner al día y ajustar al saldo 
     "al leer un cupón nuevo, «Registrar la apuesta en el balance» ya viene marcada",
     d === true,
     String(d),
+  );
+  await ctx.close();
+}
+
+section("86. V105 · «Mercados completados» no repite avisos de partidos viejos");
+{
+  const db0 = baseDb();
+  const viejo = (n) => ({
+    id: "V" + n,
+    name: "Viejo " + n,
+    created: new Date(Date.now() - 30 * 86400000).toISOString(),
+    houseId: "h1",
+    type: "simple",
+    stake: 5,
+    odds: 2,
+    payout: 10,
+    fixtures: [
+      {
+        id: "fv" + n,
+        home: "Nice " + n,
+        away: "PSG",
+        competition: "Ligue 1",
+        dateISO: isoDay(Date.now() - (20 + (n % 5)) * 86400000),
+        time: "14:00",
+        markets: [{ market: "Total de goles", pick: "Más de 0.5", odd: "1.1", settlement: "won" }],
+      },
+    ],
+  });
+  for (let n = 0; n < 450; n++) db0.coupons.push(viejo(n));
+  const hoy = (id, st) => ({
+    id,
+    name: "Hoy " + id,
+    created: new Date().toISOString(),
+    houseId: "h1",
+    type: "simple",
+    stake: 5,
+    odds: 2,
+    payout: 10,
+    fixtures: [
+      {
+        id: "fh" + id,
+        home: "Equipo " + id,
+        away: "Rival",
+        competition: "Liga",
+        dateISO: isoDay(Date.now()),
+        time: "14:00",
+        markets: [{ market: "Total de goles", pick: "Más de 0.5", odd: "1.1", settlement: st }],
+      },
+    ],
+  });
+  ["H1", "H2", "H3", "H4", "H5"].forEach((id) => db0.coupons.push(hoy(id, "pending")));
+  const { ctx, page } = await open(db0);
+  // Como un teléfono que ya tenía la V103: el formato viejo con 400 claves.
+  await page.evaluate(() => localStorage.setItem("kal_completos", JSON.stringify({ claves: ["x"] })));
+  await page.evaluate(() => cpRevisar());
+  const cuenta = () =>
+    page.evaluate(() =>
+      JSON.parse(localStorage.getItem("kal_alertas_hist") || "[]").filter((x) => x.tipo === "completo"),
+    );
+  const a = await page.evaluate(async () => {
+    for (let i = 0; i < 3; i++) {
+      save();
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    return Object.keys(JSON.parse(localStorage.getItem("kal_completos")).claves).length;
+  });
+  const h0 = await cuenta();
+  check(
+    "con 450 partidos viejos ya completados y el formato de la V103, guardar varias veces no da ningún aviso (y no guarda los viejos)",
+    !h0.length && a === 0,
+    JSON.stringify({ a, h0 }),
+  );
+  await page.evaluate(async () => {
+    const c = db.coupons.find((x) => x.id === "H1");
+    setMarketStatus(marketKey(c.fixtures[0], c.fixtures[0].markets[0]), "won");
+    await new Promise((r) => setTimeout(r, 50));
+  });
+  const h1 = await cuenta();
+  await page.evaluate(async () => {
+    ["H2", "H3", "H4", "H5"].forEach((id) =>
+      db.coupons.find((x) => x.id === id).fixtures[0].markets.forEach((m) => (m.settlement = "won")),
+    );
+    save();
+    await new Promise((r) => setTimeout(r, 50));
+    save();
+    await new Promise((r) => setTimeout(r, 50));
+  });
+  const h2 = await cuenta();
+  check(
+    "el partido de hoy sí avisa; si se completan 4 a la vez llega un solo aviso con todos, sin repetir",
+    h1.length === 1 &&
+      /Equipo H1 vs Rival/.test(h1[0].titulo) &&
+      h2.length === 2 &&
+      /4 cupones con mercados completados/.test(h2[0].titulo) &&
+      /Equipo H5 vs Rival/.test(h2[0].texto),
+    JSON.stringify(h2.map((x) => x.titulo)),
   );
   await ctx.close();
 }

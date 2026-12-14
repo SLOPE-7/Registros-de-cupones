@@ -31,41 +31,76 @@ const cpGuardar = (v) => {
     localStorage.setItem(CP_KEY, JSON.stringify(v));
   } catch {}
 };
-// Los cupones de un partido que ya tienen todos sus mercados ganados.
+// V105 · Solo cuentan partidos de ayer, hoy o mañana: un aviso de un partido viejo nunca sirve. (En la V103 se
+// guardaban como máximo 400 claves; con más partidos completados, las viejas se olvidaban y se volvían a avisar.)
+const cpDia = (ms) => {
+  const d = new Date(ms);
+  return (
+    d.getFullYear() +
+    "-" +
+    String(d.getMonth() + 1).padStart(2, "0") +
+    "-" +
+    String(d.getDate()).padStart(2, "0")
+  );
+};
+function cpReciente(f, now = Date.now()) {
+  const d = scheduleISO(f);
+  return !!d && d >= cpDia(now - 86400000) && d <= cpDia(now + 86400000);
+}
+// Los cupones de un partido reciente que ya tienen todos sus mercados ganados.
 function cpCompletos() {
   const r = [];
   for (const c of db.coupons || [])
     for (const f of c.fixtures || [])
-      if (f.markets?.length && f.markets.every((m) => m.settlement === "won"))
+      if (f.markets?.length && cpReciente(f) && f.markets.every((m) => m.settlement === "won"))
         r.push({ clave: cpClave(c, f), c, f });
   return r;
 }
-function cpRecordar(claves) {
-  const st = cpLeer() || { claves: [] },
-    s = new Set(st.claves);
-  claves.forEach((k) => s.add(k));
-  cpGuardar({ claves: [...s].slice(-400) });
+// Guardado: { v: 2, claves: { clave: cuándo } }; se olvidan a los 7 días (para entonces el partido ya no es reciente).
+function cpEstado() {
+  const st = cpLeer();
+  return st && st.v === 2 && st.claves && typeof st.claves === "object" ? st : null;
 }
-// Revisa y avisa los nuevos. La primera vez solo recuerda los que ya estaban (no una lluvia de avisos viejos).
+function cpRecordar(claves) {
+  const st = cpEstado() || { v: 2, claves: {} },
+    now = Date.now();
+  claves.forEach((k) => (st.claves[k] = st.claves[k] || now));
+  for (const k of Object.keys(st.claves)) if (now - st.claves[k] > 7 * 86400000) delete st.claves[k];
+  cpGuardar(st);
+}
+// Revisa y avisa los nuevos. La primera vez (o con el formato viejo) solo recuerda los que ya estaban.
 function cpRevisar() {
-  const st = cpLeer(),
+  const st = cpEstado(),
     hechos = cpCompletos();
-  if (!st) return (cpGuardar({ claves: hechos.map((x) => x.clave) }), 0);
-  const ya = new Set(st.claves),
-    nuevos = hechos.filter((x) => !ya.has(x.clave));
+  if (!st) {
+    cpGuardar({ v: 2, claves: {} });
+    cpRecordar(hechos.map((x) => x.clave));
+    return 0;
+  }
+  const nuevos = hechos.filter((x) => !st.claves[x.clave]);
   if (!nuevos.length) return 0;
   cpRecordar(nuevos.map((x) => x.clave));
   const t = typeof alTipos === "function" ? alTipos() : {};
   if (t.completo === false || typeof alAvisar !== "function") return 0;
-  alAvisar(
-    nuevos.map(({ clave, c, f }) => ({
-      tipo: "completo",
-      titulo: `${f.home} vs ${f.away}`,
-      texto: `Cupón ${c.name || "sin nombre"} · Mercados completados ✅`,
-      partido: `${f.home} vs ${f.away}`,
-      clave,
-    })),
-  );
+  // Varios a la vez (por ejemplo, al llegar los resultados oficiales): un solo aviso con todos.
+  const evs =
+    nuevos.length > 3
+      ? [
+          {
+            tipo: "completo",
+            titulo: `✅ ${nuevos.length} cupones con mercados completados`,
+            texto: nuevos.map(({ c, f }) => `${f.home} vs ${f.away} (${c.name || "Cupón"})`).join(" · "),
+            partido: "",
+          },
+        ]
+      : nuevos.map(({ clave, c, f }) => ({
+          tipo: "completo",
+          titulo: `${f.home} vs ${f.away}`,
+          texto: `Cupón ${c.name || "sin nombre"} · Mercados completados ✅`,
+          partido: `${f.home} vs ${f.away}`,
+          clave,
+        }));
+  alAvisar(evs);
   return nuevos.length;
 }
 

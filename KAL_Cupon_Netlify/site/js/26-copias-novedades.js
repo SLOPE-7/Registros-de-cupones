@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "104";
+const APP_VERSION = "105";
 const NOVEDADES = [
+  {
+    v: "105",
+    titulo: "🔕 Arreglo: avisos repetidos de «Mercados completados»",
+    items: [
+      "Se repetían avisos de partidos viejos (con muchos partidos completados, KAL los olvidaba y los volvía a avisar). Ya no pasa.",
+      "Ahora solo avisa partidos de ayer, hoy o mañana, y si se completan varios a la vez llega un solo aviso con todos.",
+    ],
+  },
   {
     v: "104",
     titulo: "💰 Los cobros ahora suben al bank",

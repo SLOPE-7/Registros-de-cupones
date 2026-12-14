@@ -5,7 +5,7 @@
 //   versión nueva cambia CACHE, se instala con todo fresco y la app se recarga sola para usarla.
 // - Iconos y manifiesto se sirven desde la caché.
 // - Las funciones del servidor (/api/…) nunca se guardan: siempre van a la red.
-const CACHE = 'kal-v158';
+const CACHE = 'kal-v159';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png',
   '/img/carga/c1.webp', '/img/carga/c2.webp', '/img/carga/c3.webp', '/img/carga/c4.webp', '/img/carga/c5.webp', '/img/carga/c6.webp', '/img/carga/c7.webp', '/img/carga/c8.webp', '/img/carga/c9.webp',
   '/css/01-base.css',
