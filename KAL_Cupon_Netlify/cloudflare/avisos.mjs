@@ -197,21 +197,32 @@ export async function avisosHandler(request, store, send = sendWebPush) {
 // V109 · Con la tarea cada minuto, el plan gratis da poco tiempo de CPU por vuelta (leer el resumen de ESPN de
 // muchos partidos a la vez podía cortarla y no salía ningún aviso). Ahora como máximo 4 por vuelta, primero los que
 // llevan más tiempo sin revisarse (vivoEstado.visto): con 8 partidos a la vez, cada uno se mira cada 2 minutos.
+// V110 · Con KAL_PLAN = "pago" (Workers Paid, sin el tope de 10 ms) se revisan hasta 20 por vuelta.
 const VIVO_POR_VUELTA = 4;
-function vivoPorRevisar(matches, now) {
-  return (matches || [])
-    .filter((m) => m.vivo && now >= m.kickoff - 90 * 60000 && now <= m.kickoff + 210 * 60000)
-    .filter((m) => now >= m.kickoff || !m.vivoEstado?.alin)
-    .sort(
-      (a, b) =>
-        (now >= b.kickoff) - (now >= a.kickoff) ||
-        (a.vivoEstado?.visto || 0) - (b.vivoEstado?.visto || 0) ||
-        a.kickoff - b.kickoff,
-    )
-    .slice(0, VIVO_POR_VUELTA);
+function vivoPorRevisar(matches, now, max = VIVO_POR_VUELTA) {
+  return (
+    (matches || [])
+      .filter((m) => m.vivo && now >= m.kickoff - 90 * 60000 && now <= m.kickoff + 210 * 60000)
+      // V110 · Un partido que ya dio su resultado oficial no se vuelve a pedir (dejaba sin turno a los que se juegan).
+      .filter((m) => !m.vivoEstado?.fin)
+      .filter((m) => now >= m.kickoff || !m.vivoEstado?.alin)
+      .sort(
+        (a, b) =>
+          (now >= b.kickoff) - (now >= a.kickoff) ||
+          (a.vivoEstado?.visto || 0) - (b.vivoEstado?.visto || 0) ||
+          a.kickoff - b.kickoff,
+      )
+      .slice(0, max)
+  );
 }
 export { vivoPorRevisar };
-export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), fetchImpl = fetch) {
+export async function enviarAvisos(
+  store,
+  send = sendWebPush,
+  now = Date.now(),
+  fetchImpl = fetch,
+  { porVuelta = VIVO_POR_VUELTA, plan = "gratis" } = {},
+) {
   const keys = await store.list("sub/");
   let opts = null,
     enviados = 0,
@@ -278,7 +289,7 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
     }
     // Avisos durante el partido.
     if (!gone && rec.vivoActivo)
-      for (const m of vivoPorRevisar(rec.matches, now)) {
+      for (const m of vivoPorRevisar(rec.matches, now, porVuelta)) {
         if (gone) break;
         revisados++;
         let r;
@@ -349,7 +360,7 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
     }
     if (changed) await store.put(key, rec);
   }
-  const res = { telefonos: keys.length, enviados, revisados, fallidos };
+  const res = { telefonos: keys.length, enviados, revisados, fallidos, plan };
   await store.put("config/vuelta", { at: now, ...res }).catch(() => {});
   return res;
 }

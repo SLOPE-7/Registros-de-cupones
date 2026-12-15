@@ -1238,3 +1238,16 @@ VERSIÓN 109 — AVISOS QUE NO LLEGABAN (cloudflare/avisos.mjs, site/js/76-aviso
 - config/vuelta {at, telefonos, revisados, enviados, fallidos} al final de cada vuelta y rec.ultimoEnvio
   {at, r, titulo}: «🩺 Revisar avisos» en Ajustes muestra si la tarea corre (⚠️ si pasaron más de 6 min) y el último
   envío. La app lo revisa sola al abrir y al volver (cada 10 min como mucho).
+
+VERSIÓN 110 — CUPONES GANADOS CLAROS Y BANK (site/js/77-cobros-claros.js, servidor/vivo.mjs, cloudflare/avisos.mjs,
+cloudflare/worker.mjs)
+- ccEstado(c) para ganados/nulos/cobrados: ok (cobro-<id> > 0), ajuste (decidido = último partido + 2 h antes del
+  último «Ajuste al saldo real»: ya está en ese saldo), sincasa, falta (modo todo: apuesta − y cobro +; modo cobro:
+  apostado antes del ajuste y ganado después → stakeTxId "ajuste:<id>" para que 45-cobros sume solo el cobro;
+  syncAutoStakeTransaction no resta nada con ese marcador; bono: lo suma 45-cobros).
+- Línea en cada tarjeta (.cc-line), panel «🧾 Tus ganados» en Casas (30 días) con «Sumar» por cupón y «Sumar todos»
+  (siempre con confirm). bdDesdeDefecto (73) usa el día del último ajuste.
+- Aviso «ganado» (kal_ganados_avisos, ganados de los últimos 3 días, la primera vez solo recuerda). En el servidor,
+  al completar un grupo con ultimo → «🏆 ¡Cupón ganado!» (clave gan|<id>, la app no lo repite).
+- Goles con «Tus mercados: N ✅ · M en juego». vivoPorRevisar omite partidos con vivoEstado.fin.
+- KAL_PLAN = "pago" (variable del Worker): dos vueltas por minuto (0 y 30 s) y 20 partidos por vuelta.

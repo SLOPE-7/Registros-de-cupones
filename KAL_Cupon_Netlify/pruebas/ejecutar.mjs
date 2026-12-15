@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "109");
+        localStorage.setItem("kal_version_vista", "110");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -11159,7 +11159,7 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   check(
     "🔔 abre Ajustes con los avisos durante el partido (cada tipo se puede apagar), el historial y la nota de cuotas",
     ui.tipos ===
-      13 /* V95: + 🔥 A punto · V103: + ✅ completados · V107: + ⚽ marcador · V108: + 💰 cash out */ &&
+      14 /* V95: + 🔥 A punto · V103: + ✅ completados · V107: + ⚽ marcador · V108: + 💰 cash out · V110: + 🏆 ganado */ &&
       /Roja para Girona/.test(ui.txt) &&
       /Cambios de cuota: no hay una fuente gratis/.test(ui.txt) &&
       /Última revisión/.test(ui.txt) &&
@@ -14656,6 +14656,229 @@ section(
   await ctx.close();
 }
 
+section("93. V110 · 🏆 Cuál ganaste y el bank al día (respetando tu ajuste al saldo real)");
+{
+  const D = 86400e3,
+    now = Date.now();
+  const cup = (id, creadoHace, partidoHace, extra = {}) => ({
+    id,
+    name: id,
+    created: new Date(now - creadoHace * D).toISOString(),
+    houseId: "hd",
+    type: "simple",
+    stake: 50,
+    odds: 3,
+    payout: 150,
+    fixtures: [
+      {
+        id: "f" + id,
+        home: "Barcelona",
+        away: "Real Madrid",
+        dateISO: isoDay(now - partidoHace * D),
+        time: "12:00",
+        markets: [{ market: "1x2", pick: "1", odd: "3", settlement: "won" }],
+      },
+    ],
+    ...extra,
+  });
+  const db0 = {
+    ...baseDb(),
+    houses: [{ id: "hd", name: "DoradoBet", initial: 500 }],
+    transactions: [
+      {
+        id: "aj1",
+        houseId: "hd",
+        delta: 20,
+        label: "Ajuste al saldo real",
+        note: "",
+        date: new Date(now - 2 * D).toISOString(),
+      },
+      {
+        id: "st4",
+        couponId: "Sumado",
+        houseId: "hd",
+        delta: -50,
+        label: "Apuesta de cupón",
+        date: new Date(now - 9 * D).toISOString(),
+      },
+      {
+        id: "cobro-Sumado",
+        couponId: "Sumado",
+        houseId: "hd",
+        delta: 150,
+        label: "Cobro de cupón",
+        kind: "cobro",
+        date: new Date(now - 8 * D).toISOString(),
+      },
+    ],
+    coupons: [
+      cup("Antes", 6, 5),
+      cup("Cruzado", 3, 1),
+      cup("Nuevo", 1, 1),
+      cup("Sumado", 9, 8, { stakeTxId: "st4" }),
+    ],
+  };
+  const { ctx, page } = await open(db0);
+  const r = await page.evaluate(() => {
+    const est = Object.fromEntries(db.coupons.map((c) => [c.id, ccEstado(c)])),
+      saldo = () => 500 + db.transactions.reduce((s, t) => s + (Number(t.delta) || 0), 0);
+    return {
+      tipos: Object.fromEntries(
+        Object.entries(est).map(([k, e]) => [k, e.tipo + (e.modo ? ":" + e.modo : "")]),
+      ),
+      efectos: [est.Cruzado.efecto, est.Nuevo.efecto],
+      saldo: saldo(),
+    };
+  });
+  check(
+    "cada ganado sabe su estado: en tu ajuste, falta solo el cobro (apostado antes del ajuste), falta todo, ya sumó",
+    r.tipos.Antes === "ajuste" &&
+      r.tipos.Cruzado === "falta:cobro" &&
+      r.tipos.Nuevo === "falta:todo" &&
+      r.tipos.Sumado === "ok" &&
+      r.efectos[0] === 150 &&
+      r.efectos[1] === 100,
+    JSON.stringify(r),
+  );
+  await page.evaluate(() => {
+    couponFilter = "all";
+    go("saved");
+  });
+  await page.waitForTimeout(300);
+  const tarjetas = await page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll("#couponList .saved-coupon")].map((a) => [
+        a.dataset.couponId,
+        a.querySelector(".cc-line")?.innerText.replace(/\s+/g, " ") || "",
+      ]),
+    ),
+  );
+  check(
+    "en cada tarjeta: «💰 Sumó +L 150.00 a DoradoBet», «🎯 … ajuste» o «⚠️ No sumó al bank · Sumar +L …»",
+    /Sumó \+L ?150\.00 a DoradoBet/.test(tarjetas.Sumado) &&
+      /ajuste al saldo real/.test(tarjetas.Antes) &&
+      /No sumó al bank \(solo falta el cobro\).*Sumar \+L ?150\.00/.test(tarjetas.Cruzado) &&
+      /No sumó al bank.*Sumar \+L ?100\.00/.test(tarjetas.Nuevo),
+    JSON.stringify(tarjetas),
+  );
+  await page.evaluate(() => go("houses"));
+  await page.waitForTimeout(300);
+  const panel = await page.evaluate(() => $("ccPanel")?.innerText.replace(/\s+/g, " ") || "");
+  check(
+    "Casas → «🧾 Tus ganados» dice cuáles no sumaron y cuánto (+L 250.00)",
+    /Tus ganados/.test(panel) &&
+      /2 no sumaron al bank \(\+L ?250\.00\)/.test(panel) &&
+      /Sumar los 2/.test(panel),
+    panel,
+  );
+  await page.click("[data-cc-todos]");
+  await page.waitForTimeout(300);
+  const r2 = await page.evaluate(() => {
+    const saldo = 500 + db.transactions.reduce((s, t) => s + (Number(t.delta) || 0), 0);
+    const c = db.coupons.find((x) => x.id === "Cruzado");
+    const antes = db.transactions.length;
+    syncAutoStakeTransaction(c, true);
+    return {
+      saldo,
+      tipos: db.coupons.map((x) => ccEstado(x).tipo).join(),
+      noResta: db.transactions.length === antes,
+      apuestaCruzado: db.transactions.some((t) => t.couponId === "Cruzado" && t.delta < 0),
+    };
+  });
+  check(
+    "«Sumar todos» suma +L 250.00 (Cruzado solo el cobro; Nuevo −50 + 150) y editar después no vuelve a restar",
+    r2.saldo === r.saldo + 250 && r2.tipos === "ajuste,ok,ok,ok" && r2.noResta && !r2.apuestaCruzado,
+    JSON.stringify(r2),
+  );
+  const av = await page.evaluate(() => {
+    localStorage.setItem("kal_ganados_avisos", JSON.stringify({ v: 1, claves: {} }));
+    const n = ccRevisarGanados(),
+      n2 = ccRevisarGanados();
+    const h = JSON.parse(localStorage.getItem("kal_alertas_hist") || "[]").filter((x) => x.tipo === "ganado");
+    return { n, n2, t: h.map((x) => x.titulo + " | " + x.texto) };
+  });
+  check(
+    "aviso «🏆 ¡Cupón ganado! Cruzado · Cobras L 150.00 en DoradoBet · ya sumó al bank», una vez por cupón",
+    av.n === 2 &&
+      av.n2 === 0 &&
+      av.t.some((x) => /¡Cupón ganado! Cruzado \| Cobras L ?150\.00 en DoradoBet · ya sumó al bank/.test(x)),
+    JSON.stringify(av),
+  );
+  const W = await page.evaluate(() => [
+    document.documentElement.scrollWidth,
+    document.documentElement.clientWidth,
+  ]);
+  check("nada se sale de la pantalla", W[0] <= W[1], JSON.stringify(W));
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  const { vivoPorRevisar } = await import(path.join(ROOT, "cloudflare/avisos.mjs"));
+  const p = V.limpiarPartido({
+    id: "m7",
+    home: "Barcelona",
+    away: "Real Madrid",
+    date: "2026-12-15",
+    kickoff: new Date().toISOString(),
+    lineas: [
+      { id: "g", texto: "Más de 0.5 goles", cat: "goles", dir: "over", line: 0.5 },
+      { id: "c", texto: "Más de 8.5 córners", cat: "corners", dir: "over", line: 8.5 },
+    ],
+    grupos: [{ id: "G1|x", nombre: "Domingo", ids: ["g"], ultimo: true, cid: "cash|G1", gana: 300 }],
+  });
+  const d = (gh, goles) => ({
+    estado: "in",
+    final: false,
+    detalle: "30'",
+    local: { goles: gh, corners: 2, amarillas: 0, rojas: 0 },
+    visitante: { goles: 0, corners: 1, amarillas: 0, rojas: 0 },
+    jugadores: [],
+    banco: [],
+    goles,
+  });
+  const r1 = V.detectar({ alin: true, inicio: true, golesVistos: [] }, d(0, []), p, {});
+  const r2 = V.detectar(r1.nuevo, d(1, [{ min: "29'", jugador: "Lamine Yamal", lado: "home" }]), p, {});
+  const gan = r2.eventos.find((e) => e.tipo === "ganado"),
+    gol = r2.eventos.find((e) => /GOL/.test(e.titulo));
+  check(
+    "servidor: «🏆 ¡Cupón ganado! Domingo · cobras L 300.00» cuando su último partido completa los mercados",
+    V.TIPOS.includes("ganado") &&
+      gan &&
+      /Domingo/.test(gan.titulo) &&
+      /L 300\.00/.test(gan.texto) &&
+      gan.clave === "gan|G1",
+    JSON.stringify(r2.eventos),
+  );
+  check(
+    "en cada gol, cómo van tus mercados de ese partido",
+    gol && /Tus mercados: 1 ✅ · 1 en juego/.test(gol.texto),
+    gol?.texto,
+  );
+  const t0 = Date.parse("2026-12-15T20:00:00Z");
+  const lista = vivoPorRevisar(
+    [
+      { id: "fin", kickoff: t0 - 100 * 60000, vivo: {}, vivoEstado: { fin: true } },
+      { id: "vivo", kickoff: t0 - 30 * 60000, vivo: {} },
+    ],
+    t0,
+  ).map((m) => m.id);
+  check("un partido terminado ya no ocupa turno en el servidor", lista.join() === "vivo", lista.join());
+}
+{
+  const src = fs.readFileSync(path.join(ROOT, "cloudflare/worker.mjs"), "utf8");
+  check(
+    "con KAL_PLAN = «pago»: dos vueltas por minuto y hasta 20 partidos (en gratis, 1 vuelta y 4)",
+    /env\.KAL_PLAN === "pago"/.test(src) && /porVuelta: pago \? 20 : 4/.test(src) && /30000/.test(src),
+  );
+  const html = fs.readFileSync(path.join(SITE, "index.html"), "utf8"),
+    sw = fs.readFileSync(path.join(SITE, "sw.js"), "utf8");
+  check(
+    "77-cobros-claros.js se carga y queda para usar sin conexión",
+    html.includes('src="js/77-cobros-claros.js"') && sw.includes("'/js/77-cobros-claros.js'"),
+  );
+}
+
 // ---------- 8. Funciones del servidor (con API simulada) ----------
 section("54. V67 · Auditoría de pronósticos (registro, Brier, calibración, frente a la cuota)");
 {
@@ -15571,11 +15794,11 @@ section("16. Cloudflare: notificaciones, avisos y el servidor real (workerd)");
       dp.status === 503 && (await dp.json()).codigo === "sin_clave",
     );
     await realFetch(B2 + "/__scheduled?cron=*/5+*+*+*+*");
-    for (let i = 0; i < 20 && !/avisos: \d+ teléfono/.test(log); i++)
+    for (let i = 0; i < 20 && !/avisos(?: \d)?: \d+ teléfono/.test(log); i++)
       await new Promise((res) => setTimeout(res, 300));
     check(
       "workerd: la tarea programada de avisos corre",
-      /avisos: 1 teléfono\(s\)/.test(log),
+      /avisos(?: \d)?: 1 teléfono\(s\)/.test(log),
       log
         .split("\n")
         .filter((l) => /avisos|rror/.test(l))

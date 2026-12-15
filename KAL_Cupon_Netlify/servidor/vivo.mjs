@@ -23,6 +23,7 @@ export const TIPOS = [
   "linea",
   "completo",
   "cashout",
+  "ganado",
   "marcador",
   "oficial",
   "contra",
@@ -252,6 +253,14 @@ export function detectar(previo, d, p, tipos = {}) {
       if (!ok) continue;
       nuevo.completos.push(g.id);
       avisar("completo", nombre, `Cupón ${g.nombre} · Mercados completados ✅`, { clave: g.id });
+      // V110 · 🏆 Si era lo último del cupón (los demás partidos ya ganados), el cupón está ganado.
+      if (g.ultimo && g.cid)
+        avisar(
+          "ganado",
+          `🏆 ¡Cupón ganado! ${g.nombre}`,
+          `Se cumplieron todos sus mercados (${nombre})${g.gana ? ` · cobras L ${g.gana.toFixed(2)}` : ""}. Revisa que tu casa lo haya pagado.`,
+          { clave: "gan|" + g.cid.replace(/^cash\|/, "") },
+        );
     }
   // V108 · 💰 Cash out sugerido: este partido es lo último del cupón (los demás ya se ganaron) y solo le queda
   // 1 mercado por decidir. Una vez por cupón, solo con el partido en juego.
@@ -290,6 +299,15 @@ export function detectar(previo, d, p, tipos = {}) {
   // V107 · ⚽ Marcador en vivo: empezó, cada gol (minuto y autor), descanso. Todos con la misma etiqueta por partido
   // (marcador: true → tag kal-marcador-<id>): en la pantalla de bloqueo el nuevo reemplaza al anterior.
   const golesLista = Array.isArray(d.goles) ? d.goles : [];
+  // V110 · En cada gol, cómo van tus mercados de este partido (los que ESPN puede seguir).
+  const resumenMios = () => {
+    const lin = p.lineas || [];
+    if (!lin.length) return "";
+    const ok = lin.filter((l) => nuevo.lin[l.id] === "ok").length,
+      mal = lin.filter((l) => nuevo.lin[l.id] === "pasada").length,
+      vivas = lin.length - ok - mal;
+    return ` · Tus mercados: ${ok} ✅${mal ? ` · ${mal} ❌` : ""}${vivas ? ` · ${vivas} en juego` : ""}`;
+  };
   const claveGol = (g) => String(g.min || "") + "|" + String(g.jugador || "") + "|" + String(g.lado || "");
   if (jugando) {
     if (d.estado === "in" && !nuevo.inicio) {
@@ -317,7 +335,7 @@ export function detectar(previo, d, p, tipos = {}) {
         avisar(
           "marcador",
           `⚽ ¡GOL${eq ? " de " + eq : ""}! ${marcador}`,
-          `${g.min ? g.min + " " : ""}${g.jugador || "Gol"}${g.penal ? " (penal)" : ""}${g.propia ? " (en propia)" : ""}${mio ? " · ⭐ tu jugador" : ""}`,
+          `${g.min ? g.min + " " : ""}${g.jugador || "Gol"}${g.penal ? " (penal)" : ""}${g.propia ? " (en propia)" : ""}${mio ? " · ⭐ tu jugador" : ""}${resumenMios()}`,
           { marcador: true },
         );
       }

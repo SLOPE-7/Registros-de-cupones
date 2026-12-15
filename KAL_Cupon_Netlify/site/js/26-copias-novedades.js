@@ -252,8 +252,19 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "109";
+const APP_VERSION = "110";
 const NOVEDADES = [
+  {
+    v: "110",
+    titulo: "🏆 Cuál ganaste y el bank al día",
+    items: [
+      "Aviso «🏆 ¡Cupón ganado!» con el nombre, lo que cobras, en qué casa y si ya sumó al bank. Con KAL cerrada también llega cuando el último partido del cupón completa sus mercados.",
+      "En cada cupón ganado, nulo o cobrado: «💰 Sumó +L … a tu casa», «🎯 dentro de tu ajuste» o «⚠️ No sumó al bank» con el botón para sumarlo.",
+      "Casas → «🧾 Tus ganados (30 días)»: todos tus ganados con su estado y «Sumar todos». Respeta tu ajuste al saldo real: lo de antes no se suma otra vez y, si apostaste antes y ganaste después, solo suma el cobro.",
+      "En cada gol: cómo van tus mercados de ese partido (✅ cumplidos · en juego).",
+      "El servidor ya no gasta turnos en partidos terminados: los que se juegan se revisan más seguido.",
+    ],
+  },
   {
     v: "109",
     titulo: "🩺 Avisos que no llegaban",

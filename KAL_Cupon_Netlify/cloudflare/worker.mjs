@@ -215,11 +215,27 @@ export default {
     }
     return env.ASSETS.fetch(request);
   },
+  // V110 · Plan gratis: una vuelta por minuto, 4 partidos en vivo. Con la variable KAL_PLAN = "pago" (Workers Paid,
+  // 5 USD/mes, sin el tope de 10 ms de CPU): dos vueltas por minuto (a los 0 y 30 s) y hasta 20 partidos.
   async scheduled(event, env, ctx) {
+    const pago = env.KAL_PLAN === "pago";
+    const vuelta = (n) =>
+      enviarAvisos(almacen(env), undefined, Date.now(), fetch, {
+        porVuelta: pago ? 20 : 4,
+        plan: pago ? "pago" : "gratis",
+      }).then((r) =>
+        console.log(
+          `avisos ${n}: ${r.telefonos} teléfono(s), ${r.revisados} en vivo, ${r.enviados} aviso(s) enviados`,
+        ),
+      );
     ctx.waitUntil(
-      enviarAvisos(almacen(env)).then((r) =>
-        console.log(`avisos: ${r.telefonos} teléfono(s), ${r.revisados} en vivo, ${r.enviados} aviso(s) enviados`),
-      ),
+      (async () => {
+        await vuelta(1);
+        if (pago) {
+          await new Promise((ok) => setTimeout(ok, 30000));
+          await vuelta(2);
+        }
+      })(),
     );
   },
 };

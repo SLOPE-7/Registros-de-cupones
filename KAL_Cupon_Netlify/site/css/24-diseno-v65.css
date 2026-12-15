@@ -4341,3 +4341,94 @@ input.mv-switch[type="checkbox"]:focus-visible {
 :root[data-theme="light"] .cv-track {
   background: rgba(0, 0, 0, 0.08);
 }
+
+/* V110 · 🏆 Cobros claros: estado del cobro en cada cupón y «Tus ganados» en Casas */
+.cc-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin: 8px 0 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.cc-line.is-ok {
+  background: rgba(47, 210, 122, 0.1);
+  color: #4ade80;
+}
+.cc-line.is-info {
+  background: rgba(76, 155, 255, 0.1);
+  color: #8ab8ff;
+}
+.cc-line.is-warn {
+  background: rgba(245, 197, 66, 0.12);
+  color: #f5c542;
+}
+.cc-panel {
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(245, 197, 66, 0.25);
+  background: rgba(245, 197, 66, 0.05);
+}
+.cc-panel h3 {
+  margin: 0 0 4px;
+}
+.cc-lista {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.cc-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  min-width: 0;
+}
+.cc-info {
+  display: grid;
+  min-width: 0;
+}
+.cc-info b,
+.cc-info small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cc-info small {
+  opacity: 0.7;
+}
+.cc-est {
+  display: grid;
+  justify-items: end;
+  flex: none;
+  font-size: 13px;
+}
+.cc-est small {
+  opacity: 0.7;
+  font-size: 11px;
+}
+.cc-est .pos {
+  color: #4ade80;
+}
+.cc-est .neg {
+  color: #ff8a8a;
+}
+:root[data-theme="light"] .cc-line.is-ok {
+  color: #15803d;
+}
+:root[data-theme="light"] .cc-line.is-warn {
+  color: #a16207;
+}
+:root[data-theme="light"] .cc-line.is-info {
+  color: #1d4ed8;
+}
