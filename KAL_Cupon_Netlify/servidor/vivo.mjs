@@ -22,6 +22,7 @@ export const TIPOS = [
   "punto",
   "linea",
   "completo",
+  "cashout",
   "marcador",
   "oficial",
   "contra",
@@ -115,6 +116,7 @@ export function detectar(previo, d, p, tipos = {}) {
     cambios: Array.isArray(ant.cambios) ? [...ant.cambios] : [],
     punto: Array.isArray(ant.punto) ? [...ant.punto] : [],
     completos: Array.isArray(ant.completos) ? [...ant.completos] : [],
+    cash: Array.isArray(ant.cash) ? [...ant.cash] : [],
     inicio: !!ant.inicio,
     descanso: !!ant.descanso,
     golesVistos: Array.isArray(ant.golesVistos) ? [...ant.golesVistos] : null,
@@ -251,6 +253,23 @@ export function detectar(previo, d, p, tipos = {}) {
       nuevo.completos.push(g.id);
       avisar("completo", nombre, `Cupón ${g.nombre} · Mercados completados ✅`, { clave: g.id });
     }
+  // V108 · 💰 Cash out sugerido: este partido es lo último del cupón (los demás ya se ganaron) y solo le queda
+  // 1 mercado por decidir. Una vez por cupón, solo con el partido en juego.
+  if (jugando && d.estado === "in" && !d.final)
+    for (const g of p.grupos || []) {
+      if (!g.ultimo || !g.cid || nuevo.cash.includes(g.cid) || nuevo.completos.includes(g.id)) continue;
+      const faltan = g.ids.filter((id) => nuevo.lin[id] !== "ok");
+      if (faltan.length !== 1 || g.ids.some((id) => nuevo.lin[id] === "pasada")) continue;
+      nuevo.cash.push(g.cid);
+      const l = (p.lineas || []).find((x) => x.id === faltan[0]);
+      const gana = g.gana ? ` · Si gana L ${g.gana.toFixed(2)}` : "";
+      avisar(
+        "cashout",
+        `💰 Cash out · Cupón ${g.nombre}`,
+        `Falta 1 mercado: ${l?.texto || "el último"} (${nombre}, ${marcador}${d.detalle ? " · " + d.detalle : ""})${gana}. Revisa el cash out en tu casa.`,
+        { clave: g.cid },
+      );
+    }
   // Tu apuesta va en contra (desde el minuto 60).
   const min = minuto(d.detalle);
   if (d.estado === "in" && !nuevo.contra && p.apuesta && min >= 60) {
@@ -378,7 +397,15 @@ export function limpiarPartido(p) {
     const gi = (Array.isArray(g?.ids) ? g.ids : []).map((x) => texto(x, 160));
     // Si falta alguno de sus mercados en las líneas, el grupo no se puede comprobar entero: no se manda.
     if (!texto(g?.id, 160) || !gi.length || !gi.every((x) => ids.has(x))) continue;
-    out.grupos.push({ id: texto(g.id, 160), nombre: texto(g?.nombre, 60) || "sin nombre", ids: gi });
+    const gr = { id: texto(g.id, 160), nombre: texto(g?.nombre, 60) || "sin nombre", ids: gi };
+    // V108 · Para el cash out: ¿es lo último del cupón?, su clave y lo que pagaría.
+    if (g.ultimo === true && texto(g.cid, 120)) {
+      gr.ultimo = true;
+      gr.cid = texto(g.cid, 120);
+      const gana = Number(g.gana);
+      if (Number.isFinite(gana) && gana > 0 && gana < 1e8) gr.gana = gana;
+    }
+    out.grupos.push(gr);
   }
   return out;
 }

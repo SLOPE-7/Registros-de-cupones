@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "107");
+        localStorage.setItem("kal_version_vista", "108");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -11158,7 +11158,8 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   }));
   check(
     "🔔 abre Ajustes con los avisos durante el partido (cada tipo se puede apagar), el historial y la nota de cuotas",
-    ui.tipos === 12 /* V95: + 🔥 A punto · V103: + ✅ completados · V107: + ⚽ marcador */ &&
+    ui.tipos ===
+      13 /* V95: + 🔥 A punto · V103: + ✅ completados · V107: + ⚽ marcador · V108: + 💰 cash out */ &&
       /Roja para Girona/.test(ui.txt) &&
       /Cambios de cuota: no hay una fuente gratis/.test(ui.txt) &&
       /Última revisión/.test(ui.txt) &&
@@ -12146,9 +12147,11 @@ section("67. V85 · ✅ Ganados y ❌ Perdidos: pantalla aparte con partidos ple
   const html = fs.readFileSync(path.join(SITE, "index.html"), "utf8"),
     sw = fs.readFileSync(path.join(SITE, "sw.js"), "utf8");
   const cuadros = Array.from({ length: 9 }, (_, i) => "img/carga/c" + (i + 1) + ".webp");
+  // V108 · Sin animación de entrada: la pantalla es lisa y no carga los 9 cuadros (siguen en img/carga).
   check(
-    "🎬 la pantalla de carga usa los 9 cuadros de la jugada y quedan guardados para usar sin conexión",
-    cuadros.every((c) => html.includes(c) && sw.includes("/" + c) && fs.existsSync(path.join(SITE, c))),
+    "🎬 la entrada ya no usa los 9 cuadros de la jugada (pantalla lisa sp107) y las imágenes siguen guardadas",
+    cuadros.every((c) => !html.includes(c) && !sw.includes("/" + c) && fs.existsSync(path.join(SITE, c))) &&
+      /class="splash sp107"/.test(html),
   );
 }
 
@@ -14282,7 +14285,9 @@ section("90. V107 · La racha y las gráficas no cambian al editar un cupón vie
   await page.waitForTimeout(400);
   r.tarjeta = await page.evaluate(() =>
     [...document.querySelectorAll(".saved-coupon")]
-      .map((x) => x.dataset.couponId + ": " + x.querySelector(".saved-metrics")?.innerText.replace(/\s+/g, " "))
+      .map(
+        (x) => x.dataset.couponId + ": " + x.querySelector(".saved-metrics")?.innerText.replace(/\s+/g, " "),
+      )
       .join(" | "),
   );
   check(
@@ -14295,6 +14300,206 @@ section("90. V107 · La racha y las gráficas no cambian al editar un cupón vie
     /Cuota 6\.00/.test(r.tarjeta) && /Si gana L ?300\.00/.test(r.tarjeta),
     r.tarjeta,
   );
+  await ctx.close();
+}
+
+section("91. V108 · Cupón en vivo, 💰 cash out sugerido, entrada sin animación y «sustituto anotará»");
+{
+  const db0 = { ...baseDb(), coupons: [] };
+  const hoy = isoDay(Date.now());
+  const fx = (id, home, away, time, sts) => ({
+    id,
+    home,
+    away,
+    dateISO: hoy,
+    time,
+    markets: sts.map((st, i) => ({
+      market: "Total de goles",
+      pick: "Más de " + (i + 0.5),
+      odd: "1.5",
+      settlement: st,
+    })),
+  });
+  db0.coupons.push({
+    id: "CV1",
+    name: "Domingo",
+    created: new Date().toISOString(),
+    houseId: "h1",
+    type: "parlay",
+    stake: 50,
+    odds: 6,
+    payout: 300,
+    fixtures: [
+      fx("a", "Barcelona", "Real Madrid", "08:00", ["won", "won"]),
+      fx("b", "Chelsea", "Liverpool", "23:30", ["won", "pending"]),
+    ],
+  });
+  db0.coupons.push({
+    id: "CV2",
+    name: "Otro",
+    created: new Date().toISOString(),
+    houseId: "h1",
+    type: "parlay",
+    stake: 10,
+    odds: 3,
+    payout: 30,
+    fixtures: [fx("c", "Arsenal", "Everton", "23:00", ["pending", "pending"])],
+  });
+  const { ctx, page } = await open(db0);
+  // Barra en Cupones.
+  await page.evaluate(() => {
+    db.stats = db.stats || {};
+    const f = db.coupons[0].fixtures[1];
+    db.stats[fixtureKey(f)] = {
+      teams: { home: { goals: 2 }, away: { goals: 1 } },
+      espnVivo: { at: Date.now(), estado: "in", periodo: 2, reloj: "63'", detalle: "63'" },
+    };
+    go("saved");
+  });
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => {
+    const b = (id) => document.querySelector('.saved-coupon[data-coupon-id="' + id + '"] [data-cv-bar]');
+    return {
+      t1: b("CV1")?.innerText.replace(/\s+/g, " ") || "",
+      t2: b("CV2")?.innerText.replace(/\s+/g, " ") || "",
+      ancho: b("CV1")?.querySelector(".cv-track i")?.style.width,
+      W: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+    };
+  });
+  check(
+    "📊 la tarjeta del cupón dice «Van 3 de 4 ✅» con barra de 75 %, ✅ el partido ganado, marcador y minuto de ESPN del que se juega y ⏳ la hora del que no empezó",
+    /Van 3 de 4 ✅/.test(r.t1) &&
+      r.ancho === "75%" &&
+      /Barcelona vs Real Madrid 2\/2 ✅/.test(r.t1) &&
+      /Chelsea 2-1 Liverpool/.test(r.t1) &&
+      /🔴 6\d'/.test(r.t1) &&
+      /⏳ 23:00/.test(r.t2) &&
+      /💰 Falta 1/.test(r.t1),
+    JSON.stringify(r),
+  );
+  check(
+    "el cupón sin ganados dice «Van 0 de 2 ✅» y no sugiere cash out",
+    /Van 0 de 2 ✅/.test(r.t2) && !/💰/.test(r.t2),
+    r.t2,
+  );
+  check("nada se sale de la pantalla", r.W[0] <= r.W[1], JSON.stringify(r.W));
+  // Aviso de cash out en la app: una sola vez.
+  // Con el registro vacío avisa una vez; volver a revisar no lo repite.
+  const av = await page.evaluate(() => {
+    localStorage.setItem("kal_cashout_avisos", JSON.stringify({ v: 1, claves: {} }));
+    const a = cvRevisar(),
+      b = cvRevisar();
+    const h = JSON.parse(localStorage.getItem("kal_alertas_hist") || "[]").filter(
+      (x) => x.tipo === "cashout",
+    );
+    return { a, b, n: h.length, h: h[0] };
+  });
+  check(
+    "💰 avisa «Cash out · Cupón Domingo · Falta 1 mercado … Si gana L 300.00» una sola vez",
+    av.a === 1 &&
+      av.b === 0 &&
+      av.n === 1 &&
+      /Cupón Domingo/.test(av.h?.titulo || "") &&
+      /Falta 1 mercado/.test(av.h?.texto || "") &&
+      /300\.00/.test(av.h?.texto || ""),
+    JSON.stringify(av),
+  );
+
+  // Lo que viaja al servidor: el grupo del último partido lleva ultimo, cid y gana.
+  const gr = await page.evaluate(() => {
+    const open = openCouponIds();
+    const g = agendaGroups().groups.find((x) => x.f.home === "Chelsea");
+    const g2 = agendaGroups().groups.find((x) => x.f.home === "Arsenal");
+    return { a: alArmar(g, open).grupos, b: alArmar(g2, open).grupos };
+  });
+  const gc = (gr.a || []).find((x) => x.nombre === "Domingo");
+  check(
+    "el partido que falta va al servidor como «último del cupón» con lo que pagaría",
+    gc?.ultimo === true && gc.cid === "cash|CV1" && gc.gana === 300,
+    JSON.stringify(gr).slice(0, 500),
+  );
+  // Jugadores «Sustituto anotará …».
+  const pj = await page.evaluate(() =>
+    parsePlayerBet(
+      { market: "Sustituto anotará", pick: "Kylian Mbappe" },
+      { home: "Francia", away: "Brasil" },
+    ),
+  );
+  check(
+    "«Sustituto anotará Kylian Mbappe» se lee como el jugador Kylian Mbappe",
+    pj?.name === "Kylian Mbappe",
+    JSON.stringify(pj),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+{
+  // Servidor: cash out con el partido en juego cuando al grupo «último» le queda 1 línea.
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  const p = V.limpiarPartido({
+    id: "m9",
+    home: "Chelsea",
+    away: "Liverpool",
+    date: "2026-12-15",
+    kickoff: new Date().toISOString(),
+    lineas: [
+      { id: "g", texto: "Más de 1.5 goles", cat: "goles", dir: "over", line: 1.5 },
+      { id: "c", texto: "Más de 8.5 córners", cat: "corners", dir: "over", line: 8.5 },
+    ],
+    grupos: [{ id: "CV1|x", nombre: "Domingo", ids: ["g", "c"], ultimo: true, cid: "cash|CV1", gana: 300 }],
+  });
+  const d = (gh, ga, co) => ({
+    estado: "in",
+    final: false,
+    detalle: "70'",
+    local: { goles: gh, corners: co, amarillas: 0, rojas: 0 },
+    visitante: { goles: ga, corners: 0, amarillas: 0, rojas: 0 },
+    jugadores: [],
+    banco: [],
+    goles: [],
+  });
+  const r1 = V.detectar({ alin: true, inicio: true, golesVistos: [] }, d(0, 0, 3), p, {});
+  const r2 = V.detectar(r1.nuevo, d(2, 0, 3), p, {});
+  const r3 = V.detectar(r2.nuevo, d(2, 1, 4), p, {});
+  const cash = (r) => r.eventos.filter((e) => e.tipo === "cashout");
+  check(
+    "servidor: «💰 Cash out · Cupón Domingo» cuando a su último partido le queda 1 línea, una sola vez",
+    V.TIPOS.includes("cashout") &&
+      p.grupos[0].ultimo === true &&
+      cash(r1).length === 0 &&
+      cash(r2).length === 1 &&
+      /Domingo/.test(cash(r2)[0].titulo) &&
+      /córners/.test(cash(r2)[0].texto) &&
+      /L 300\.00/.test(cash(r2)[0].texto) &&
+      cash(r2)[0].clave === "cash|CV1" &&
+      cash(r3).length === 0,
+    JSON.stringify([cash(r1), cash(r2), cash(r3)]),
+  );
+  const sin = V.limpiarPartido({
+    id: "m9",
+    home: "Chelsea",
+    away: "Liverpool",
+    date: "2026-12-15",
+    kickoff: new Date().toISOString(),
+    lineas: [{ id: "g", texto: "Más de 1.5 goles", cat: "goles", dir: "over", line: 1.5 }],
+    grupos: [{ id: "X|y", nombre: "Z", ids: ["g"] }],
+  });
+  check(
+    "sin «último» no hay datos de cash out en el grupo",
+    !sin.grupos[0].ultimo && !sin.grupos[0].cid,
+    JSON.stringify(sin.grupos),
+  );
+}
+{
+  const html = fs.readFileSync(path.join(SITE, "index.html"), "utf8"),
+    sw = fs.readFileSync(path.join(SITE, "sw.js"), "utf8");
+  check(
+    "la app carga 75-cupon-vivo.js y queda guardado para usar sin conexión",
+    html.includes('src="js/75-cupon-vivo.js"') && sw.includes("'/js/75-cupon-vivo.js'"),
+  );
+  const { ctx, page } = await open(baseDb());
+  await page.waitForTimeout(300);
+  check("la pantalla de entrada se quita sola, sin animación", (await page.$("#splash")) === null);
   await ctx.close();
 }
 

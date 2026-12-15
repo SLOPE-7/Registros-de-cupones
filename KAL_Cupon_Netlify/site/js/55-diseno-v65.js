@@ -550,6 +550,16 @@ function v65MarketKpis() {
   }
   hideSplash = function () {
     if (!$("splash")) return;
+    // V108 · Sin animación: la pantalla lisa se quita en cuanto tus datos están listos, sin esperas ni fundidos.
+    if (sp?.classList.contains("sp107")) {
+      const ya = () => {
+        if (typeof kalDbPending !== "undefined" && kalDbPending && performance.now() - t0 < 3000)
+          return setTimeout(ya, 60);
+        fuera = true;
+        $("splash")?.remove();
+      };
+      return ya();
+    }
     if (navigator.webdriver || REDUCED_MOTION() || !sp?.classList.contains("sp85")) {
       setTimeout(quitar, Math.max(0, 600 - (performance.now() - t0)));
       return;

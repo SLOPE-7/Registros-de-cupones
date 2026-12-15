@@ -1215,3 +1215,16 @@ VERSIÓN 107 — MARCADOR EN VIVO Y FECHAS (servidor/vivo.mjs, cloudflare/avisos
   línea de tiempo (41), resumen semanal (23), analista (22) y objetivo del mes (43). Periodo de días en Inicio (55)
   por created, igual que «Este mes».
 - Tarjeta de cupón: cuota toFixed(2); pendiente → «Si gana» con el retorno.
+
+VERSIÓN 108 — CUPÓN EN VIVO, CASH OUT SUGERIDO, ENTRADA SIN ANIMACIÓN (site/js/75-cupon-vivo.js, servidor/vivo.mjs,
+55, 07, index.html, sw.js)
+- 75-cupon-vivo.js envuelve renderCoupons: en cada cupón pendiente, .cv-bar tras .couponhead con «Van G de T ✅»
+  (los nulos no cuentan), ❌ perdidos, barra de avance y una fila por partido (marcador de db.stats goles si ESPN lo
+  tiene, data-mv-reloj para que mvTick mueva el minuto, ⏳ hora, ✅/❌/🟰). Se redibuja cada minuto.
+- Cash out: cupón pendiente con 2+ mercados, ninguno perdido y 1 solo por decidir (partido de ayer a mañana) → aviso
+  «cashout» una vez por cupón (kal_cashout_avisos, olvida a los 14 días; la primera vez solo recuerda).
+  alArmar añade a cada grupo ultimo (los otros partidos del cupón ganados o nulos), cid y gana; el servidor
+  (detectar) avisa con el partido en juego cuando a ese grupo le queda 1 línea sin cumplir. TIPOS incluye "cashout".
+- Pantalla de entrada: index.html usa .splash.sp107 lisa (sin los 9 cuadros ni su precarga; fuera del SHELL del sw).
+  hideSplash la quita en cuanto kalDbPending termina (tope 3 s), sin fundido. Las imágenes siguen en img/carga.
+- PLAYER_NOISE_WORDS: sustituto(s), anotará/anotarán (mercado «Sustituto anotará» de DoradoBet).

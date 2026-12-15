@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "107";
+const APP_VERSION = "108";
 const NOVEDADES = [
+  {
+    v: "108",
+    titulo: "📊 Cupón en vivo y 💰 cash out sugerido",
+    items: [
+      "En Cupones, cada cupón pendiente muestra «Van 3 de 5 ✅» con una barra de avance y cómo va cada partido: 🔴 minuto y marcador, 🏁 final, ⏳ hora de inicio, ✅ ❌ 🟰.",
+      "Aviso «💰 Cash out»: cuando a un cupón solo le queda 1 mercado y no has perdido nada, te avisa una vez con lo que pagaría. Llega aunque KAL esté cerrada si ese partido se está jugando.",
+      "La app abre sin la animación de entrada (se trababa): entras directo en cuanto tus datos están listos.",
+      "Arreglo: en Escudos y fotos ya no aparecen jugadores como «sustituto anotará Kylian Mbappe».",
+    ],
+  },
   {
     v: "107",
     titulo: "⚽ Marcador en vivo en la pantalla de bloqueo",

@@ -280,6 +280,8 @@ function playerNameParts(value) {
           "anotador",
           "jugador",
           "suplente",
+          "sustituto",
+          "anotara",
         ].includes(x),
     );
 }
@@ -382,6 +384,15 @@ const PLAYER_NOISE_WORDS = new Set([
   "momen",
   "momen.",
   "mom.",
+  // V108 · «Sustituto anotará Kylian Mbappe» (DoradoBet): el mercado no es parte del nombre.
+  "sustituto",
+  "sustitutos",
+  "sustituta",
+  "anotara",
+  "anotará",
+  "anotar",
+  "anotaran",
+  "anotarán",
   "en",
   "con",
   "o",
