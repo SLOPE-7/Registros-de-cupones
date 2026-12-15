@@ -258,7 +258,7 @@ const NOVEDADES = [
     v: "106",
     titulo: "🛡️ Escudos que no aparecían",
     items: [
-      "Cuando API-Football se bloquea por su cupo, la búsqueda gratis (TheSportsDB y Wikipedia) ya encuentra los escudos: un fallo pasajero quedaba guardado como «sin escudo» durante días.",
+      "Cuando API-Football se bloquea por su cupo, tu teléfono busca el escudo directo en TheSportsDB (gratis). Desde el servidor casi siempre estaba bloqueado por exceso de consultas de otras apps.",
       "Logos de copas y ligas de Inglaterra y España (EFL Cup, FA Cup, Copa del Rey, Segunda, Primera Federación).",
       "«Cualq. Momen.» (cualquier momento) ya no aparece como jugador.",
     ],

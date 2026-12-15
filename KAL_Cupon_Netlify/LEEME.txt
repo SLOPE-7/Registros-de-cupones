@@ -1198,3 +1198,8 @@ VERSIÓN 106 — ESCUDOS QUE NO APARECÍAN (servidor/buscar-logos.mjs, servidor/
 - LEAGUES: EFL/Carabao/League Cup, FA Cup (Inglaterra), Copa del Rey, Segunda/Hypermotion (antes de LaLiga, que la
   capturaba) y Primera Federación (España).
 - PLAYER_NOISE_WORDS: cualq, momen (abreviaturas de «cualquier momento»).
+- (V106) Causa real: TheSportsDB con la clave «123» limita por IP y responde 429 a la IP compartida de Cloudflare.
+  site/js/74-logos-directo.js envuelve logoSearch: si el servidor no trae nada, el teléfono consulta TheSportsDB
+  directo (CORS *): searchteams.php (nombre y sin siglas) y search_all_leagues.php (país por el nombre de la
+  competición o por el país de la ficha), filtrando por coincidencia de palabras. getJson envía User-Agent y el
+  error de /api/buscar-logo dice qué fuente falló y con qué código.

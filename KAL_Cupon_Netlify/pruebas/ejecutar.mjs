@@ -14088,13 +14088,87 @@ section("87. V106 · Escudos que faltaban: caché de vacíos, EFL Cup y «Cualq.
   );
   const { ctx, page } = await open(baseDb());
   const p = await page.evaluate(() => [
-    parsePlayerBet({ market: "Goleador en Cualq. Momen.", pick: "Sí" }, { home: "Barcelona", away: "Getafe" }),
-    parsePlayerBet({ market: "Anotará en Cualq. Momen.", pick: "Lamine Yamal" }, { home: "Barcelona", away: "Getafe" }),
+    parsePlayerBet(
+      { market: "Goleador en Cualq. Momen.", pick: "Sí" },
+      { home: "Barcelona", away: "Getafe" },
+    ),
+    parsePlayerBet(
+      { market: "Anotará en Cualq. Momen.", pick: "Lamine Yamal" },
+      { home: "Barcelona", away: "Getafe" },
+    ),
   ]);
   check(
     "«Cualq. Momen.» (cualquier momento) ya no sale como jugador; el nombre real sí",
     p[0] === null && p[1]?.name === "Lamine Yamal",
     JSON.stringify(p),
+  );
+  await ctx.close();
+}
+
+section("88. V106 · Si el servidor está bloqueado, el teléfono busca el escudo directo en TheSportsDB");
+{
+  const { ctx, page } = await open(baseDb());
+  await page.route("**/api/buscar-logo**", (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ options: [], error: "Las fuentes no respondieron: TheSportsDB (HTTP 429)." }),
+    }),
+  );
+  const pedidas = [];
+  await page.route("https://www.thesportsdb.com/**", (r) => {
+    const u = decodeURIComponent(r.request().url());
+    pedidas.push(u);
+    const body = u.includes("searchteams.php")
+      ? {
+          teams: /kasimpasa/i.test(u)
+            ? [
+                {
+                  strTeam: "Kasımpaşa",
+                  strCountry: "Turkey",
+                  strSport: "Soccer",
+                  strBadge: "https://r2.thesportsdb.com/images/media/team/badge/k.png",
+                },
+              ]
+            : [
+                {
+                  strTeam: "Zaragoza Femenino",
+                  strSport: "Soccer",
+                  strBadge: "https://r2.thesportsdb.com/images/media/team/badge/f.png",
+                },
+              ],
+        }
+      : {
+          countries: [
+            {
+              strLeague: "English Premier League",
+              strBadge: "https://r2.thesportsdb.com/images/media/league/badge/pl.png",
+            },
+            {
+              strLeague: "EFL Cup",
+              strLeagueAlternate: "Carabao Cup, Football League Cup",
+              strBadge: "https://r2.thesportsdb.com/images/media/league/badge/efl.png",
+            },
+          ],
+        };
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  const r = await page.evaluate(async () => ({
+    kas: await logoSearch("equipo", "Kasimpasa", "Europa"),
+    efl: await logoSearch("liga", "EFL Cup", "Europa"),
+    car: await logoSearch("liga", "Carabao Cup", ""),
+    otro: await logoSearch("equipo", "Real Zaragoza", "España"),
+  }));
+  check(
+    "Kasimpasa y la EFL Cup salen de TheSportsDB pedidos desde el teléfono; no se aceptan parecidos falsos (Zaragoza Femenino)",
+    r.kas[0]?.name === "Kasımpaşa" &&
+      r.kas[0].source === "TheSportsDB" &&
+      r.efl.length === 1 &&
+      r.efl[0].name === "EFL Cup" &&
+      r.car[0]?.name === "EFL Cup" &&
+      !r.otro.length &&
+      pedidas.some((u) => u.includes("search_all_leagues.php?c=England")),
+    JSON.stringify(r),
   );
   await ctx.close();
 }
