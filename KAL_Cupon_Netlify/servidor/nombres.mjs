@@ -210,9 +210,14 @@ export function teamAlias(q) {
 
 // Competiciones: nombre en español → país (inglés) y código de football-data.org si está en su plan gratis.
 export const LEAGUES = [
+  [/segunda division|hypermotion|laliga 2|liga smartbank/, "Spain", null],
   [/^la ?liga|primera division|liga espanola|liga ea sports/, "Spain", "PD"],
   [/premier league|liga inglesa/, "England", "PL"],
   [/championship/, "England", "ELC"],
+  [/efl cup|carabao|league cup|copa de la liga inglesa/, "England", null],
+  [/fa cup|copa fa\b|copa de inglaterra/, "England", null],
+  [/copa del rey/, "Spain", null],
+  [/primera federacion|primera rfef/, "Spain", null],
   [/serie a.*(brasil|brazil)|brasileir/, "Brazil", "BSA"],
   [/^serie a|liga italiana|calcio/, "Italy", "SA"],
   [/^bundesliga|liga alemana/, "Germany", "BL1"],

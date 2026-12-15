@@ -376,6 +376,12 @@ const PLAYER_NOISE_WORDS = new Set([
   "último",
   "cualquier",
   "momento",
+  // V106 · Abreviaturas de las casas: «Goleador en Cualq. Momen.» no es un jugador.
+  "cualq",
+  "cualq.",
+  "momen",
+  "momen.",
+  "mom.",
   "en",
   "con",
   "o",

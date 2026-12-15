@@ -1191,3 +1191,10 @@ VERSIÓN 105 — ARREGLO DE AVISOS REPETIDOS (site/js/72-completos.js)
   viejas se borraban y en el siguiente save() volvían a salir como nuevas: avisos de partidos de semanas atrás.
 - Ahora: solo partidos con fecha de ayer a mañana (scheduleISO), formato { v: 2, claves: { clave: ms } } que olvida a
   los 7 días, el formato viejo se reemplaza en silencio y más de 3 a la vez van en un solo aviso.
+
+VERSIÓN 106 — ESCUDOS QUE NO APARECÍAN (servidor/buscar-logos.mjs, servidor/nombres.mjs, 07-logos-jugadores.js)
+- cached(): un resultado vacío dura 1 h. fromWikidata y fromTheSportsDb lanzan error si no respondió ninguna consulta
+  (no se guarda). Claves nuevas logos:wd2: y logos:ts2: para no usar los vacíos viejos.
+- LEAGUES: EFL/Carabao/League Cup, FA Cup (Inglaterra), Copa del Rey, Segunda/Hypermotion (antes de LaLiga, que la
+  capturaba) y Primera Federación (España).
+- PLAYER_NOISE_WORDS: cualq, momen (abreviaturas de «cualquier momento»).

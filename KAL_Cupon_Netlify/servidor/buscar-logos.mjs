@@ -30,9 +30,11 @@ async function getJson(fetchImpl, url, init = {}, ms = 9000) {
   return r.json();
 }
 // Caché en el almacenamiento del Worker (si hay) para no repetir consultas.
+// V106 · Un resultado vacío solo se guarda 1 hora (antes, días: un fallo pasajero dejaba al equipo «sin escudo»).
 async function cached(store, key, ttl, fn) {
   const hit = store && (await store.get(key).catch(() => null));
-  if (hit && Date.now() - hit.at < ttl) return hit.data;
+  const vacio = Array.isArray(hit?.data) && !hit.data.length;
+  if (hit && Date.now() - hit.at < (vacio ? Math.min(ttl, 3600000) : ttl)) return hit.data;
   const data = await fn();
   if (store) await store.put(key, { at: Date.now(), data }).catch(() => {});
   return data;
@@ -138,7 +140,9 @@ async function fromWikidata(fetchImpl, terms, tipo) {
           { headers: { "user-agent": UA, "api-user-agent": UA } },
         ).then((d) => (d.search || []).forEach((x) => ids.add(x.id))),
       );
-  await Promise.allSettled(searches);
+  const r = await Promise.allSettled(searches);
+  // Si no respondió ninguna búsqueda, es un fallo (no «sin resultados»): no se guarda en caché.
+  if (r.length && r.every((x) => x.status === "rejected")) throw Error("Wikidata no respondió.");
   if (!ids.size) return [];
   const d = await getJson(
     fetchImpl,
@@ -222,11 +226,11 @@ async function footballDataIndex(fetchImpl, token, store) {
 async function fromTheSportsDb(fetchImpl, key, tipo, terms, countryEn) {
   const base = "https://www.thesportsdb.com/api/v1/json/" + key;
   if (tipo === "equipo") {
-    const rows = (
-      await Promise.allSettled(
-        terms.map((t) => getJson(fetchImpl, base + "/searchteams.php?t=" + encodeURIComponent(t))),
-      )
-    ).flatMap((x) => (x.status === "fulfilled" ? x.value.teams || [] : []));
+    const res = await Promise.allSettled(
+      terms.map((t) => getJson(fetchImpl, base + "/searchteams.php?t=" + encodeURIComponent(t))),
+    );
+    if (res.length && res.every((x) => x.status === "rejected")) throw Error("TheSportsDB no respondió.");
+    const rows = res.flatMap((x) => (x.status === "fulfilled" ? x.value.teams || [] : []));
     return rows
       .filter((x) => !x.strSport || x.strSport === "Soccer")
       .map((x) => ({
@@ -309,7 +313,7 @@ export async function buscarLogos(
       ),
     );
   jobs.push(
-    cached(store, "logos:wd:" + tipo + ":" + norm(terms.join("|")), 7 * 86400000, () =>
+    cached(store, "logos:wd2:" + tipo + ":" + norm(terms.join("|")), 7 * 86400000, () =>
       fromWikidata(fetchImpl, terms.slice(0, 2), tipo),
     ),
   );
@@ -317,7 +321,7 @@ export async function buscarLogos(
     jobs.push(
       cached(
         store,
-        "logos:ts:" + tipo + ":" + norm(terms.join("|")) + ":" + (lg.country || paisCtx?.en || ""),
+        "logos:ts2:" + tipo + ":" + norm(terms.join("|")) + ":" + (lg.country || paisCtx?.en || ""),
         86400000,
         () => fromTheSportsDb(fetchImpl, theSportsDbKey, tipo, terms.slice(0, 3), lg.country || paisCtx?.en),
       ),

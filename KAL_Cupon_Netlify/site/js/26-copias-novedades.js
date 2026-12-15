@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "105";
+const APP_VERSION = "106";
 const NOVEDADES = [
+  {
+    v: "106",
+    titulo: "🛡️ Escudos que no aparecían",
+    items: [
+      "Cuando API-Football se bloquea por su cupo, la búsqueda gratis (TheSportsDB y Wikipedia) ya encuentra los escudos: un fallo pasajero quedaba guardado como «sin escudo» durante días.",
+      "Logos de copas y ligas de Inglaterra y España (EFL Cup, FA Cup, Copa del Rey, Segunda, Primera Federación).",
+      "«Cualq. Momen.» (cualquier momento) ya no aparece como jugador.",
+    ],
+  },
   {
     v: "105",
     titulo: "🔕 Arreglo: avisos repetidos de «Mercados completados»",

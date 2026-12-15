@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "105");
+        localStorage.setItem("kal_version_vista", "106");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -14011,6 +14011,90 @@ section("86. V105 · «Mercados completados» no repite avisos de partidos viejo
       /4 cupones con mercados completados/.test(h2[0].titulo) &&
       /Equipo H5 vs Rival/.test(h2[0].texto),
     JSON.stringify(h2.map((x) => x.titulo)),
+  );
+  await ctx.close();
+}
+
+section("87. V106 · Escudos que faltaban: caché de vacíos, EFL Cup y «Cualq. Momen»");
+{
+  const L = await import(path.join(ROOT, "servidor/buscar-logos.mjs"));
+  let falla = true;
+  const ok = (d) => ({ ok: true, status: 200, json: async () => d });
+  const fake = async (url) => {
+    const u = String(url);
+    if (u.includes("wbsearchentities")) return ok({ search: [] });
+    if (u.includes("searchteams.php")) {
+      if (falla) throw Error("HTTP 429");
+      return ok({
+        teams: /zaragoza/i.test(decodeURIComponent(u))
+          ? [
+              {
+                strTeam: "Real Zaragoza",
+                strCountry: "Spain",
+                strSport: "Soccer",
+                strBadge: "https://r2.thesportsdb.com/images/media/team/badge/z.png",
+              },
+            ]
+          : null,
+      });
+    }
+    if (u.includes("search_all_leagues.php"))
+      return ok({
+        countries: /England/.test(u)
+          ? [
+              {
+                strLeague: "EFL Cup",
+                strLeagueAlternate: "Carabao Cup, Football League Cup",
+                strCountry: "England",
+                strBadge: "https://r2.thesportsdb.com/images/media/league/badge/efl.png",
+              },
+            ]
+          : [],
+      });
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  const mem = new Map(),
+    store = { get: async (k) => mem.get(k) ?? null, put: async (k, v) => void mem.set(k, v) };
+  const run = async (q) =>
+    await (
+      await L.buscarLogos(new Request("https://x/api/buscar-logo?" + new URLSearchParams(q)), {
+        store,
+        fetchImpl: fake,
+      })
+    ).json();
+  const r1 = await run({ tipo: "equipo", q: "Real Zaragoza", pais: "España" });
+  falla = false;
+  const r2 = await run({ tipo: "equipo", q: "Real Zaragoza", pais: "España" });
+  check(
+    "si TheSportsDB falla, no se guarda «sin escudo»: al volver a buscar aparece Real Zaragoza",
+    !r1.options.length && r2.options.some((o) => o.name === "Real Zaragoza" && o.source === "TheSportsDB"),
+    JSON.stringify([r1, r2]),
+  );
+  const k = [...mem.keys()].find((x) => x.startsWith("logos:wd2:"));
+  const viejo = mem.get(k);
+  mem.set(k, { at: Date.now() - 2 * 3600000, data: [] });
+  let pidio = false;
+  const fake2 = async (url) => ((pidio = pidio || String(url).includes("wikidata")), fake(url));
+  await L.buscarLogos(
+    new Request("https://x/api/buscar-logo?" + new URLSearchParams({ tipo: "equipo", q: "Real Zaragoza" })),
+    { store, fetchImpl: fake2 },
+  );
+  check("un resultado vacío se vuelve a consultar pasada 1 hora (antes eran 7 días)", pidio && !!viejo);
+  const e = await run({ tipo: "liga", q: "EFL Cup", pais: "Europa" });
+  check(
+    "EFL Cup se reconoce como copa inglesa y encuentra su logo",
+    e.options[0]?.name === "EFL Cup",
+    JSON.stringify(e),
+  );
+  const { ctx, page } = await open(baseDb());
+  const p = await page.evaluate(() => [
+    parsePlayerBet({ market: "Goleador en Cualq. Momen.", pick: "Sí" }, { home: "Barcelona", away: "Getafe" }),
+    parsePlayerBet({ market: "Anotará en Cualq. Momen.", pick: "Lamine Yamal" }, { home: "Barcelona", away: "Getafe" }),
+  ]);
+  check(
+    "«Cualq. Momen.» (cualquier momento) ya no sale como jugador; el nombre real sí",
+    p[0] === null && p[1]?.name === "Lamine Yamal",
+    JSON.stringify(p),
   );
   await ctx.close();
 }
