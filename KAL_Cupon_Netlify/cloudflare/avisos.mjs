@@ -76,6 +76,29 @@ export async function avisosHandler(request, store, send = sendWebPush) {
       const rec = await store.get(await subKey(body.endpoint));
       return reply(200, { historial: rec?.vivoHist || [] });
     }
+    // V109 · 🩺 Estado de los avisos de este teléfono: si el servidor lo tiene, cuántos partidos, el último envío y la
+    // última vuelta de la tarea programada (para saber si corre). «muerto»: Apple dijo que la suscripción ya no vale.
+    if (body.accion === "estado") {
+      if (typeof body.endpoint !== "string") return reply(400, { error: "Falta el teléfono." });
+      const k = await subKey(body.endpoint);
+      const rec = await store.get(k);
+      const muerto = await store.get("muerto/" + k.slice(4));
+      const vuelta = await store.get("config/vuelta");
+      const now = Date.now();
+      return reply(200, {
+        estado: true,
+        registrado: !!rec?.subscription,
+        muerto: !rec && !!muerto,
+        partidos: (rec?.matches || []).length,
+        enVivo: (rec?.matches || []).filter(
+          (m) => m.vivo && now >= m.kickoff && now <= m.kickoff + 210 * 60000,
+        ).length,
+        vivoActivo: !!rec?.vivoActivo,
+        ultimoEnvio: rec?.ultimoEnvio || null,
+        actualizado: rec?.updated || null,
+        vuelta: vuelta || null,
+      });
+    }
     if (body.accion === "borrar") {
       if (typeof body.endpoint === "string") await store.delete(await subKey(body.endpoint));
       return reply(200, { ok: true });
@@ -153,8 +176,10 @@ export async function avisosHandler(request, store, send = sendWebPush) {
         vivoActivo: body.vivo?.activo === true,
         vivoTipos,
         vivoHist: previous.vivoHist || [],
+        ...(previous.ultimoEnvio ? { ultimoEnvio: previous.ultimoEnvio } : {}),
         updated: now,
       });
+      await store.delete("muerto/" + key.slice(4)).catch(() => {});
       return reply(200, { ok: true, partidos: matches.length });
     }
     return reply(400, { error: "Acción no reconocida." });
@@ -169,12 +194,20 @@ export async function avisosHandler(request, store, send = sendWebPush) {
 // V82 · Antes se tomaban los primeros 8 en el orden guardado y los que ya estaban en juego (añadidos al final)
 // podían quedarse fuera. Ahora van primero los que están en juego; los que aún no empiezan y ya avisaron la
 // alineación esperan al pitido inicial.
-const VIVO_POR_VUELTA = 12;
+// V109 · Con la tarea cada minuto, el plan gratis da poco tiempo de CPU por vuelta (leer el resumen de ESPN de
+// muchos partidos a la vez podía cortarla y no salía ningún aviso). Ahora como máximo 4 por vuelta, primero los que
+// llevan más tiempo sin revisarse (vivoEstado.visto): con 8 partidos a la vez, cada uno se mira cada 2 minutos.
+const VIVO_POR_VUELTA = 4;
 function vivoPorRevisar(matches, now) {
   return (matches || [])
     .filter((m) => m.vivo && now >= m.kickoff - 90 * 60000 && now <= m.kickoff + 210 * 60000)
     .filter((m) => now >= m.kickoff || !m.vivoEstado?.alin)
-    .sort((a, b) => (now >= b.kickoff) - (now >= a.kickoff) || a.kickoff - b.kickoff)
+    .sort(
+      (a, b) =>
+        (now >= b.kickoff) - (now >= a.kickoff) ||
+        (a.vivoEstado?.visto || 0) - (b.vivoEstado?.visto || 0) ||
+        a.kickoff - b.kickoff,
+    )
     .slice(0, VIVO_POR_VUELTA);
 }
 export { vivoPorRevisar };
@@ -182,7 +215,18 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
   const keys = await store.list("sub/");
   let opts = null,
     enviados = 0,
-    revisados = 0;
+    revisados = 0,
+    fallidos = 0;
+  // Guarda cada resultado de envío en el teléfono (para 🩺 Estado de los avisos).
+  const anotar = (rec, r, titulo) => {
+    rec.ultimoEnvio = { at: now, r, titulo: String(titulo || "").slice(0, 80) };
+    if (r === "ok") enviados++;
+    else fallidos++;
+  };
+  const enterrar = async (key) => {
+    await store.delete(key);
+    await store.put("muerto/" + key.slice(4), now).catch(() => {});
+  };
   for (const key of keys) {
     const rec = await store.get(key);
     if (!rec?.subscription) {
@@ -229,7 +273,7 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
         }
         m[flag] = true;
         changed = true;
-        if (r === "ok") enviados++;
+        anotar(rec, r, payload.title);
       }
     }
     // Avisos durante el partido.
@@ -252,8 +296,12 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
         } catch {
           continue;
         }
-        if (!r.disponible) continue;
-        m.vivoEstado = r.nuevo;
+        if (!r.disponible) {
+          m.vivoEstado = { ...(m.vivoEstado || {}), visto: now };
+          changed = true;
+          continue;
+        }
+        m.vivoEstado = { ...r.nuevo, visto: now };
         changed = true;
         for (const [i, ev] of r.eventos.entries()) {
           // V107 · Si ya llegó «🔴 Empezó» por la hora, no se repite con el de ESPN.
@@ -274,7 +322,7 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
             gone = true;
             break;
           }
-          if (res === "ok") enviados++;
+          anotar(rec, res, ev.titulo);
           rec.vivoHist = [
             {
               tipo: ev.tipo,
@@ -287,9 +335,11 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
             ...(rec.vivoHist || []),
           ].slice(0, 30);
         }
+        // Si hubo avisos, se guarda ya: si la vuelta se corta después, no se repiten.
+        if (r.eventos.length) await store.put(key, rec);
       }
     if (gone) {
-      await store.delete(key);
+      await enterrar(key);
       continue;
     }
     const kept = (rec.matches || []).filter((m) => m.kickoff > now - 4 * 3600000);
@@ -299,5 +349,7 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
     }
     if (changed) await store.put(key, rec);
   }
-  return { telefonos: keys.length, enviados, revisados };
+  const res = { telefonos: keys.length, enviados, revisados, fallidos };
+  await store.put("config/vuelta", { at: now, ...res }).catch(() => {});
+  return res;
 }

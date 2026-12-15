@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "108");
+        localStorage.setItem("kal_version_vista", "109");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -11803,12 +11803,12 @@ section("65. V82 · Avisos en vivo: banco tras invertir local/visitante y priori
   const sinAlin = vivoPorRevisar(ms, now).map((m) => m.id);
   check(
     "los partidos en juego se revisan primero (caso real: Betis–Como quedaba fuera con 9 partidos)",
-    orden[0] === "slovan" && orden[1] === "betis" && orden.length === 11,
+    orden[0] === "slovan" && orden[1] === "betis" && orden.length === 4 /* V109: 4 por vuelta */,
     orden.join(),
   );
   check(
     "un partido que aún no empieza y ya avisó la alineación espera al pitido inicial",
-    !sinAlin.includes("luego0") && sinAlin.length === 10,
+    !sinAlin.includes("luego0") && sinAlin.length === 4,
     sinAlin.join(),
   );
 }
@@ -14500,6 +14500,159 @@ section("91. V108 · Cupón en vivo, 💰 cash out sugerido, entrada sin animaci
   const { ctx, page } = await open(baseDb());
   await page.waitForTimeout(300);
   check("la pantalla de entrada se quita sola, sin animación", (await page.$("#splash")) === null);
+  await ctx.close();
+}
+
+section(
+  "92. V109 · 🩺 Avisos que no llegaban: el teléfono se vuelve a registrar solo y el servidor dice cómo va",
+);
+{
+  const { avisosHandler, enviarAvisos, vivoPorRevisar } = await import(
+    path.join(ROOT, "cloudflare/avisos.mjs")
+  );
+  const mem = new Map();
+  const store = {
+    get: async (k) => (mem.has(k) ? structuredClone(mem.get(k)) : null),
+    put: async (k, v) => void mem.set(k, structuredClone(v)),
+    delete: async (k) => void mem.delete(k),
+    list: async (p) => [...mem.keys()].filter((x) => x.startsWith(p)),
+  };
+  let muere = true;
+  const fakeSend = async (s2) => (muere && s2.endpoint.includes("iphone") ? "gone" : "ok");
+  const call = async (body) =>
+    (
+      await avisosHandler(
+        new Request("https://kal.ejemplo.workers.dev/api/avisos", {
+          method: "POST",
+          body: JSON.stringify(body),
+        }),
+        store,
+        fakeSend,
+      )
+    ).json();
+  const sub = { endpoint: "https://web.push.apple.com/iphone1", keys: { p256dh: "a", auth: "b" } };
+  const now = Date.now();
+  await call({
+    accion: "guardar",
+    subscription: sub,
+    lead: 15,
+    matches: [
+      { id: "m1", title: "Barcelona vs Real Madrid", kickoff: new Date(now + 10 * 60000).toISOString() },
+    ],
+  });
+  const e1 = await call({ accion: "estado", endpoint: sub.endpoint });
+  await enviarAvisos(store, fakeSend, now);
+  const e2 = await call({ accion: "estado", endpoint: sub.endpoint });
+  check(
+    "estado: registrado con 1 partido; cuando Apple rechaza la suscripción queda «muerto» y se ve la última vuelta",
+    e1.estado === true &&
+      e1.registrado &&
+      e1.partidos === 1 &&
+      !e1.muerto &&
+      !e2.registrado &&
+      e2.muerto === true &&
+      e2.vuelta?.at === now &&
+      (await store.list("sub/")).length === 0,
+    JSON.stringify([e1, e2]),
+  );
+  muere = false;
+  await call({
+    accion: "guardar",
+    subscription: sub,
+    lead: 15,
+    matches: [
+      { id: "m1", title: "Barcelona vs Real Madrid", kickoff: new Date(now + 10 * 60000).toISOString() },
+    ],
+  });
+  const r = await enviarAvisos(store, fakeSend, now + 1000);
+  const e3 = await call({ accion: "estado", endpoint: sub.endpoint });
+  check(
+    "al volver a registrarse deja de estar «muerto» y guarda el último aviso enviado y aceptado",
+    e3.registrado &&
+      !e3.muerto &&
+      r.enviados === 1 &&
+      e3.ultimoEnvio?.r === "ok" &&
+      /Barcelona vs Real Madrid/.test(e3.ultimoEnvio.titulo),
+    JSON.stringify([r, e3]),
+  );
+  const t0 = Date.parse("2026-12-15T20:00:00Z");
+  const ms = Array.from({ length: 8 }, (_, i) => ({
+    id: "p" + i,
+    kickoff: t0 - 30 * 60000,
+    vivo: {},
+    vivoEstado: { visto: i < 4 ? t0 - 1000 : t0 - 61000 },
+  }));
+  const tanda = vivoPorRevisar(ms, t0).map((m) => m.id);
+  check(
+    "con 8 partidos a la vez revisa 4 por vuelta, primero los que llevan más sin revisarse (no se corta la vuelta)",
+    tanda.length === 4 && tanda.every((x) => ["p4", "p5", "p6", "p7"].includes(x)),
+    tanda.join(),
+  );
+}
+{
+  const { ctx, page } = await open(baseDb(), { init: "push" });
+  let estados = 0;
+  await page.route("**/api/avisos", async (route) => {
+    const req = route.request();
+    if (req.method() !== "POST") return route.continue();
+    const b = JSON.parse(req.postData() || "{}");
+    if (b.accion === "estado") {
+      estados++;
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(
+          estados === 1
+            ? { estado: true, registrado: false, muerto: true }
+            : {
+                estado: true,
+                registrado: true,
+                partidos: 2,
+                enVivo: 1,
+                vivoActivo: true,
+                vuelta: { at: Date.now() - 60000 },
+                ultimoEnvio: { at: Date.now() - 120000, r: "ok", titulo: "⚽ ¡GOL de Barcelona!" },
+              },
+        ),
+      });
+    }
+    return route.fulfill({ contentType: "application/json", body: '{"ok":true}' });
+  });
+  const r = await page.evaluate(async () => {
+    await Notification.requestPermission();
+    saveAlertCfg({ ...alertCfg(), enabled: true });
+    await syncAlerts(true);
+    const vieja = window.__sub;
+    vieja.unsubscribe = async () => ((window.__sub = null), true);
+    const s = await alSalud();
+    return { reparado: s.reparado, nueva: !!window.__sub && window.__sub !== vieja, texto: alSaludTexto(s) };
+  });
+  check(
+    "🩺 si Apple invalidó la suscripción, la app crea una nueva y vuelve a mandar tus partidos",
+    r.reparado === "nueva" && r.nueva,
+    JSON.stringify(r),
+  );
+  check(
+    "el estado se explica: registrado con 2 partidos, 1 en juego, revisión hace 1 min y el último aviso aceptado",
+    /suscripción nueva/.test(r.texto) &&
+      /registrado con 2 partido\(s\) · 1 en juego/.test(r.texto) &&
+      /revisó hace 1 min/.test(r.texto) &&
+      /GOL de Barcelona.*aceptó/.test(r.texto),
+    r.texto,
+  );
+  await page.evaluate(() => {
+    go("settings");
+    renderAlertsBox();
+  });
+  const ui = await page.evaluate(() => ({
+    boton: !!document.querySelector("#alertsBox [data-al-salud]"),
+    W: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+  }));
+  check(
+    "Ajustes → Avisos tiene «🩺 Revisar avisos» y nada se sale",
+    ui.boton && ui.W[0] <= ui.W[1],
+    JSON.stringify(ui),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }
 

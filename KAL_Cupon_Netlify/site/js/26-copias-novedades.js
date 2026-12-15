@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "108";
+const APP_VERSION = "109";
 const NOVEDADES = [
+  {
+    v: "109",
+    titulo: "🩺 Avisos que no llegaban",
+    items: [
+      "Si tu iPhone deja de aceptar las notificaciones de KAL (Apple invalida la suscripción a veces), la app ahora lo detecta al abrirla, crea una nueva y vuelve a mandar tus partidos al servidor. Antes se quedaba sin avisos sin decirte nada.",
+      "Ajustes → 🔔 Avisos → «🩺 Revisar avisos»: te dice si el servidor está revisando, cuántos partidos tiene de tu teléfono y cuál fue el último aviso enviado.",
+      "Con muchos partidos a la vez, el servidor ya no se corta por el límite del plan gratis: revisa hasta 4 por minuto, por turnos.",
+    ],
+  },
   {
     v: "108",
     titulo: "📊 Cupón en vivo y 💰 cash out sugerido",

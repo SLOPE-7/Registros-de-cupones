@@ -1228,3 +1228,13 @@ VERSIÓN 108 — CUPÓN EN VIVO, CASH OUT SUGERIDO, ENTRADA SIN ANIMACIÓN (site
 - Pantalla de entrada: index.html usa .splash.sp107 lisa (sin los 9 cuadros ni su precarga; fuera del SHELL del sw).
   hideSplash la quita en cuanto kalDbPending termina (tope 3 s), sin fundido. Las imágenes siguen en img/carga.
 - PLAYER_NOISE_WORDS: sustituto(s), anotará/anotarán (mercado «Sustituto anotará» de DoradoBet).
+
+VERSIÓN 109 — AVISOS QUE NO LLEGABAN (cloudflare/avisos.mjs, site/js/76-avisos-salud.js)
+- Causa probable: si Apple responde 404/410, enviarAvisos borraba sub/<hash> y la app seguía con la suscripción
+  vieja (getSubscription la devuelve) y kal_alerts_hash igual: nunca volvía a registrarse. Ahora se guarda
+  muerto/<hash> y la acción "estado" lo dice; la app hace unsubscribe + subscribe + guardar. "guardar" borra muerto/.
+- Tope de CPU del plan gratis (10 ms) con la tarea cada minuto: VIVO_POR_VUELTA 12 → 4, por turnos según
+  vivoEstado.visto; el registro se guarda tras cada partido con avisos (si la vuelta se corta no se repiten).
+- config/vuelta {at, telefonos, revisados, enviados, fallidos} al final de cada vuelta y rec.ultimoEnvio
+  {at, r, titulo}: «🩺 Revisar avisos» en Ajustes muestra si la tarea corre (⚠️ si pasaron más de 6 min) y el último
+  envío. La app lo revisa sola al abrir y al volver (cada 10 min como mucho).
