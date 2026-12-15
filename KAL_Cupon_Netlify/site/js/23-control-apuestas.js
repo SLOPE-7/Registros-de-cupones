@@ -462,7 +462,7 @@ function saveBankroll() {
 // ---------- Resumen de la semana (últimos 7 días) ----------
 function weekSummary(now = Date.now()) {
   const since = now - 7 * 86400000;
-  const when = (c) => Date.parse(c.updated || c.created) || 0;
+  const when = (c) => Date.parse(couponDecidedAt(c)) || 0;
   const items = db.coupons
     .map((c) => ({ c, r: calcCoupon(c) }))
     .filter((x) => x.r.status !== "pending" && when(x.c) >= since);

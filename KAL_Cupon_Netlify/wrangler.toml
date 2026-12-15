@@ -15,9 +15,10 @@ preview_urls = true
 directory = "./site"
 binding = "ASSETS"
 
-# Avisos de partidos: revisa cada 5 minutos si hay que enviar "Empieza en…" o "Empezó".
+# Avisos de partidos: revisa cada minuto (V107; antes cada 5) "Empieza en…", "Empezó" y el marcador en vivo
+# (goles, descanso, líneas). Con un solo usuario son pocas lecturas al día, dentro del plan gratis.
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["* * * * *"]
 
 # Almacenamiento de los avisos (incluido en el plan gratis, sin configuración).
 [[durable_objects.bindings]]

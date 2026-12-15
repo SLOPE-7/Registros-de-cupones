@@ -3,7 +3,7 @@
 // antes del inicio hasta 3 h 30 min después (máximo 6 a la vez, una sola consulta para todos). Avisos:
 //   📋 alineación confirmada · ⚠️ jugador de tu mercado fuera del once · 🟥 roja · ✅/❌ línea de tu mercado
 //   (goles, córners, tarjetas, remates…) · 📉 el partido va en contra de tu apuesta (desde el 60') · 🏁 resultado oficial.
-// V74: con las notificaciones activadas, los revisa el servidor cada 5 minutos aunque KAL esté cerrada (cloudflare/
+// V74: con las notificaciones activadas, los revisa el servidor cada minuto (V107; antes 5) aunque KAL esté cerrada (cloudflare/
 // avisos.mjs) y la app solo trae el historial. Se eligen en Ajustes → 🔔 Avisos. Lo ya avisado se recuerda (kal_alertas_estado) para no repetirlo, y todo queda en
 // un historial (kal_alertas_hist). No toca tus cupones ni tu progreso: solo avisa.
 "use strict";
@@ -18,6 +18,7 @@ const AL_TIPOS = [
   ["cambio", "🔁 Cambio de un jugador de tu mercado", "sale (y quién entra) o entra desde el banco"],
   ["punto", "🔥 A punto: a tu «Más de» le falta 1", "goles, córners, tarjetas, remates…"],
   ["linea", "✅ Línea de tu mercado alcanzada o pasada", "goles, córners, tarjetas, remates…"],
+  ["marcador", "⚽ Marcador en vivo: empezó, cada gol y descanso", "uno por partido que se va actualizando"],
   ["contra", "📉 El partido va en contra de tu apuesta", "desde el minuto 60"],
   ["oficial", "🏁 Resultado oficial", ""],
 ];
@@ -290,7 +291,8 @@ function alAvisar(nuevos) {
         nuevos.forEach((x) =>
           reg.showNotification(x.titulo, {
             body: x.texto,
-            tag: "kal-vivo-" + x.tipo + "-" + x.at,
+            tag: x.marcador ? "kal-marcador-" + (x.partido || "") : "kal-vivo-" + x.tipo + "-" + x.at,
+            renotify: true,
             data: { url: "/" },
           }),
         ),
@@ -359,7 +361,7 @@ function alVivoHtml() {
     <label class="check"><input type="checkbox" data-al-tipo="marcar"${t.marcar ? " checked" : ""}${t.activo ? "" : " disabled"}> <span>🏷️ Marcar solo mi mercado como ganado o perdido cuando ESPN confirme la línea<small class="muted al-nota">necesita el aviso de línea encendido; se puede deshacer</small></span></label>
     ${
       alPushActivo()
-        ? '<p class="notice ok">📲 Te llegan como notificación del teléfono aunque KAL esté cerrada: el servidor revisa tus partidos en juego cada 5 minutos.</p>'
+        ? '<p class="notice ok">📲 Te llegan como notificación del teléfono aunque KAL esté cerrada: el servidor revisa tus partidos en juego cada minuto.</p>'
         : '<p class="small muted">Funcionan mientras KAL está abierta (cada 2 minutos). Para recibirlos con KAL cerrada, activa arriba «🔔 Activar avisos en este teléfono».</p>'
     }
     <p class="small muted">Solo se revisan tus partidos con mercados pendientes, desde 90 min antes hasta el final. Si un dato no lo publica ESPN (por ejemplo, córners de una liga pequeña), ese aviso no se da.</p>

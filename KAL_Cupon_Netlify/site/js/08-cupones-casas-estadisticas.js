@@ -94,9 +94,13 @@ function renderCoupons() {
             '</span></div><div class="couponbody"><div class="saved-metrics"><span><small>Apostado</small><b>' +
             money(c.stake) +
             "</b></span><span><small>Cuota</small><b>" +
-            (c.odds || "—") +
-            "</b></span><span><small>Retorno bruto</small><b>" +
-            (r.net === null ? "—" : money(r.gross)) +
+            // V107 · Siempre con 2 decimales (antes «6» en vez de «6.00»).
+            (Number(c.odds) > 0 ? Number(c.odds).toFixed(2) : "—") +
+            "</b></span><span><small>" +
+            // V107 · Pendiente: lo que pagaría si gana (antes «—»).
+            (r.net === null ? "Si gana" : "Retorno bruto") +
+            "</small><b>" +
+            (r.net === null ? (Number(r.gross) > 0 ? money(r.gross) : "—") : money(r.gross)) +
             "</b></span><span><small>Resultado neto</small><b>" +
             (r.net === null ? "—" : money(r.net)) +
             '</b></span></div><div class="saved-fixtures">' +
@@ -382,7 +386,9 @@ function perfData() {
     lost = coupons.filter((x) => x.r.status === "lost").length;
   const seq = coupons
     .filter((x) => x.r.status === "won" || x.r.status === "lost")
-    .sort((a, b) => String(a.c.updated || a.c.created).localeCompare(String(b.c.updated || b.c.created)))
+    // V107 · Orden por cuándo se decidió el cupón (fecha y hora de su último partido), no por «updated»: cualquier
+    // edición o registro en el bank movía el cupón al final y la racha salía mal.
+    .sort((a, b) => couponDecidedAt(a.c).localeCompare(couponDecidedAt(b.c)))
     .map((x) => x.r.status);
   let best = 0,
     run = 0;

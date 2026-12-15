@@ -252,8 +252,19 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "106";
+const APP_VERSION = "107";
 const NOVEDADES = [
+  {
+    v: "107",
+    titulo: "⚽ Marcador en vivo en la pantalla de bloqueo",
+    items: [
+      "Notificaciones de tus partidos: empezó, cada gol (minuto, autor, penal o en propia, ⭐ si es tu jugador), descanso y final con cuántos de tus mercados se cumplieron.",
+      "Es una sola notificación por partido que se va actualizando: en la pantalla de bloqueo ves el marcador del momento.",
+      "El servidor revisa cada minuto (antes cada 5): los goles y las líneas te llegan casi al instante.",
+      "Arreglo: la racha, la gráfica de evolución, el objetivo del mes y el resumen semanal se desordenaban al editar un cupón viejo o registrarlo en el bank. Ahora usan la fecha del partido.",
+      "En Cupones: la cuota con 2 decimales y, si está pendiente, cuánto paga si gana.",
+    ],
+  },
   {
     v: "106",
     titulo: "🛡️ Escudos que no aparecían",

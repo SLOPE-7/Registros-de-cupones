@@ -22,6 +22,7 @@ export const TIPOS = [
   "punto",
   "linea",
   "completo",
+  "marcador",
   "oficial",
   "contra",
 ];
@@ -114,6 +115,9 @@ export function detectar(previo, d, p, tipos = {}) {
     cambios: Array.isArray(ant.cambios) ? [...ant.cambios] : [],
     punto: Array.isArray(ant.punto) ? [...ant.punto] : [],
     completos: Array.isArray(ant.completos) ? [...ant.completos] : [],
+    inicio: !!ant.inicio,
+    descanso: !!ant.descanso,
+    golesVistos: Array.isArray(ant.golesVistos) ? [...ant.golesVistos] : null,
   };
   const eventos = [];
   // Si la primera vez que se mira el partido ya terminó, solo se da el resultado (no una lluvia de avisos viejos).
@@ -264,10 +268,60 @@ export function detectar(previo, d, p, tipos = {}) {
       }
     }
   }
-  // Resultado oficial.
+  // V107 · ⚽ Marcador en vivo: empezó, cada gol (minuto y autor), descanso. Todos con la misma etiqueta por partido
+  // (marcador: true → tag kal-marcador-<id>): en la pantalla de bloqueo el nuevo reemplaza al anterior.
+  const golesLista = Array.isArray(d.goles) ? d.goles : [];
+  const claveGol = (g) => String(g.min || "") + "|" + String(g.jugador || "") + "|" + String(g.lado || "");
+  if (jugando) {
+    if (d.estado === "in" && !nuevo.inicio) {
+      nuevo.inicio = true;
+      // Solo si lo vemos empezar (hasta el 10' y sin goles); si KAL lo empieza a mirar ya avanzado, no se dice «empezó».
+      if ((minuto(d.detalle) || 0) <= 10 && !golesLista.length)
+        avisar(
+          "marcador",
+          `🟢 Empezó · ${nombre}`,
+          `${marcador} · ${(p.lineas || []).length} mercado(s) en juego`,
+          { marcador: true, inicio: true },
+        );
+    }
+    if (nuevo.golesVistos === null) {
+      // Primera vez que se mira con el partido en juego: los goles que ya había no se avisan (no una lluvia).
+      nuevo.golesVistos = golesLista.map(claveGol);
+    } else
+      for (const g of golesLista) {
+        const k = claveGol(g);
+        if (nuevo.golesVistos.includes(k)) continue;
+        nuevo.golesVistos.push(k);
+        const eq = g.lado === "home" ? p.home : g.lado === "away" ? p.away : "";
+        const mio =
+          g.jugador && (p.lineas || []).some((l) => l.jugador && mismoJugador(l.jugador, g.jugador));
+        avisar(
+          "marcador",
+          `⚽ ¡GOL${eq ? " de " + eq : ""}! ${marcador}`,
+          `${g.min ? g.min + " " : ""}${g.jugador || "Gol"}${g.penal ? " (penal)" : ""}${g.propia ? " (en propia)" : ""}${mio ? " · ⭐ tu jugador" : ""}`,
+          { marcador: true },
+        );
+      }
+    if (
+      d.estado === "in" &&
+      !nuevo.descanso &&
+      /^(HT|Half ?time|Descanso|Medio tiempo)/i.test(String(d.detalle || ""))
+    ) {
+      nuevo.descanso = true;
+      const vivas = (p.lineas || []).filter((l) => !nuevo.lin[l.id]).length;
+      avisar("marcador", `⏸️ Descanso · ${marcador}`, `${vivas} de tus mercados siguen en juego.`, {
+        marcador: true,
+      });
+    }
+  }
+  // Resultado oficial, con el resumen de tus mercados que ESPN pudo comprobar.
   if (d.final && !nuevo.fin) {
     nuevo.fin = true;
-    avisar("oficial", "🏁 Resultado oficial", marcador);
+    const lin = p.lineas || [];
+    const ok = lin.filter((l) => nuevo.lin[l.id] === "ok").length,
+      mal = lin.filter((l) => nuevo.lin[l.id] === "pasada").length;
+    const resumen = lin.length && (ok || mal) ? ` · Tus mercados: ${ok} ✅ · ${mal} ❌` : "";
+    avisar("oficial", "🏁 Resultado oficial", marcador + resumen, { marcador: true });
   }
   return { eventos, nuevo };
 }

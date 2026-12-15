@@ -410,7 +410,7 @@ function lossStreak() {
   const seq = db.coupons
     .map((c) => ({ c, s: calcCoupon(c).status }))
     .filter((x) => x.s === "won" || x.s === "lost")
-    .sort((a, b) => String(a.c.updated || a.c.created).localeCompare(String(b.c.updated || b.c.created)));
+    .sort((a, b) => couponDecidedAt(a.c).localeCompare(couponDecidedAt(b.c)));
   let n = 0;
   for (let i = seq.length - 1; i >= 0 && seq[i].s === "lost"; i--) n++;
   return n;

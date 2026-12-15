@@ -38,6 +38,19 @@ function pendingMarketCount() {
     );
   return keys.size;
 }
+// V107 · Cuándo se decidió un cupón: fecha y hora de su último partido («AAAA-MM-DDTHH:MM», hora local). Antes se usaba
+// «updated», que cambia con cualquier edición (o al registrarlo en el bank) y desordenaba rachas, gráficas y el mes.
+function couponDecidedAt(c) {
+  const fechas = (c?.fixtures || [])
+    .map((f) => {
+      const d = scheduleISO(f);
+      const h = String(f.time || "").match(/^(\d{1,2}):(\d{2})/);
+      return d ? d + "T" + (h ? h[1].padStart(2, "0") + ":" + h[2] : "23:59") : "";
+    })
+    .filter(Boolean)
+    .sort();
+  return fechas.at(-1) || String(c?.created || "");
+}
 function scheduleISO(f) {
   let x = String(f.dateISO || "");
   if (/^\d{4}-\d{2}-\d{2}$/.test(x)) return x;

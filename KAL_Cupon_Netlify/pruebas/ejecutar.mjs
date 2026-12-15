@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "106");
+        localStorage.setItem("kal_version_vista", "107");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -2247,7 +2247,7 @@ section("17. Control de apuestas: freno al guardar, banca y diario");
           id: "p" + i,
           home: "X" + i,
           away: "Y" + i,
-          date: "01/11/2026",
+          dateISO: isoDay(Date.now() - (5 - i) * 86400e3),
           time: "10:00",
           markets: [{ market: "1x2", pick: "1", odd: "2", settlement: "lost" }],
         },
@@ -2737,7 +2737,7 @@ section("20. Analista: mi semana, armar cupones y riesgo en la revisión");
         id: "w1",
         home: "Ajax",
         away: "PSV",
-        date: "09/11/2026",
+        dateISO: isoDay(Date.now() - 86400e3),
         time: "12:00",
         markets: [
           { market: "1x2", pick: "1", odd: "1.5", settlement: "won" },
@@ -2758,7 +2758,7 @@ section("20. Analista: mi semana, armar cupones y riesgo en la revisión");
       id: "w2" + k,
       home: "Ajax",
       away: "PSV" + (i ? i : ""),
-      date: "09/11/2026",
+      dateISO: isoDay(Date.now() - 2 * 86400e3),
       time: "12:00",
       markets: [{ market: "1x2", pick: "1", odd: "1.8", settlement: i === 4 ? "lost" : "won" }],
     })),
@@ -11158,7 +11158,7 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   }));
   check(
     "🔔 abre Ajustes con los avisos durante el partido (cada tipo se puede apagar), el historial y la nota de cuotas",
-    ui.tipos === 11 /* V95: + 🔥 A punto · V103: + ✅ completados */ &&
+    ui.tipos === 12 /* V95: + 🔥 A punto · V103: + ✅ completados · V107: + ⚽ marcador */ &&
       /Roja para Girona/.test(ui.txt) &&
       /Cambios de cuota: no hay una fuente gratis/.test(ui.txt) &&
       /Última revisión/.test(ui.txt) &&
@@ -11252,7 +11252,7 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   const txt74 = await pg.$eval("#alVivo", (e) => e.innerText.replace(/\s+/g, " "));
   check(
     "V74 · Ajustes dice que llegan como notificación aunque KAL esté cerrada",
-    /aunque KAL esté cerrada: el servidor revisa tus partidos en juego cada 5 minutos/.test(txt74),
+    /aunque KAL esté cerrada: el servidor revisa tus partidos en juego cada minuto/.test(txt74),
     txt74.slice(0, 300),
   );
   check("V74 · sin errores", !pg.errors.length, pg.errors.join(" | "));
@@ -14169,6 +14169,131 @@ section("88. V106 · Si el servidor está bloqueado, el teléfono busca el escud
       !r.otro.length &&
       pedidas.some((u) => u.includes("search_all_leagues.php?c=England")),
     JSON.stringify(r),
+  );
+  await ctx.close();
+}
+
+section("89. V107 · ⚽ Marcador en vivo por notificación (empezó, goles, descanso, final)");
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  const p = {
+    id: "m1",
+    home: "Barcelona",
+    away: "Real Madrid",
+    apuesta: null,
+    lineas: [
+      { id: "g", texto: "Más de 1.5 goles", cat: "goles", dir: "over", line: 1.5 },
+      {
+        id: "j",
+        texto: "Lewandowski marca",
+        cat: "jugador",
+        dir: "over",
+        line: 0,
+        jugador: "Robert Lewandowski",
+      },
+    ],
+  };
+  const d = (estado, detalle, gh, ga, goles = []) => ({
+    estado,
+    final: estado === "post",
+    detalle,
+    local: { goles: gh, corners: null, amarillas: 0, rojas: 0 },
+    visitante: { goles: ga, corners: null, amarillas: 0, rojas: 0 },
+    jugadores: [],
+    banco: [],
+    goles,
+  });
+  const g1 = { min: "23'", jugador: "Robert Lewandowski", lado: "home" },
+    g2 = { min: "51'", jugador: "Kylian Mbappé", lado: "away", penal: true };
+  const r0 = V.detectar({ alin: true }, d("pre", "", null, null), p, {});
+  const r1 = V.detectar(r0.nuevo, d("in", "2'", 0, 0), p, {});
+  const r2 = V.detectar(r1.nuevo, d("in", "24'", 1, 0, [g1]), p, {});
+  const r3 = V.detectar(r2.nuevo, d("in", "HT", 1, 0, [g1]), p, {});
+  const r4 = V.detectar(r3.nuevo, d("in", "52'", 1, 1, [g1, g2]), p, {});
+  const r5 = V.detectar(r4.nuevo, d("post", "FT", 1, 1, [g1, g2]), p, {});
+  const m = (r) => r.eventos.filter((e) => e.marcador);
+  check(
+    "empezó → gol (con autor, ⭐ si es tu jugador) → descanso → gol de penal → final con tus mercados, cada uno una vez",
+    /Empezó · Barcelona vs Real Madrid/.test(m(r1)[0]?.titulo) &&
+      m(r2).length === 1 &&
+      /GOL de Barcelona! Barcelona 1-0 Real Madrid/.test(m(r2)[0].titulo) &&
+      /23' Robert Lewandowski · ⭐ tu jugador/.test(m(r2)[0].texto) &&
+      /Descanso · Barcelona 1-0 Real Madrid/.test(m(r3)[0]?.titulo) &&
+      m(r4).length === 1 &&
+      /GOL de Real Madrid/.test(m(r4)[0].titulo) &&
+      /\(penal\)/.test(m(r4)[0].texto) &&
+      /Resultado oficial/.test(m(r5)[0]?.titulo) &&
+      /Tus mercados: 1 ✅ · 0 ❌/.test(m(r5)[0].texto) &&
+      V.TIPOS.includes("marcador"),
+    JSON.stringify([r1, r2, r3, r4, r5].map((r) => r.eventos.map((e) => e.titulo + " | " + e.texto))),
+  );
+  const tarde = V.detectar({ alin: true }, d("in", "70'", 2, 0, [g1, { ...g1, min: "60'" }]), p, {});
+  const off = V.detectar(r1.nuevo, d("in", "24'", 1, 0, [g1]), p, { marcador: false });
+  check(
+    "si KAL empieza a mirar con el partido avanzado no avisa los goles viejos ni «empezó»; se puede apagar",
+    !m(tarde).length && !off.eventos.some((e) => e.tipo === "marcador"),
+    JSON.stringify(tarde.eventos),
+  );
+  const src = fs.readFileSync(path.join(ROOT, "cloudflare/avisos.mjs"), "utf8");
+  check(
+    "en el teléfono el marcador usa una sola etiqueta por partido (el nuevo reemplaza al anterior en la pantalla de bloqueo)",
+    /ev\.marcador \? `kal-marcador-\$\{m\.id\}`/.test(src),
+  );
+}
+
+section("90. V107 · La racha y las gráficas no cambian al editar un cupón viejo; tarjeta «Si gana»");
+{
+  const db0 = { ...baseDb(), coupons: [] };
+  const cup = (id, st, dias, editadoHace) => ({
+    id,
+    name: id,
+    created: new Date(Date.now() - dias * 86400e3).toISOString(),
+    updated: new Date(Date.now() - editadoHace * 86400e3).toISOString(),
+    houseId: "h1",
+    type: "simple",
+    stake: 10,
+    odds: 2,
+    payout: 20,
+    fixtures: [
+      {
+        id: "f" + id,
+        home: "H" + id,
+        away: "A" + id,
+        dateISO: isoDay(Date.now() - dias * 86400e3),
+        time: "12:00",
+        markets: [{ market: "1x2", pick: "1", odd: "2", settlement: st }],
+      },
+    ],
+  });
+  // El más viejo (perdido) se editó hoy: antes pasaba al final y la racha decía «1 perdido».
+  db0.coupons.push(cup("VIEJO", "lost", 10, 0), cup("G1", "won", 3, 3), cup("G2", "won", 2, 2));
+  db0.coupons.push({ ...cup("PEND", "pending", -1, 0), odds: 6, stake: 50, payout: 300 });
+  const { ctx, page } = await open(db0);
+  const r = await page.evaluate(() => {
+    return {
+      racha: v65Streak(db.coupons),
+      perd: lossStreak(),
+      linea: settledTimeline(db.coupons)
+        .map((x) => x.label)
+        .join(),
+    };
+  });
+  await page.evaluate(() => go("saved"));
+  await page.waitForTimeout(400);
+  r.tarjeta = await page.evaluate(() =>
+    [...document.querySelectorAll(".saved-coupon")]
+      .map((x) => x.dataset.couponId + ": " + x.querySelector(".saved-metrics")?.innerText.replace(/\s+/g, " "))
+      .join(" | "),
+  );
+  check(
+    "racha actual 2 ganados (no «1 perdido» por haber editado el viejo); la gráfica sigue el orden de los partidos",
+    r.racha.n === 2 && r.racha.type === "won" && r.perd === 0 && r.linea === "VIEJO,G1,G2",
+    JSON.stringify(r),
+  );
+  check(
+    "la tarjeta de un cupón pendiente muestra la cuota con 2 decimales y cuánto paga si gana",
+    /Cuota 6\.00/.test(r.tarjeta) && /Si gana L ?300\.00/.test(r.tarjeta),
+    r.tarjeta,
   );
   await ctx.close();
 }

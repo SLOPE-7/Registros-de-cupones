@@ -80,7 +80,8 @@ const V65_PERIODS = [
 const v65Period = () => v65Store.get("kal_periodo_v65", "all");
 function v65InPeriod(c, p = v65Period()) {
   if (p === "all") return true;
-  const t = Date.parse(c.updated || c.created) || 0;
+  // V107 · Por cuándo apostaste (igual que «Este mes»); antes por la última edición del cupón.
+  const t = Date.parse(c.created) || 0;
   if (p === "month") return String(c.created || "").slice(0, 7) === monthKey();
   return t >= Date.now() - Number(p) * 86400000;
 }
@@ -106,7 +107,7 @@ function v65Streak(coupons) {
   const seq = coupons
     .map((c) => ({ c, s: calcCoupon(c).status }))
     .filter((x) => x.s === "won" || x.s === "lost")
-    .sort((a, b) => String(a.c.updated || a.c.created).localeCompare(String(b.c.updated || b.c.created)));
+    .sort((a, b) => couponDecidedAt(a.c).localeCompare(couponDecidedAt(b.c)));
   let n = 0;
   const type = seq.length ? seq[seq.length - 1].s : "";
   for (let i = seq.length - 1; i >= 0 && seq[i].s === type; i--) n++;

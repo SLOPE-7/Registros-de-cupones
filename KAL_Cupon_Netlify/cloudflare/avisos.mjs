@@ -163,7 +163,7 @@ export async function avisosHandler(request, store, send = sendWebPush) {
   }
 }
 
-// Tarea programada (cada 5 minutos): envía "Empieza en N min" y "Empezó", y limpia lo viejo.
+// Tarea programada (cada minuto desde la V107): envía "Empieza en N min" y "Empezó", y limpia lo viejo.
 // V74 · Además, con vivoActivo, revisa en ESPN los partidos en juego (máximo VIVO_POR_VUELTA por vuelta) y manda
 // los avisos de /api/vivo (alineación, roja, línea, en contra, resultado). Un error de ESPN no frena lo demás.
 // V82 · Antes se tomaban los primeros 8 en el orden guardado y los que ya estaban en juego (añadidos al final)
@@ -215,7 +215,8 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
           {
             title: "🔴 Empezó: " + m.title,
             body: "Ya está en juego" + (m.body ? "\n" + m.body : ""),
-            tag: "kal-" + m.id,
+            // V107 · Misma etiqueta que el marcador en vivo: los goles reemplazan este aviso.
+            tag: "kal-marcador-" + m.id,
             url: "/?vista=calendar",
           },
         ]);
@@ -255,13 +256,16 @@ export async function enviarAvisos(store, send = sendWebPush, now = Date.now(), 
         m.vivoEstado = r.nuevo;
         changed = true;
         for (const [i, ev] of r.eventos.entries()) {
+          // V107 · Si ya llegó «🔴 Empezó» por la hora, no se repite con el de ESPN.
+          if (ev.inicio && m.startSent) continue;
           opts = opts || (await pushOptions(store));
           const res = await send(
             rec.subscription,
             {
               title: ev.titulo,
               body: ev.texto,
-              tag: `kal-vivo-${m.id}-${ev.tipo}-${now}-${i}`,
+              // V107 · El marcador (empezó, goles, descanso, final) usa una etiqueta por partido: se reemplaza.
+              tag: ev.marcador ? `kal-marcador-${m.id}` : `kal-vivo-${m.id}-${ev.tipo}-${now}-${i}`,
               url: "/?vista=calendar",
             },
             opts,

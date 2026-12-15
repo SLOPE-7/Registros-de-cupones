@@ -170,14 +170,12 @@ function youVsAiSeries() {
   let mine = 0;
   db.coupons
     .map((c) => ({ c, r: calcCoupon(c) }))
-    .filter(
-      (x) => x.r.net !== null && x.r.status !== "pending" && String(x.c.updated || x.c.created) >= start,
-    )
-    .sort((a, b) => String(a.c.updated || a.c.created).localeCompare(String(b.c.updated || b.c.created)))
+    .filter((x) => x.r.net !== null && x.r.status !== "pending" && couponDecidedAt(x.c) >= start)
+    .sort((a, b) => couponDecidedAt(a.c).localeCompare(couponDecidedAt(b.c)))
     .forEach((x) => {
       mine += Number(x.r.net) || 0;
       you.push({
-        t: Date.parse(x.c.updated || x.c.created),
+        t: Date.parse(couponDecidedAt(x.c)),
         v: Math.round(mine * 100) / 100,
         label: x.c.name,
       });

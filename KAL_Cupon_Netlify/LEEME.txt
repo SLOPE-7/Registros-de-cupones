@@ -1203,3 +1203,15 @@ VERSIÓN 106 — ESCUDOS QUE NO APARECÍAN (servidor/buscar-logos.mjs, servidor/
   directo (CORS *): searchteams.php (nombre y sin siglas) y search_all_leagues.php (país por el nombre de la
   competición o por el país de la ficha), filtrando por coincidencia de palabras. getJson envía User-Agent y el
   error de /api/buscar-logo dice qué fuente falló y con qué código.
+
+VERSIÓN 107 — MARCADOR EN VIVO Y FECHAS (servidor/vivo.mjs, cloudflare/avisos.mjs, wrangler.toml, 03, 08, 14, 22, 23,
+41, 43, 55, 62)
+- Tipo de aviso "marcador": empezó (si se ve hasta el 10' y sin goles), cada gol de d.goles (clave min|jugador|lado;
+  la primera vez en juego solo se recuerdan), descanso (detalle HT) y el oficial con «Tus mercados: N ✅ · M ❌».
+  Llevan marcador: true → tag kal-marcador-<id> (push y local): se reemplazan en la pantalla de bloqueo. «🔴 Empezó»
+  por la hora usa la misma etiqueta y el empezó de ESPN no se repite si ya salió (ev.inicio && m.startSent).
+- Cron cada minuto ("* * * * *").
+- couponDecidedAt(c) (03): fecha y hora del último partido. Reemplaza «updated || created» en rachas (08, 14, 55),
+  línea de tiempo (41), resumen semanal (23), analista (22) y objetivo del mes (43). Periodo de días en Inicio (55)
+  por created, igual que «Este mes».
+- Tarjeta de cupón: cuota toFixed(2); pendiente → «Si gana» con el retorno.

@@ -404,14 +404,14 @@ function settledTimeline(coupons) {
   const rows = coupons
     .map((c) => ({ c, r: calcCoupon(c) }))
     .filter((x) => x.r.net !== null && x.r.status !== "pending")
-    .sort((a, b) => String(a.c.updated || a.c.created).localeCompare(String(b.c.updated || b.c.created)));
+    .sort((a, b) => couponDecidedAt(a.c).localeCompare(couponDecidedAt(b.c)));
   let run = 0;
   return rows.map((x) => {
     run += Number(x.r.net) || 0;
     return {
       v: Math.round(run * 100) / 100,
       delta: Number(x.r.net) || 0,
-      date: x.c.updated || x.c.created,
+      date: couponDecidedAt(x.c),
       label: x.c.name || "Cupón",
     };
   });
@@ -423,9 +423,7 @@ function overallKpis() {
     stake = settled.reduce((s, x) => s + (Number(x.c.stake) || 0), 0),
     net = settled.reduce((s, x) => s + (Number(x.r.net) || 0), 0),
     won = done.filter((x) => x.r.status === "won").length;
-  const seq = done.sort((a, b) =>
-    String(a.c.updated || a.c.created).localeCompare(String(b.c.updated || b.c.created)),
-  );
+  const seq = done.sort((a, b) => couponDecidedAt(a.c).localeCompare(couponDecidedAt(b.c)));
   let streak = 0,
     type = seq.length ? seq[seq.length - 1].r.status : "";
   for (let i = seq.length - 1; i >= 0 && seq[i].r.status === type; i--) streak++;

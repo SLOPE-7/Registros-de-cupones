@@ -105,7 +105,7 @@ function analystHistoryPayload() {
   });
   const recent = p.coupons
     .filter((x) => x.r.status !== "pending")
-    .sort((a, b) => String(b.c.updated || b.c.created).localeCompare(String(a.c.updated || a.c.created)))
+    .sort((a, b) => couponDecidedAt(b.c).localeCompare(couponDecidedAt(a.c)))
     .slice(0, 25)
     .map(({ c, r }) => ({
       fecha: String(c.created || "").slice(0, 10),
