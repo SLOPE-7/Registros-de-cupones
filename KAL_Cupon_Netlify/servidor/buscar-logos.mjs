@@ -21,9 +21,11 @@ const reply = (status, body) =>
   });
 
 async function getJson(fetchImpl, url, init = {}, ms = 9000) {
-  const r = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(ms) });
+  // V106 · Siempre con identificación de la app: algunas fuentes rechazan peticiones sin User-Agent.
+  const headers = { "user-agent": UA, accept: "application/json", ...(init.headers || {}) };
+  const r = await fetchImpl(url, { ...init, headers, signal: AbortSignal.timeout(ms) });
   if (!r.ok) {
-    const e = new Error("HTTP " + r.status);
+    const e = new Error(new URL(url).hostname + " HTTP " + r.status);
     e.status = r.status;
     throw e;
   }
@@ -142,7 +144,8 @@ async function fromWikidata(fetchImpl, terms, tipo) {
       );
   const r = await Promise.allSettled(searches);
   // Si no respondió ninguna búsqueda, es un fallo (no «sin resultados»): no se guarda en caché.
-  if (r.length && r.every((x) => x.status === "rejected")) throw Error("Wikidata no respondió.");
+  if (r.length && r.every((x) => x.status === "rejected"))
+    throw Error("Wikidata no respondió (" + (r[0].reason?.message || "") + ").");
   if (!ids.size) return [];
   const d = await getJson(
     fetchImpl,
@@ -229,7 +232,8 @@ async function fromTheSportsDb(fetchImpl, key, tipo, terms, countryEn) {
     const res = await Promise.allSettled(
       terms.map((t) => getJson(fetchImpl, base + "/searchteams.php?t=" + encodeURIComponent(t))),
     );
-    if (res.length && res.every((x) => x.status === "rejected")) throw Error("TheSportsDB no respondió.");
+    if (res.length && res.every((x) => x.status === "rejected"))
+      throw Error("TheSportsDB no respondió (" + (res[0].reason?.message || "") + ").");
     const rows = res.flatMap((x) => (x.status === "fulfilled" ? x.value.teams || [] : []));
     return rows
       .filter((x) => !x.strSport || x.strSport === "Soccer")
@@ -353,6 +357,8 @@ export async function buscarLogos(
     }));
   return reply(200, {
     options,
-    ...(options.length || !errors.length ? {} : { error: "Las fuentes no respondieron." }),
+    ...(options.length || !errors.length
+      ? {}
+      : { error: "Las fuentes no respondieron: " + errors.filter(Boolean).join(" · ").slice(0, 300) }),
   });
 }
