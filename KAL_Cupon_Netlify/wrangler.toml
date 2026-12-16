@@ -17,6 +17,11 @@ binding = "ASSETS"
 
 # Avisos de partidos: revisa cada minuto (V107; antes cada 5) "Empieza en…", "Empezó" y el marcador en vivo
 # (goles, descanso, líneas). Con un solo usuario son pocas lecturas al día, dentro del plan gratis.
+# V112 · Workers Paid ($5/mes, activado el 16-12-2026): dos vueltas por minuto (0 s y 30 s) y hasta 20 partidos
+# en vivo por vuelta. Quitar esta variable vuelve al modo del plan gratis (una vuelta, 4 partidos).
+[vars]
+KAL_PLAN = "pago"
+
 [triggers]
 crons = ["* * * * *"]
 

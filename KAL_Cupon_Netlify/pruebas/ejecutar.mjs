@@ -14871,6 +14871,11 @@ section("93. V110 · 🏆 Cuál ganaste y el bank al día (respetando tu ajuste 
     "con KAL_PLAN = «pago»: dos vueltas por minuto y hasta 20 partidos (en gratis, 1 vuelta y 4)",
     /env\.KAL_PLAN === "pago"/.test(src) && /porVuelta: pago \? 20 : 4/.test(src) && /30000/.test(src),
   );
+  const toml = fs.readFileSync(path.join(ROOT, "wrangler.toml"), "utf8");
+  check(
+    "V112 · wrangler.toml activa el modo del plan de pago (KAL_PLAN = «pago») y conserva el cron de cada minuto",
+    /\[vars\]\s*\nKAL_PLAN = "pago"/.test(toml) && toml.includes('crons = ["* * * * *"]'),
+  );
   const html = fs.readFileSync(path.join(SITE, "index.html"), "utf8"),
     sw = fs.readFileSync(path.join(SITE, "sw.js"), "utf8");
   check(
