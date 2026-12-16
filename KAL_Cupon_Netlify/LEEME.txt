@@ -1251,3 +1251,12 @@ cloudflare/worker.mjs)
   al completar un grupo con ultimo → «🏆 ¡Cupón ganado!» (clave gan|<id>, la app no lo repite).
 - Goles con «Tus mercados: N ✅ · M en juego». vivoPorRevisar omite partidos con vivoEstado.fin.
 - KAL_PLAN = "pago" (variable del Worker): dos vueltas por minuto (0 y 30 s) y 20 partidos por vuelta.
+
+VERSIÓN 111 — EQUIPOS FEMENINOS (site/js/78-femenino.js, cloudflare/datos-partido.mjs, servidor/nombres.mjs)
+- La casa escribe «Barcelona (F)»: la clave del catálogo era «team:barcelona f», distinta del club. femBase() quita
+  (F)/(W)/Women/Femenino; applySavedCrests y collectLogoTeams usan el escudo y el país del club si el femenino no
+  tiene propios (solo rellena escudos vacíos, como el catálogo).
+- ESPN (soccer/all trae la Champions femenina con los nombres del club): NOISE incluye f, w, women, femenino…;
+  TOKEN_ALIASES viena→vienna, lyonnes/lyonnais→lyon, ol→olympique, goteborg→gothenburg; TEAM_ALIASES
+  «oud he(u)verlee leuven» → «oh leuven». Comprobado con los 6 partidos del 16-12-2026.
+- Límite: si el club masculino y el femenino juegan el mismo día, ESPN puede devolver cualquiera de los dos.

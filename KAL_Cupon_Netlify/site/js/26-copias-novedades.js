@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "110";
+const APP_VERSION = "111";
 const NOVEDADES = [
+  {
+    v: "111",
+    titulo: "⚽ Equipos femeninos",
+    items: [
+      "«Barcelona (F)», «Chelsea (F)», «Bayern Munich (F)»… ya muestran el escudo y el país del club (antes salían sin escudo y «País no especificado»). Si le pones uno propio, ese manda.",
+      "Marcador en vivo y avisos para partidos femeninos: ESPN ahora encuentra «Olympique Lyon (F)» (OL Lyonnes), «Oud-Heuverlee Leuven (F)» (OH Leuven) y «Austria Viena (F)».",
+    ],
+  },
   {
     v: "110",
     titulo: "🏆 Cuál ganaste y el bank al día",

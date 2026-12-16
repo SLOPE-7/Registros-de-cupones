@@ -202,6 +202,9 @@ export const TEAM_ALIASES = {
   "sparta praga": "sparta prague",
   "dinamo de zagreb": "dinamo zagreb",
   "estrella roja de belgrado": "crvena zvezda",
+  // V111 · La casa escribe mal «Oud-Heverlee»; ESPN lo llama «OH Leuven».
+  "oud heuverlee leuven": "oh leuven",
+  "oud heverlee leuven": "oh leuven",
 };
 export function teamAlias(q) {
   const n = norm(q);

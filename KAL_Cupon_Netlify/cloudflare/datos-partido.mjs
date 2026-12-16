@@ -91,6 +91,16 @@ const NOISE = new Set([
   "1909",
   "1910",
   "calcio",
+  // V111 · Equipos femeninos: la casa escribe «Barcelona (F)»; ESPN, «Barcelona».
+  "f",
+  "w",
+  "women",
+  "womens",
+  "femenino",
+  "femenina",
+  "femenil",
+  "fem",
+  "ladies",
 ]);
 // Palabras que la casa escribe en inglés y football-data.org en el idioma del club.
 const TOKEN_ALIASES = {
@@ -110,6 +120,14 @@ const TOKEN_ALIASES = {
   milano: "milan",
   copenhague: "kobenhavn",
   copenhagen: "kobenhavn",
+  // V111 · «Austria Viena», «OL Lyonnes» (ESPN, el Lyon femenino), «Olympique Lyonnais».
+  viena: "vienna",
+  wien: "vienna",
+  lyonnes: "lyon",
+  lyonnais: "lyon",
+  ol: "olympique",
+  goteborg: "gothenburg",
+  goeteborg: "gothenburg",
 };
 // Letras que NFD no separa (antes «København» quedaba «k benhavn»).
 const LETRAS = {
@@ -139,7 +157,8 @@ const limpiar = (v) =>
     .replace(/\s+/g, " ")
     .trim();
 export function normTeam(v) {
-  let s = limpiar(v);
+  // V111 · «Oud-Heuverlee Leuven (F)»: sin la marca de femenino para encontrarlo en los diccionarios.
+  let s = limpiar(v).replace(/ (?:f|w|women|womens|femenino|femenina|femenil|fem|ladies)$/, "");
   // Diccionario propio y el de la búsqueda de escudos (Colonia, Maguncia, Friburgo, nombres en inglés…).
   const alias = ALIASES[s] || TEAM_ALIASES[s];
   if (alias) s = limpiar(alias);

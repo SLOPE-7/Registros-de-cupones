@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "110");
+        localStorage.setItem("kal_version_vista", "111");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -14876,6 +14876,86 @@ section("93. V110 · 🏆 Cuál ganaste y el bank al día (respetando tu ajuste 
   check(
     "77-cobros-claros.js se carga y queda para usar sin conexión",
     html.includes('src="js/77-cobros-claros.js"') && sw.includes("'/js/77-cobros-claros.js'"),
+  );
+}
+
+section("94. V111 · Equipos femeninos: escudo y país del club, y ESPN los encuentra");
+{
+  const db0 = { ...baseDb(), coupons: [] };
+  db0.coupons.push({
+    id: "FEM",
+    name: "Champions femenina",
+    created: new Date().toISOString(),
+    houseId: "",
+    type: "simple",
+    stake: 10,
+    odds: 2,
+    payout: 20,
+    fixtures: [
+      {
+        id: "ff",
+        home: "Bayern Munich (F)",
+        away: "Barcelona (F)",
+        competition: "UEFA Liga de Campeones Femenina",
+        dateISO: isoDay(Date.now()),
+        time: "12:00",
+        markets: [{ market: "1x2", pick: "2", odd: "2", settlement: "pending" }],
+      },
+    ],
+  });
+  const { ctx, page } = await open(db0);
+  const r = await page.evaluate(() => {
+    const dir = readCrestDirectory();
+    dir["team:barcelona"] = { name: "Barcelona", url: "https://img.example/barca.png", country: "España" };
+    localStorage.setItem("kal_saved_crest_directory_v1", JSON.stringify(dir));
+    const lista = collectLogoTeams();
+    const b = lista.find((t) => t.key === "team:barcelona f"),
+      y = lista.find((t) => t.key === "team:bayern munich f");
+    const f = applySavedCrests({ home: "Bayern Munich (F)", away: "Barcelona (F)", competition: "x" });
+    return {
+      b: b && { url: b.url, country: b.country, name: b.name },
+      y: y && { url: y.url },
+      awayCrest: f.awayCrest,
+      country: f.country,
+      base: [
+        femBase("Chelsea (F)"),
+        femBase("Roma Femenino"),
+        femBase("Nacional (URU)"),
+        femBase("Barcelona"),
+      ],
+    };
+  });
+  check(
+    "«Barcelona (F)» usa el escudo y el país del club; «Bayern Munich (F)» sigue en «Faltan» si el club no tiene escudo",
+    r.b?.url === "https://img.example/barca.png" &&
+      r.b.country === "España" &&
+      r.b.name === "Barcelona" &&
+      !r.y?.url &&
+      r.awayCrest === "https://img.example/barca.png" &&
+      r.country === "España",
+    JSON.stringify(r),
+  );
+  check(
+    "solo los nombres femeninos: «Nacional (URU)» y «Barcelona» no cambian",
+    r.base[0] === "Chelsea" && r.base[1] === "Roma" && r.base[2] === null && r.base[3] === null,
+    JSON.stringify(r.base),
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+{
+  const { nameScore } = await import(path.join(ROOT, "cloudflare/datos-partido.mjs"));
+  const sc = [
+    nameScore("Barcelona (F)", { name: "Barcelona" }),
+    nameScore("Olympique Lyon (F)", { name: "OL Lyonnes" }),
+    nameScore("Austria Viena (F)", { name: "Austria Vienna" }),
+    nameScore("Oud-Heuverlee Leuven (F)", { name: "OH Leuven" }),
+    nameScore("Lyon", { name: "Lyon" }),
+  ];
+  check(
+    "ESPN encuentra los femeninos: «Barcelona (F)», «Olympique Lyon (F)» (OL Lyonnes), «Austria Viena (F)», «Oud-Heuverlee Leuven (F)»",
+    sc[0] === 1 && sc[1] >= 0.5 && sc[2] === 1 && sc[3] >= 0.5 && sc[4] === 1,
+    JSON.stringify(sc),
   );
 }
 
