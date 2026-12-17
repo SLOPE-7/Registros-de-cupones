@@ -553,7 +553,9 @@ function v65MarketKpis() {
     // V108 · Sin animación: la pantalla lisa se quita en cuanto tus datos están listos, sin esperas ni fundidos.
     if (sp?.classList.contains("sp107")) {
       const ya = () => {
-        if (typeof kalDbPending !== "undefined" && kalDbPending && performance.now() - t0 < 3000)
+        // V112c · Hasta 12 s (antes 3): en el iPhone tus cupones del almacenamiento grande pueden tardar más y se
+        // veía Inicio en 0 un momento antes de que llegaran.
+        if (typeof kalDbPending !== "undefined" && kalDbPending && performance.now() - t0 < 12000)
           return setTimeout(ya, 60);
         fuera = true;
         $("splash")?.remove();

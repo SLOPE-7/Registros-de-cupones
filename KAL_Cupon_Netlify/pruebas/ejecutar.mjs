@@ -15316,6 +15316,14 @@ section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador
       /postMessage\(\{ kal: 'push', data \}\)/.test(sw) &&
       /nombre === "widget"\) return widgetHandler/.test(worker),
   );
+  const js55 = fs.readFileSync(path.join(SITE, "js/55-diseno-v65.js"), "utf8"),
+    css = fs.readFileSync(path.join(SITE, "css/24-diseno-v65.css"), "utf8");
+  check(
+    "V112c · la entrada espera a tus cupones hasta 12 s (antes 3: se veía Inicio en 0) y dice «Cargando tus cupones…»",
+    /kalDbPending && performance\.now\(\) - t0 < 12000/.test(js55) &&
+      /\.splash\.sp107 \{[^}]*kal-splash-safety 0\.01s linear 12s/.test(css) &&
+      css.includes("Cargando tus cupones…"),
+  );
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------

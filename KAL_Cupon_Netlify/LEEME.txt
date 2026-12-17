@@ -1277,3 +1277,5 @@ cloudflare/worker.mjs, wrangler.toml, site/sw.js)
 - V112b: en la pantalla de bloqueo solo texto (los emojis salían como manchas en un solo tono); sin w.url (abría
   Safari, que no tiene los datos de la app instalada); wgCupones solo manda cupones con un partido pendiente entre
   hace 4 h y dentro de 24 h (o los 3 próximos): los viejos sin decidir salían como «0/52».
+- V112c: con los datos en IndexedDB la entrada se quitaba a los 3 s aunque no hubieran llegado (Inicio en 0 un
+  momento). Ahora espera hasta 12 s (JS y la animación de seguridad del CSS) y muestra «Cargando tus cupones…».
