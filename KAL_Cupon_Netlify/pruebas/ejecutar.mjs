@@ -15129,6 +15129,28 @@ section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador
       },
     ],
   });
+  // Un cupón viejo que quedó sin decidir no debe salir en el widget de hoy.
+  db0.coupons.push({
+    id: "WGV",
+    name: "Viejo sin decidir",
+    created: new Date(Date.now() - 12 * 86400000).toISOString(),
+    houseId: "",
+    type: "simple",
+    stake: 5,
+    odds: 2,
+    payout: 10,
+    fixtures: [
+      {
+        id: "wv",
+        home: "Betis",
+        away: "Girona",
+        competition: "LaLiga",
+        dateISO: isoDay(Date.now() - 10 * 86400000),
+        time: "12:00",
+        markets: [{ market: "1x2", pick: "1", odd: "2", settlement: "pending" }],
+      },
+    ],
+  });
   const { ctx, page } = await open(db0);
   const r = await page.evaluate(() => {
     const cs = wgCupones();
@@ -15158,7 +15180,7 @@ section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador
     };
   });
   check(
-    "la app manda al servidor el resumen del cupón abierto (2 de 3 mercados por decidir)",
+    "la app manda al servidor el cupón de hoy (2 de 3 mercados por decidir) y no el viejo sin decidir",
     r.cs.length === 1 &&
       r.cs[0].nombre === "Combinada sábado" &&
       r.cs[0].total === 3 &&
@@ -15275,7 +15297,9 @@ section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador
       res.medium.textos.some((t) => t === "🔴 Villarreal 2-0 Sevilla · 34'") &&
       res.medium.textos.some((t) => /Combinada sábado · 3\/5 · 1 en juego/.test(t)) &&
       res.accessoryCircular.textos.includes("3/5") &&
-      res.accessoryInline.textos[0] === "⚽ Villarreal 2-0 Sevilla · 34'" &&
+      res.accessoryInline.textos[0] === "● Villarreal 2-0 Sevilla 34'" &&
+      res.accessoryRectangular.textos[1] === "3/5 · Combinada sábado · 1 en juego" &&
+      !/[🔴📊⚽❌✅]/u.test(res.accessoryRectangular.textos.join("") + res.accessoryInline.textos.join("")) &&
       res.accessoryRectangular.textos.length === 2 &&
       err.textos.includes("Esta clave ya no vale."),
     JSON.stringify(res),

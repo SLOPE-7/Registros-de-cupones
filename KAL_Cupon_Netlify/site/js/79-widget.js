@@ -21,7 +21,9 @@ function wgCupones() {
     const n = cvCuenta(c);
     if (!n.total || !n.faltan) continue;
     const fs = c.fixtures || [];
+    // V112b · Solo cuentan los partidos que aún tienen mercados por decidir.
     const ks = fs
+      .filter((f) => (f.markets || []).some((m) => (m.settlement || "pending") === "pending"))
       .map((f) => (typeof kickoffDate === "function" ? kickoffDate(f)?.getTime() : NaN))
       .filter(Number.isFinite);
     out.push({
@@ -40,10 +42,17 @@ function wgCupones() {
       inicio: ks.length ? Math.min(...ks) : null,
     });
   }
+  // V112b · El widget es para hoy: cupones con un partido pendiente desde hace 4 h hasta dentro de 24 h. Si hoy no
+  // hay ninguno, los 3 próximos. Los viejos sin decidir o sin fecha no salen (antes aparecían «0/52»).
+  const porHora = (a, b) => a.inicio - b.inicio;
+  const hoy = out.filter(
+    (c) => c.inicio != null && c.inicio > now - 4 * 3600000 && c.inicio < now + 86400000,
+  );
+  if (hoy.length) return hoy.sort(porHora).slice(0, 10);
   return out
-    .filter((c) => c.inicio == null || c.inicio > now - 2 * 86400000)
-    .sort((a, b) => (a.inicio ?? Infinity) - (b.inicio ?? Infinity))
-    .slice(0, 10);
+    .filter((c) => c.inicio != null && c.inicio >= now)
+    .sort(porHora)
+    .slice(0, 3);
 }
 
 // ---------- 2. Script para Scriptable ----------
@@ -86,6 +95,15 @@ function cupon(c) {
   const icono = c.perdidos ? "❌" : c.faltan ? "📊" : "✅";
   return icono + " " + c.nombre + " · " + c.ganados + "/" + c.total + (c.enJuego ? " · " + c.enJuego + " en juego" : "");
 }
+// En la pantalla de bloqueo el iPhone pinta todo en un solo tono y los emojis salen como manchas: ahí, solo texto.
+function partidoBloqueo(p) {
+  if (p.estado === "in") return "● " + p.home + " " + marcador(p) + " " + p.away + (p.detalle ? " " + p.detalle : "");
+  if (p.estado === "post") return "Final " + p.home + " " + marcador(p) + " " + p.away;
+  return hora(p.kickoff) + " " + p.home + " vs " + p.away;
+}
+function cuponBloqueo(c) {
+  return c.ganados + "/" + c.total + (c.perdidos ? " ✗" : c.faltan ? "" : " ✓") + " · " + c.nombre + (c.enJuego ? " · " + c.enJuego + " en juego" : "");
+}
 function texto(w, t, tam, color, negrita) {
   const x = w.addText(t);
   x.font = negrita ? Font.boldSystemFont(tam) : Font.systemFont(tam);
@@ -97,7 +115,7 @@ function texto(w, t, tam, color, negrita) {
 const d = await datos();
 const familia = config.widgetFamily || "medium";
 const w = new ListWidget();
-w.url = URL_KAL + "/?vista=saved";
+// Sin w.url: abrir la dirección llevaría a Safari, que no tiene tus datos (están en la app instalada).
 w.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);
 const vivos = (d.partidos || []).filter((p) => p.estado === "in");
 const cupones = d.cupones || [];
@@ -105,16 +123,16 @@ if (d.error) {
   texto(w, "KAL", 13, ORO, true);
   texto(w, d.error, 11, GRIS);
 } else if (familia === "accessoryInline") {
-  texto(w, vivos.length ? "⚽ " + partido(vivos[0]).replace(/^🔴 /, "") : cupones.length ? cupon(cupones[0]) : "KAL · sin cupones abiertos", 12);
+  texto(w, vivos.length ? partidoBloqueo(vivos[0]) : cupones.length ? cuponBloqueo(cupones[0]) : "KAL · sin cupones hoy", 12);
 } else if (familia === "accessoryCircular") {
   const c = cupones[0];
   w.addSpacer();
   texto(w, c ? c.ganados + "/" + c.total : "KAL", 14, null, true).centerAlignText();
-  texto(w, vivos.length ? "🔴 " + vivos.length : "⚽", 10).centerAlignText();
+  texto(w, vivos.length ? "● " + vivos.length : "KAL", 10).centerAlignText();
   w.addSpacer();
 } else if (familia === "accessoryRectangular") {
-  const filas = [...vivos.slice(0, 2).map(partido), ...cupones.slice(0, 3).map(cupon)].slice(0, 3);
-  if (!filas.length) filas.push("KAL · sin cupones abiertos");
+  const filas = [...vivos.slice(0, 2).map(partidoBloqueo), ...cupones.slice(0, 3).map(cuponBloqueo)].slice(0, 3);
+  if (!filas.length) filas.push("KAL · sin cupones hoy");
   filas.forEach((f, i) => texto(w, f, 12, null, i === 0));
 } else {
   const grande = familia === "large" || familia === "extraLarge";

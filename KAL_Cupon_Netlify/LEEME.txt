@@ -1274,3 +1274,6 @@ cloudflare/worker.mjs, wrangler.toml, site/sw.js)
   visible, wgEmergente muestra en #liveAlert los escudos y el marcador (tag kal-marcador-<fixtureKey>).
 - Límite: el iPhone decide cada cuánto actualiza el widget (5–15 min). Apple no permite a una app web el marcador
   fijo en la pantalla de bloqueo ni en la isla dinámica.
+- V112b: en la pantalla de bloqueo solo texto (los emojis salían como manchas en un solo tono); sin w.url (abría
+  Safari, que no tiene los datos de la app instalada); wgCupones solo manda cupones con un partido pendiente entre
+  hace 4 h y dentro de 24 h (o los 3 próximos): los viejos sin decidir salían como «0/52».
