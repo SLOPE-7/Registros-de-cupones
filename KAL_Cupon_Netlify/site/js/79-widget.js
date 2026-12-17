@@ -67,7 +67,7 @@ const CACHE = fm.joinPath(fm.documentsDirectory(), "kal-widget.json");
 const ORO = new Color("#f5c542"), GRIS = new Color("#9fb0c9"), BLANCO = Color.white();
 async function datos() {
   try {
-    const r = new Request(URL_KAL + "/api/widget?t=" + CLAVE);
+    const r = new Request(URL_KAL + "/api/widget?t=" + CLAVE + "&tz=" + -new Date().getTimezoneOffset());
     r.timeoutInterval = 15;
     const d = await r.loadJSON();
     if (d && d.ok) {
@@ -123,7 +123,7 @@ if (d.error) {
   texto(w, "KAL", 13, ORO, true);
   texto(w, d.error, 11, GRIS);
 } else if (familia === "accessoryInline") {
-  texto(w, vivos.length ? partidoBloqueo(vivos[0]) : cupones.length ? cuponBloqueo(cupones[0]) : "KAL · sin cupones hoy", 12);
+  texto(w, d.bloqueo ? d.bloqueo.inline : vivos.length ? partidoBloqueo(vivos[0]) : cupones.length ? cuponBloqueo(cupones[0]) : "KAL · sin cupones hoy", 12);
 } else if (familia === "accessoryCircular") {
   const c = cupones[0];
   w.addSpacer();
@@ -131,9 +131,11 @@ if (d.error) {
   texto(w, vivos.length ? "● " + vivos.length : "KAL", 10).centerAlignText();
   w.addSpacer();
 } else if (familia === "accessoryRectangular") {
-  const filas = [...vivos.slice(0, 2).map(partidoBloqueo), ...cupones.slice(0, 3).map(cuponBloqueo)].slice(0, 3);
+  // Las líneas vienen del servidor (d.bloqueo); si no, se arman aquí. La primera más grande y en negrita.
+  let filas = d.bloqueo ? d.bloqueo.filas : [...vivos.slice(0, 2).map(partidoBloqueo), ...cupones.slice(0, 3).map(cuponBloqueo)];
+  filas = filas.slice(0, 3);
   if (!filas.length) filas.push("KAL · sin cupones hoy");
-  filas.forEach((f, i) => texto(w, f, 12, null, i === 0));
+  filas.forEach((f, i) => texto(w, f, i === 0 ? 15 : 13, null, i === 0));
 } else {
   const grande = familia === "large" || familia === "extraLarge";
   const nP = familia === "small" ? 2 : grande ? 6 : 3,

@@ -273,6 +273,45 @@ export function widgetResumen(rec, now = Date.now()) {
     .slice(0, 8);
   return { ok: true, at: now, cupones, partidos };
 }
+// V112d · Las 3 líneas de la pantalla de bloqueo las arma el servidor (así se pueden mejorar sin volver a pegar el
+// script). Solo texto: ahí el iPhone pinta todo en un tono y los emojis salen como manchas. tz: minutos respecto a
+// UTC del teléfono (Honduras −360), para escribir la hora local.
+export function widgetBloqueo(r, tz = -360) {
+  const hora = (ms) => {
+    const d = new Date(ms + tz * 60000);
+    return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0");
+  };
+  const marc = (p) => (p.marcador ? p.marcador[0] + "-" + p.marcador[1] : "vs");
+  const vivoTxt = (p) => "● " + p.home + " " + marc(p) + " " + p.away + (p.detalle ? " " + p.detalle : "");
+  const barra = (c) => {
+    const n = c.total ? Math.round((c.ganados / c.total) * 8) : 0;
+    return "▰".repeat(n) + "▱".repeat(8 - n);
+  };
+  const vivos = r.partidos.filter((p) => p.estado === "in"),
+    proximo = r.partidos.find((p) => p.estado === "pre"),
+    c = [...r.cupones].sort((a, b) => (b.enJuego > 0) - (a.enJuego > 0))[0];
+  const cuenta = (x) =>
+    `${barra(x)} ${x.ganados}/${x.total}` + (x.perdidos ? ` · ${x.perdidos} ✗` : x.faltan ? "" : " ✓");
+  const proxTxt = proximo ? `Próximo ${hora(proximo.kickoff)} ${proximo.home} vs ${proximo.away}` : "";
+  let filas;
+  if (vivos.length)
+    filas = [vivoTxt(vivos[0]), c ? `${c.nombre} ${cuenta(c)}` : "", vivos[1] ? vivoTxt(vivos[1]) : proxTxt];
+  else if (c)
+    filas = [
+      `${c.nombre} · ${c.ganados}/${c.total}`,
+      `${cuenta(c)}${c.faltan ? ` · faltan ${c.faltan}` : ""}`,
+      proxTxt ||
+        (r.cupones.length > 1 ? `+${r.cupones.length - 1} cupón(es) más` : "Sin partidos por jugar hoy"),
+    ];
+  else filas = ["KAL", "Sin cupones abiertos hoy", proxTxt];
+  filas = filas.filter(Boolean);
+  const inline = vivos.length
+    ? vivoTxt(vivos[0])
+    : c
+      ? `${c.nombre} · ${c.ganados}/${c.total}`
+      : "KAL · sin cupones hoy";
+  return { filas, inline };
+}
 //   GET /api/widget?t=<clave>  → resumen (sin la clave correcta no hay datos).
 export async function widgetHandler(request, store, now = Date.now()) {
   const t = new URL(request.url).searchParams.get("t") || "";
@@ -281,7 +320,12 @@ export async function widgetHandler(request, store, now = Date.now()) {
   const rec = k ? await store.get(k) : null;
   if (!rec || rec.widget !== t)
     return reply(401, { error: "Esta clave ya no vale. Copia el script otra vez desde KAL." });
-  return reply(200, widgetResumen(rec, now));
+  const tz = Number(new URL(request.url).searchParams.get("tz"));
+  const r = widgetResumen(rec, now);
+  return reply(200, {
+    ...r,
+    bloqueo: widgetBloqueo(r, Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : -360),
+  });
 }
 
 // Tarea programada (cada minuto desde la V107): envía "Empieza en N min" y "Empezó", y limpia lo viejo.

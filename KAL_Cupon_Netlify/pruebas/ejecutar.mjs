@@ -14969,7 +14969,7 @@ section("94. V111 · Equipos femeninos: escudo y país del club, y ESPN los encu
 
 section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador y revisión cada 15 s");
 {
-  const { avisosHandler, widgetHandler, widgetResumen } = await import(
+  const { avisosHandler, widgetHandler, widgetResumen, widgetBloqueo } = await import(
     path.join(ROOT, "cloudflare/avisos.mjs")
   );
   const mem = new Map();
@@ -15080,6 +15080,38 @@ section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador
       inventada.status === 401 &&
       !mala.d.cupones,
     JSON.stringify([viejo.status, nueva.status, mala.status, inventada.status]),
+  );
+  const b = w1.d.bloqueo;
+  check(
+    "pantalla de bloqueo: marcador en vivo, el cupón con su barra y el próximo partido (solo texto, sin emojis)",
+    b?.filas.length === 3 &&
+      b.filas[0] === "● Villarreal 2-0 Sevilla 34'" &&
+      b.filas[1] === "Combinada sábado ▰▰▰▰▰▱▱▱ 3/5" &&
+      /^Próximo \d\d:\d\d Getafe vs Osasuna$/.test(b.filas[2]) &&
+      !/[🔴📊⚽❌✅⏳🏁]/u.test(b.filas.join("") + b.inline),
+    JSON.stringify(b),
+  );
+  const sinVivo = widgetBloqueo(
+    {
+      cupones: [{ nombre: "Cupón NF3PE", total: 13, ganados: 9, perdidos: 0, faltan: 4, enJuego: 0 }],
+      partidos: [
+        {
+          home: "Getafe",
+          away: "Osasuna",
+          estado: "pre",
+          kickoff: Date.UTC(2026, 11, 17, 2, 0),
+          marcador: null,
+        },
+      ],
+    },
+    -360,
+  );
+  check(
+    "sin partidos en juego: nombre y «9/13», barra con lo que falta y el próximo a la hora de Honduras",
+    sinVivo.filas[0] === "Cupón NF3PE · 9/13" &&
+      sinVivo.filas[1] === "▰▰▰▰▰▰▱▱ 9/13 · faltan 4" &&
+      sinVivo.filas[2] === "Próximo 20:00 Getafe vs Osasuna",
+    JSON.stringify(sinVivo),
   );
   const fin = widgetResumen(
     {
@@ -15290,10 +15322,21 @@ section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador
   ])
     res[fam || "app"] = await correr(fam, datosW);
   const err = await correr("medium", { error: "Esta clave ya no vale." });
+  const conBloqueo = await correr("accessoryRectangular", {
+    ...datosW,
+    bloqueo: { filas: ["● A 1-0 B 10'", "Cupón 1/2", "Próximo 20:00 C vs D"], inline: "● A 1-0 B 10'" },
+  });
+  check(
+    "el script usa las líneas que arma el servidor para la pantalla de bloqueo",
+    conBloqueo.textos.join("|") === "● A 1-0 B 10'|Cupón 1/2|Próximo 20:00 C vs D",
+    JSON.stringify(conBloqueo.textos),
+  );
   check(
     "el script del widget funciona en todos los tamaños (bloqueo e inicio) y pide los datos con la clave",
     Object.values(res).every((x) => x.puesto) &&
-      res.medium.pedida === "https://kal.ejemplo.workers.dev/api/widget?t=" + "ab".repeat(18) &&
+      res.medium.pedida.startsWith(
+        "https://kal.ejemplo.workers.dev/api/widget?t=" + "ab".repeat(18) + "&tz=",
+      ) &&
       res.medium.textos.some((t) => t === "🔴 Villarreal 2-0 Sevilla · 34'") &&
       res.medium.textos.some((t) => /Combinada sábado · 3\/5 · 1 en juego/.test(t)) &&
       res.accessoryCircular.textos.includes("3/5") &&

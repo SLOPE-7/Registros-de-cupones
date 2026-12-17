@@ -1279,3 +1279,6 @@ cloudflare/worker.mjs, wrangler.toml, site/sw.js)
   hace 4 h y dentro de 24 h (o los 3 próximos): los viejos sin decidir salían como «0/52».
 - V112c: con los datos en IndexedDB la entrada se quitaba a los 3 s aunque no hubieran llegado (Inicio en 0 un
   momento). Ahora espera hasta 12 s (JS y la animación de seguridad del CSS) y muestra «Cargando tus cupones…».
+- V112d: la pantalla de bloqueo solo mostraba el nombre del cupón. widgetBloqueo(r, tz) arma en el servidor 3 líneas
+  (en vivo / cupón con barra ▰▱ / próximo partido a la hora del teléfono) y el script las pinta (la primera en negrita
+  y más grande). Así se pueden mejorar sin volver a pegar el script.
