@@ -14969,7 +14969,7 @@ section("94. V111 · Equipos femeninos: escudo y país del club, y ESPN los encu
 
 section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador y revisión cada 15 s");
 {
-  const { avisosHandler, widgetHandler, widgetResumen, widgetBloqueo } = await import(
+  const { avisosHandler, widgetHandler, widgetResumen, widgetBloqueo, corto } = await import(
     path.join(ROOT, "cloudflare/avisos.mjs")
   );
   const mem = new Map();
@@ -15085,9 +15085,9 @@ section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador
   check(
     "pantalla de bloqueo: marcador en vivo, el cupón con su barra y el próximo partido (solo texto, sin emojis)",
     b?.filas.length === 3 &&
-      b.filas[0] === "● Villarreal 2-0 Sevilla 34'" &&
-      b.filas[1] === "Combinada sábado ▰▰▰▰▰▱▱▱ 3/5" &&
-      /^Próximo \d\d:\d\d Getafe vs Osasuna$/.test(b.filas[2]) &&
+      b.filas[0] === "● 34' Villarreal 2-0 Sevilla" &&
+      b.filas[1] === "3/5 ▰▰▰▱▱ Combinada sábado" &&
+      /^\d\d:\d\d Getafe vs Osasuna$/.test(b.filas[2]) &&
       !/[🔴📊⚽❌✅⏳🏁]/u.test(b.filas.join("") + b.inline),
     JSON.stringify(b),
   );
@@ -15108,10 +15108,23 @@ section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador
   );
   check(
     "sin partidos en juego: nombre y «9/13», barra con lo que falta y el próximo a la hora de Honduras",
-    sinVivo.filas[0] === "Cupón NF3PE · 9/13" &&
-      sinVivo.filas[1] === "▰▰▰▰▰▰▱▱ 9/13 · faltan 4" &&
-      sinVivo.filas[2] === "Próximo 20:00 Getafe vs Osasuna",
+    sinVivo.filas[0] === "NF3PE · 9/13" &&
+      sinVivo.filas[1] === "▰▰▰▱▱ faltan 4" &&
+      sinVivo.filas[2] === "20:00 Getafe vs Osasuna",
     JSON.stringify(sinVivo),
+  );
+  const nombres = [
+    "Uniao Leiria",
+    "Athletic Club",
+    "Manchester City",
+    "Real Sociedad",
+    "Paris Saint-Germain",
+  ].map(corto);
+  check(
+    "V112e · nombres cortos para que quepan en la pantalla de bloqueo (sin «…»)",
+    nombres.join("|") === "Leiria|Athletic|Man City|Real Sociedad|PSG" &&
+      b.filas.every((f) => f.length <= 30),
+    nombres.join("|"),
   );
   const fin = widgetResumen(
     {

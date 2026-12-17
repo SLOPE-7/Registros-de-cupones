@@ -276,30 +276,55 @@ export function widgetResumen(rec, now = Date.now()) {
 // V112d · Las 3 líneas de la pantalla de bloqueo las arma el servidor (así se pueden mejorar sin volver a pegar el
 // script). Solo texto: ahí el iPhone pinta todo en un tono y los emojis salen como manchas. tz: minutos respecto a
 // UTC del teléfono (Honduras −360), para escribir la hora local.
+// Nombre corto para la pantalla de bloqueo: sin «FC», «Club», «Uniao»… y, si sigue largo, «Man City».
+const RELLENO = new Set(
+  "fc cf cd sd ud ad sc ca ac as ss afc club de del uniao união deportivo futbol fútbol calcio (f) (w)".split(
+    " ",
+  ),
+);
+export function corto(nombre) {
+  const ws = String(nombre || "")
+    .split(/\s+/)
+    .filter(Boolean);
+  const util = ws.filter((w) => !RELLENO.has(w.toLowerCase()));
+  const base = util.length ? util : ws;
+  let t = base.join(" ");
+  if (/^paris saint[- ]germain$/i.test(t)) return "PSG";
+  if (t.length > 13 && base.length > 1) t = base[0].slice(0, 3) + " " + base[base.length - 1];
+  if (t.length > 13) t = base[base.length - 1];
+  return t.slice(0, 14) || "?";
+}
 export function widgetBloqueo(r, tz = -360) {
   const hora = (ms) => {
     const d = new Date(ms + tz * 60000);
     return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0");
   };
+  // V112e · El rectangular de la pantalla de bloqueo es angosto (~24 letras por línea): nombres cortos, el minuto
+  // primero y la barra corta, para que no se corte con «…».
   const marc = (p) => (p.marcador ? p.marcador[0] + "-" + p.marcador[1] : "vs");
-  const vivoTxt = (p) => "● " + p.home + " " + marc(p) + " " + p.away + (p.detalle ? " " + p.detalle : "");
+  const vivoTxt = (p) =>
+    "● " + (p.detalle ? p.detalle + " " : "") + corto(p.home) + " " + marc(p) + " " + corto(p.away);
   const barra = (c) => {
-    const n = c.total ? Math.round((c.ganados / c.total) * 8) : 0;
-    return "▰".repeat(n) + "▱".repeat(8 - n);
+    const n = c.total ? Math.round((c.ganados / c.total) * 5) : 0;
+    return "▰".repeat(n) + "▱".repeat(5 - n);
   };
+  const nombre = (c) => c.nombre.replace(/^cup[oó]n\s+/i, "");
   const vivos = r.partidos.filter((p) => p.estado === "in"),
     proximo = r.partidos.find((p) => p.estado === "pre"),
     c = [...r.cupones].sort((a, b) => (b.enJuego > 0) - (a.enJuego > 0))[0];
-  const cuenta = (x) =>
-    `${barra(x)} ${x.ganados}/${x.total}` + (x.perdidos ? ` · ${x.perdidos} ✗` : x.faltan ? "" : " ✓");
-  const proxTxt = proximo ? `Próximo ${hora(proximo.kickoff)} ${proximo.home} vs ${proximo.away}` : "";
+  const marca = (x) => (x.perdidos ? ` ${x.perdidos}✗` : x.faltan ? "" : " ✓");
+  const proxTxt = proximo ? `${hora(proximo.kickoff)} ${corto(proximo.home)} vs ${corto(proximo.away)}` : "";
   let filas;
   if (vivos.length)
-    filas = [vivoTxt(vivos[0]), c ? `${c.nombre} ${cuenta(c)}` : "", vivos[1] ? vivoTxt(vivos[1]) : proxTxt];
+    filas = [
+      vivoTxt(vivos[0]),
+      c ? `${c.ganados}/${c.total} ${barra(c)}${marca(c)} ${nombre(c)}` : "",
+      vivos[1] ? vivoTxt(vivos[1]) : proxTxt,
+    ];
   else if (c)
     filas = [
-      `${c.nombre} · ${c.ganados}/${c.total}`,
-      `${cuenta(c)}${c.faltan ? ` · faltan ${c.faltan}` : ""}`,
+      `${nombre(c)} · ${c.ganados}/${c.total}${marca(c)}`,
+      `${barra(c)} ${c.faltan ? `faltan ${c.faltan}` : "completo"}`,
       proxTxt ||
         (r.cupones.length > 1 ? `+${r.cupones.length - 1} cupón(es) más` : "Sin partidos por jugar hoy"),
     ];
@@ -308,7 +333,7 @@ export function widgetBloqueo(r, tz = -360) {
   const inline = vivos.length
     ? vivoTxt(vivos[0])
     : c
-      ? `${c.nombre} · ${c.ganados}/${c.total}`
+      ? `${nombre(c)} · ${c.ganados}/${c.total}`
       : "KAL · sin cupones hoy";
   return { filas, inline };
 }

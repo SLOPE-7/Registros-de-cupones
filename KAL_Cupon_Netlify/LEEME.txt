@@ -1282,3 +1282,5 @@ cloudflare/worker.mjs, wrangler.toml, site/sw.js)
 - V112d: la pantalla de bloqueo solo mostraba el nombre del cupón. widgetBloqueo(r, tz) arma en el servidor 3 líneas
   (en vivo / cupón con barra ▰▱ / próximo partido a la hora del teléfono) y el script las pinta (la primera en negrita
   y más grande). Así se pueden mejorar sin volver a pegar el script.
+- V112e: en el iPhone el rectangular corta a ~24 letras («Uniao Leiria 0-0 Opor…»). widgetBloqueo usa corto()
+  (sin FC/Club/Uniao…, «Man City», «PSG»), el minuto primero, barra de 5 y el nombre del cupón sin «Cupón».
