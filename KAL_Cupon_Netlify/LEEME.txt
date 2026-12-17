@@ -1260,3 +1260,17 @@ VERSIÓN 111 — EQUIPOS FEMENINOS (site/js/78-femenino.js, cloudflare/datos-par
   TOKEN_ALIASES viena→vienna, lyonnes/lyonnais→lyon, ol→olympique, goteborg→gothenburg; TEAM_ALIASES
   «oud he(u)verlee leuven» → «oh leuven». Comprobado con los 6 partidos del 16-12-2026.
 - Límite: si el club masculino y el femenino juegan el mismo día, ESPN puede devolver cualquiera de los dos.
+
+VERSIÓN 112 — WIDGET, VENTANA EMERGENTE Y PLAN DE PAGO (site/js/79-widget.js, cloudflare/avisos.mjs,
+cloudflare/worker.mjs, wrangler.toml, site/sw.js)
+- Workers Paid activado el 16-12-2026: [vars] KAL_PLAN = "pago" en wrangler.toml. Cuatro vueltas por minuto
+  (0, 15, 30 y 45 s; se saltan las que ya no caben antes de los 50 s) y 20 partidos por vuelta.
+- Widget (Scriptable, gratis): acción "widget" {endpoint, nuevo} crea rec.widget (36 hex) y widget/<clave> → sub/.
+  GET /api/widget?t=<clave> → widgetResumen(rec): cupones (lo que manda la app en "guardar".cupones + lo que el
+  servidor ya marcó en vivoEstado.lin) y partidos de hoy con marcador/minuto (vivoEstado.marcador/detalle/estado,
+  guardados en cada revisión). Sin la clave correcta: 401. «Cambiar clave» invalida la anterior.
+- El script lo genera la app (wgScript) con la dirección y la clave; guarda una copia para verse sin conexión.
+- Ventana emergente: el service worker pasa cada push a las ventanas abiertas (postMessage {kal:"push"}); con KAL
+  visible, wgEmergente muestra en #liveAlert los escudos y el marcador (tag kal-marcador-<fixtureKey>).
+- Límite: el iPhone decide cada cuánto actualiza el widget (5–15 min). Apple no permite a una app web el marcador
+  fijo en la pantalla de bloqueo ni en la isla dinámica.

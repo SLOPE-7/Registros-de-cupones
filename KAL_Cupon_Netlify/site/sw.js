@@ -5,7 +5,7 @@
 //   versión nueva cambia CACHE, se instala con todo fresco y la app se recarga sola para usarla.
 // - Iconos y manifiesto se sirven desde la caché.
 // - Las funciones del servidor (/api/…) nunca se guardan: siempre van a la red.
-const CACHE = 'kal-v166';
+const CACHE = 'kal-v167';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png',
   '/css/01-base.css',
   '/css/02-tema-claro.css',
@@ -110,6 +110,7 @@ const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon
   '/js/76-avisos-salud.js',
   '/js/77-cobros-claros.js',
   '/js/78-femenino.js',
+  '/js/79-widget.js',
   '/js/99-arranque.js'];
 
 self.addEventListener('install', event => {
@@ -175,14 +176,20 @@ self.addEventListener('fetch', event => {
 self.addEventListener('push', event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { title: 'KAL', body: event.data ? event.data.text() : '' }; }
-  event.waitUntil(self.registration.showNotification(data.title || 'KAL', {
-    body: data.body || '',
-    tag: data.tag || 'kal',
-    renotify: true,
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
-    data: { url: data.url || '/' }
-  }));
+  // V112 · Si KAL está abierta, también se lo pasa a la app para la ventana emergente con el marcador.
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(data.title || 'KAL', {
+      body: data.body || '',
+      tag: data.tag || 'kal',
+      renotify: true,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { url: data.url || '/' }
+    }),
+    self.clients.matchAll({ type: 'window' })
+      .then(list => list.forEach(c => c.postMessage({ kal: 'push', data })))
+      .catch(() => {})
+  ]));
 });
 
 // Al tocar la notificación se abre KAL (o se trae al frente si ya está abierta).

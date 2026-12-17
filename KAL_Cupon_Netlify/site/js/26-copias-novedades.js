@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "111";
+const APP_VERSION = "112";
 const NOVEDADES = [
+  {
+    v: "112",
+    titulo: "📱 Widget y avisos más rápidos",
+    items: [
+      "Widget para la pantalla de bloqueo o de inicio con la app gratis Scriptable: cómo van tus cupones («3/5») y los marcadores de hoy. Ajustes → 🔔 Avisos → «📋 Copiar script». El iPhone lo actualiza cada 5 a 15 min.",
+      "Si KAL está abierta cuando llega un gol de tus partidos, sale una tarjeta con los escudos y el marcador.",
+      "Con el plan de Cloudflare activado, el servidor revisa tus partidos en vivo cada 15 segundos (antes cada minuto): los avisos llegan mucho antes.",
+    ],
+  },
   {
     v: "111",
     titulo: "⚽ Equipos femeninos",

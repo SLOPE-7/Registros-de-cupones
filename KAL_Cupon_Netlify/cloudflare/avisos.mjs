@@ -99,6 +99,21 @@ export async function avisosHandler(request, store, send = sendWebPush) {
         vuelta: vuelta || null,
       });
     }
+    // V112 · 📱 Widget: crea (o cambia con nuevo:true) la clave privada con la que Scriptable lee el resumen.
+    if (body.accion === "widget") {
+      if (typeof body.endpoint !== "string") return reply(400, { error: "Falta el teléfono." });
+      const k = await subKey(body.endpoint);
+      const rec = await store.get(k);
+      if (!rec?.subscription)
+        return reply(409, { error: "Primero activa los avisos: el widget usa los mismos datos." });
+      if (!rec.widget || body.nuevo === true) {
+        if (rec.widget) await store.delete("widget/" + rec.widget).catch(() => {});
+        rec.widget = nuevaClaveWidget();
+        await store.put(k, rec);
+        await store.put("widget/" + rec.widget, k);
+      }
+      return reply(200, { token: rec.widget });
+    }
     if (body.accion === "borrar") {
       if (typeof body.endpoint === "string") await store.delete(await subKey(body.endpoint));
       return reply(200, { ok: true });
@@ -176,6 +191,8 @@ export async function avisosHandler(request, store, send = sendWebPush) {
         vivoActivo: body.vivo?.activo === true,
         vivoTipos,
         vivoHist: previous.vivoHist || [],
+        cupones: limpiarCupones(body.cupones),
+        ...(previous.widget ? { widget: previous.widget } : {}),
         ...(previous.ultimoEnvio ? { ultimoEnvio: previous.ultimoEnvio } : {}),
         updated: now,
       });
@@ -186,6 +203,85 @@ export async function avisosHandler(request, store, send = sendWebPush) {
   } catch (e) {
     return reply(500, { error: "No se pudieron guardar los avisos: " + (e?.message || "error interno") });
   }
+}
+
+// ---------- V112 · 📱 Widget (Scriptable) ----------
+const nuevaClaveWidget = () =>
+  [...crypto.getRandomValues(new Uint8Array(18))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const entero = (v) => Math.max(0, Math.min(999, Math.round(Number(v) || 0)));
+// Cupones abiertos que manda la app: nombre, cuenta de mercados y las claves de los que faltan (para sumar en vivo).
+function limpiarCupones(lista) {
+  return (Array.isArray(lista) ? lista : [])
+    .slice(0, 10)
+    .map((c) => ({
+      nombre: clean(c?.nombre, 60) || "Cupón",
+      total: entero(c?.total),
+      ganados: entero(c?.ganados),
+      perdidos: entero(c?.perdidos),
+      pend: (Array.isArray(c?.pend) ? c.pend : []).slice(0, 40).map((x) => clean(x, 160)),
+      partidos: (Array.isArray(c?.partidos) ? c.partidos : []).slice(0, 25).map((x) => clean(x, 120)),
+      inicio: Number.isFinite(Number(c?.inicio)) ? Number(c.inicio) : null,
+    }))
+    .filter((c) => c.total > 0);
+}
+// Resumen para el widget: cada cupón con lo que ya se cumplió o falló en vivo y los partidos de hoy con marcador.
+export function widgetResumen(rec, now = Date.now()) {
+  const matches = rec?.matches || [];
+  const porId = new Map(matches.map((m) => [m.id, m]));
+  const cupones = (rec?.cupones || []).map((c) => {
+    let ok = 0,
+      mal = 0;
+    const lin = {};
+    for (const id of c.partidos) Object.assign(lin, porId.get(id)?.vivoEstado?.lin || {});
+    for (const k of c.pend) {
+      if (lin[k] === "ok") ok++;
+      else if (lin[k] === "pasada") mal++;
+    }
+    const ganados = Math.min(c.total, c.ganados + ok),
+      perdidos = Math.min(c.total - ganados, c.perdidos + mal);
+    const enJuego = c.partidos.filter((id) => porId.get(id)?.vivoEstado?.estado === "in").length;
+    return {
+      nombre: c.nombre,
+      total: c.total,
+      ganados,
+      perdidos,
+      faltan: c.total - ganados - perdidos,
+      enJuego,
+    };
+  });
+  const partidos = matches
+    .filter((m) => m.kickoff > now - 3 * 3600000 && m.kickoff < now + 24 * 3600000)
+    .map((m) => {
+      const e = m.vivoEstado || {},
+        [home, away] = m.vivo
+          ? [m.vivo.home, m.vivo.away]
+          : String(m.title || "")
+              .split(" · ")[0]
+              .split(" vs ");
+      const estado = e.fin ? "post" : e.estado || (now >= m.kickoff ? "in" : "pre");
+      return {
+        home: home || "?",
+        away: away || "?",
+        kickoff: m.kickoff,
+        estado,
+        marcador: Array.isArray(e.marcador) && e.marcador.every((g) => g != null) ? e.marcador : null,
+        detalle: e.detalle || "",
+      };
+    })
+    .filter((p) => !(p.estado === "post" && p.kickoff < now - 3 * 3600000))
+    .sort((a, b) => (b.estado === "in") - (a.estado === "in") || a.kickoff - b.kickoff)
+    .slice(0, 8);
+  return { ok: true, at: now, cupones, partidos };
+}
+//   GET /api/widget?t=<clave>  → resumen (sin la clave correcta no hay datos).
+export async function widgetHandler(request, store, now = Date.now()) {
+  const t = new URL(request.url).searchParams.get("t") || "";
+  if (!/^[0-9a-f]{36}$/.test(t)) return reply(401, { error: "Clave del widget no válida." });
+  const k = await store.get("widget/" + t);
+  const rec = k ? await store.get(k) : null;
+  if (!rec || rec.widget !== t)
+    return reply(401, { error: "Esta clave ya no vale. Copia el script otra vez desde KAL." });
+  return reply(200, widgetResumen(rec, now));
 }
 
 // Tarea programada (cada minuto desde la V107): envía "Empieza en N min" y "Empezó", y limpia lo viejo.
@@ -312,7 +408,14 @@ export async function enviarAvisos(
           changed = true;
           continue;
         }
-        m.vivoEstado = { ...r.nuevo, visto: now };
+        // V112 · También el marcador, el minuto y el estado de ESPN (para el widget).
+        m.vivoEstado = {
+          ...r.nuevo,
+          visto: now,
+          marcador: Array.isArray(r.marcador) ? r.marcador : null,
+          detalle: clean(r.detalle, 40),
+          estado: r.final ? "post" : ["pre", "in", "post"].includes(r.estado) ? r.estado : "pre",
+        };
         changed = true;
         for (const [i, ev] of r.eventos.entries()) {
           // V107 · Si ya llegó «🔴 Empezó» por la hora, no se repite con el de ESPN.

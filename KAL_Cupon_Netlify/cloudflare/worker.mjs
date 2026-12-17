@@ -16,7 +16,8 @@ import reserva from "../servidor/reserva.mjs";
 import catalogo from "../servidor/catalogo.mjs";
 import imagenes from "../servidor/imagenes.mjs";
 import { manejar as analista, ejecutar as ejecutarAnalisis } from "../servidor/analista.mjs";
-import { avisosHandler, enviarAvisos } from "./avisos.mjs";
+import { avisosHandler, enviarAvisos, widgetHandler } from "./avisos.mjs";
+const VUELTAS_PAGO = 4;
 import { datosPartido, proximosPartidos } from "./datos-partido.mjs";
 import { manejar as creditos } from "../servidor/creditos.mjs";
 import { buscarLogos } from "../servidor/buscar-logos.mjs";
@@ -164,6 +165,7 @@ const FUNCIONES = { escudos, logo, partido, jugadores, catalogo, imagenes, "foto
 async function api(nombre, request, env) {
   if (FUNCIONES[nombre]) return FUNCIONES[nombre](request);
   if (nombre === "avisos") return avisosHandler(request, almacen(env));
+  if (nombre === "widget") return widgetHandler(request, almacen(env));
   if (nombre === "buscar-logo")
     return buscarLogos(request, {
       footballDataKey: env.FOOTBALL_DATA_KEY,
@@ -216,7 +218,8 @@ export default {
     return env.ASSETS.fetch(request);
   },
   // V110 · Plan gratis: una vuelta por minuto, 4 partidos en vivo. Con la variable KAL_PLAN = "pago" (Workers Paid,
-  // 5 USD/mes, sin el tope de 10 ms de CPU): dos vueltas por minuto (a los 0 y 30 s) y hasta 20 partidos.
+  // 5 USD/mes, sin el tope de 10 ms de CPU) hasta 20 partidos por vuelta y, desde la V112, cuatro vueltas por minuto
+  // (a los 0, 15, 30 y 45 s). Si una vuelta se alarga, las que ya no caben antes del siguiente minuto se saltan.
   async scheduled(event, env, ctx) {
     const pago = env.KAL_PLAN === "pago";
     const vuelta = (n) =>
@@ -230,11 +233,15 @@ export default {
       );
     ctx.waitUntil(
       (async () => {
+        const inicio = Date.now();
         await vuelta(1);
-        if (pago) {
-          await new Promise((ok) => setTimeout(ok, 30000));
-          await vuelta(2);
-        }
+        if (pago)
+          for (let n = 1; n < VUELTAS_PAGO; n++) {
+            const espera = inicio + n * 15000 - Date.now();
+            if (Date.now() - inicio > 50000) break;
+            if (espera > 0) await new Promise((ok) => setTimeout(ok, espera));
+            await vuelta(n + 1);
+          }
       })(),
     );
   },

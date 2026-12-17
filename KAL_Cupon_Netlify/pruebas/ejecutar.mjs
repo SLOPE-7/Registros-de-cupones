@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "111");
+        localStorage.setItem("kal_version_vista", "112");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -14868,8 +14868,11 @@ section("93. V110 · 🏆 Cuál ganaste y el bank al día (respetando tu ajuste 
 {
   const src = fs.readFileSync(path.join(ROOT, "cloudflare/worker.mjs"), "utf8");
   check(
-    "con KAL_PLAN = «pago»: dos vueltas por minuto y hasta 20 partidos (en gratis, 1 vuelta y 4)",
-    /env\.KAL_PLAN === "pago"/.test(src) && /porVuelta: pago \? 20 : 4/.test(src) && /30000/.test(src),
+    "con KAL_PLAN = «pago»: cuatro vueltas por minuto (cada 15 s) y hasta 20 partidos (en gratis, 1 vuelta y 4)",
+    /env\.KAL_PLAN === "pago"/.test(src) &&
+      /porVuelta: pago \? 20 : 4/.test(src) &&
+      /VUELTAS_PAGO = 4/.test(src) &&
+      /n \* 15000/.test(src),
   );
   const toml = fs.readFileSync(path.join(ROOT, "wrangler.toml"), "utf8");
   check(
@@ -14961,6 +14964,333 @@ section("94. V111 · Equipos femeninos: escudo y país del club, y ESPN los encu
     "ESPN encuentra los femeninos: «Barcelona (F)», «Olympique Lyon (F)» (OL Lyonnes), «Austria Viena (F)», «Oud-Heuverlee Leuven (F)»",
     sc[0] === 1 && sc[1] >= 0.5 && sc[2] === 1 && sc[3] >= 0.5 && sc[4] === 1,
     JSON.stringify(sc),
+  );
+}
+
+section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador y revisión cada 15 s");
+{
+  const { avisosHandler, widgetHandler, widgetResumen } = await import(
+    path.join(ROOT, "cloudflare/avisos.mjs")
+  );
+  const mem = new Map();
+  const store = {
+    get: async (k) => (mem.has(k) ? structuredClone(mem.get(k)) : null),
+    put: async (k, v) => void mem.set(k, structuredClone(v)),
+    delete: async (k) => void mem.delete(k),
+    list: async (p) => [...mem.keys()].filter((x) => x.startsWith(p)),
+  };
+  const U = "https://kal.ejemplo.workers.dev";
+  const call = async (body) =>
+    (
+      await avisosHandler(
+        new Request(U + "/api/avisos", { method: "POST", body: JSON.stringify(body) }),
+        store,
+        async () => "ok",
+      )
+    ).json();
+  const widget = async (t) => {
+    const r = await widgetHandler(new Request(U + "/api/widget?t=" + t), store);
+    return { status: r.status, d: await r.json() };
+  };
+  const sub = { endpoint: "https://web.push.apple.com/widget1", keys: { p256dh: "a", auth: "b" } };
+  const now = Date.now();
+  const sinAvisos = await call({ accion: "widget", endpoint: sub.endpoint });
+  const guardar = () =>
+    call({
+      accion: "guardar",
+      subscription: sub,
+      matches: [
+        {
+          id: "fkA",
+          title: "Villarreal vs Sevilla · 13:00",
+          kickoff: new Date(now - 30 * 60000).toISOString(),
+          vivo: {
+            home: "Villarreal",
+            away: "Sevilla",
+            date: isoDay(now),
+            lineas: [{ id: "lin1", texto: "Más de 1.5 goles", cat: "goles", dir: "over", line: 1.5 }],
+          },
+        },
+        { id: "fkB", title: "Getafe vs Osasuna · 18:00", kickoff: new Date(now + 3 * 3600000).toISOString() },
+      ],
+      cupones: [
+        {
+          nombre: "Combinada sábado",
+          total: 5,
+          ganados: 2,
+          perdidos: 0,
+          pend: ["lin1", "x2", "x3"],
+          partidos: ["fkA", "fkB"],
+        },
+        { nombre: "Vacío", total: 0 },
+      ],
+    });
+  await guardar();
+  const t1 = (await call({ accion: "widget", endpoint: sub.endpoint })).token;
+  const t1b = (await call({ accion: "widget", endpoint: sub.endpoint })).token;
+  // El servidor revisó el partido: va 2-0, minuto 34 y «Más de 1.5 goles» ya se cumplió.
+  const k = [...mem.keys()].find((x) => x.startsWith("sub/"));
+  const rec = mem.get(k);
+  rec.matches[0].vivoEstado = {
+    lin: { lin1: "ok" },
+    marcador: [2, 0],
+    detalle: "34'",
+    estado: "in",
+    visto: now,
+  };
+  mem.set(k, rec);
+  await guardar(); // guardar de nuevo conserva la clave del widget y el estado en vivo
+  const w1 = await widget(t1);
+  check(
+    "sin avisos activados no hay clave; con avisos, la clave se crea una vez y se conserva al guardar",
+    sinAvisos.error && /^[0-9a-f]{36}$/.test(t1) && t1 === t1b && mem.get(k).widget === t1,
+    JSON.stringify([sinAvisos, t1, t1b]),
+  );
+  const c = w1.d.cupones?.[0],
+    p0 = w1.d.partidos?.[0],
+    p1 = w1.d.partidos?.[1];
+  check(
+    "el widget suma lo que ya se cumplió en vivo («3/5») y muestra el marcador y el minuto",
+    w1.status === 200 &&
+      w1.d.cupones.length === 1 &&
+      c.nombre === "Combinada sábado" &&
+      c.ganados === 3 &&
+      c.total === 5 &&
+      c.faltan === 2 &&
+      c.enJuego === 1 &&
+      p0.home === "Villarreal" &&
+      p0.estado === "in" &&
+      p0.marcador.join("-") === "2-0" &&
+      p0.detalle === "34'" &&
+      p1.home === "Getafe" &&
+      p1.estado === "pre",
+    JSON.stringify(w1),
+  );
+  const t2 = (await call({ accion: "widget", endpoint: sub.endpoint, nuevo: true })).token;
+  const viejo = await widget(t1),
+    nueva = await widget(t2),
+    mala = await widget("123"),
+    inventada = await widget("0".repeat(36));
+  check(
+    "«Cambiar clave» deja sin datos la anterior; una clave mal escrita o inventada no ve nada",
+    t2 !== t1 &&
+      viejo.status === 401 &&
+      nueva.status === 200 &&
+      mala.status === 401 &&
+      inventada.status === 401 &&
+      !mala.d.cupones,
+    JSON.stringify([viejo.status, nueva.status, mala.status, inventada.status]),
+  );
+  const fin = widgetResumen(
+    {
+      matches: [{ id: "z", title: "Betis vs Girona", kickoff: now - 5 * 3600000, vivoEstado: { fin: true } }],
+    },
+    now,
+  );
+  check(
+    "un partido terminado hace horas ya no sale en el widget",
+    fin.partidos.length === 0,
+    JSON.stringify(fin),
+  );
+}
+{
+  const db0 = { ...baseDb(), coupons: [] };
+  db0.coupons.push({
+    id: "WG1",
+    name: "Combinada sábado",
+    created: new Date().toISOString(),
+    houseId: "",
+    type: "combinada",
+    stake: 10,
+    odds: 4,
+    payout: 40,
+    fixtures: [
+      {
+        id: "w1",
+        home: "Villarreal",
+        away: "Sevilla",
+        competition: "LaLiga",
+        dateISO: isoDay(Date.now()),
+        time: "23:00",
+        homeCrest: "https://img.example/villarreal.png",
+        markets: [
+          { market: "1x2", pick: "1", odd: "2", settlement: "won" },
+          { market: "Total de goles", pick: "Más de 1.5", odd: "1.4", settlement: "pending" },
+        ],
+      },
+      {
+        id: "w2",
+        home: "Getafe",
+        away: "Osasuna",
+        competition: "LaLiga",
+        dateISO: isoDay(Date.now()),
+        time: "23:30",
+        markets: [{ market: "1x2", pick: "X", odd: "3", settlement: "pending" }],
+      },
+    ],
+  });
+  const { ctx, page } = await open(db0);
+  const r = await page.evaluate(() => {
+    const cs = wgCupones();
+    const f = db.coupons[0].fixtures[0];
+    const ok = wgEmergente({
+      title: "⚽ ¡GOL de Villarreal! Villarreal 2-0 Sevilla",
+      body: "34' Gerard Moreno · Tus mercados: 1 ✅",
+      tag: "kal-marcador-" + fixtureKey(f).slice(0, 120),
+    });
+    const el = document.getElementById("liveAlert");
+    const pop = el.querySelector(".wg-pop");
+    const otro = wgEmergente({ title: "🟥 Roja", body: "Sevilla se queda con 10", tag: "kal-vivo-x" });
+    const texto2 = el.textContent;
+    renderAlertsBox();
+    return {
+      cs,
+      pendOk: cs[0]?.pend.length === 2 && cs[0].partidos.length === 2,
+      ok,
+      visible: !el.hidden,
+      t: pop?.querySelector(".wg-pop-t")?.textContent,
+      gol: pop?.querySelector(".wg-gol")?.textContent,
+      crest: !!pop?.querySelector('img[data-crest-url="https://img.example/villarreal.png"]'),
+      otro,
+      texto2,
+      caja: !!document.querySelector("#alertsBox .wg-box [data-wg-copiar]"),
+      script: wgScript("https://kal.ejemplo.workers.dev", "ab".repeat(18)),
+    };
+  });
+  check(
+    "la app manda al servidor el resumen del cupón abierto (2 de 3 mercados por decidir)",
+    r.cs.length === 1 &&
+      r.cs[0].nombre === "Combinada sábado" &&
+      r.cs[0].total === 3 &&
+      r.cs[0].ganados === 1 &&
+      r.pendOk,
+    JSON.stringify(r.cs),
+  );
+  check(
+    "con KAL abierta, un gol del servidor sale en una tarjeta con escudos y «2 - 0»",
+    r.ok && r.visible && r.t === "⚽ ¡GOL de Villarreal!" && r.gol === "2 - 0" && r.crest,
+    JSON.stringify(r),
+  );
+  check(
+    "otros avisos salen como texto en la misma ventana",
+    r.otro && /Roja/.test(r.texto2) && /10/.test(r.texto2),
+    r.texto2,
+  );
+  check("Ajustes → 🔔 Avisos tiene «📋 Copiar script» del widget", r.caja);
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+
+  // El script de Scriptable con un simulador mínimo de su API: corre en cada tamaño de widget sin fallar.
+  const datosW = {
+    ok: true,
+    at: Date.now(),
+    cupones: [{ nombre: "Combinada sábado", total: 5, ganados: 3, perdidos: 0, faltan: 2, enJuego: 1 }],
+    partidos: [
+      {
+        home: "Villarreal",
+        away: "Sevilla",
+        estado: "in",
+        marcador: [2, 0],
+        detalle: "34'",
+        kickoff: Date.now(),
+      },
+      {
+        home: "Getafe",
+        away: "Osasuna",
+        estado: "pre",
+        marcador: null,
+        detalle: "",
+        kickoff: Date.now() + 3600000,
+      },
+    ],
+  };
+  const correr = async (familia, respuesta) => {
+    const textos = [];
+    let puesto = null,
+      pedida = "";
+    const nodo = () => ({
+      addText: (t) => (textos.push(t), { centerAlignText() {} }),
+      addSpacer() {},
+      addStack: () => ({ ...nodo(), layoutHorizontally() {} }),
+      setPadding() {},
+    });
+    class ListWidget {
+      constructor() {
+        Object.assign(this, nodo());
+      }
+      async presentMedium() {
+        puesto = this;
+      }
+    }
+    const archivos = new Map();
+    const api = {
+      ListWidget,
+      Request: class {
+        constructor(u) {
+          pedida = u;
+        }
+        async loadJSON() {
+          if (respuesta === "sin red") throw Error("offline");
+          return respuesta;
+        }
+      },
+      Color: class {
+        static white() {
+          return {};
+        }
+      },
+      Font: { boldSystemFont: () => ({}), systemFont: () => ({}) },
+      FileManager: {
+        local: () => ({
+          joinPath: (a, b) => a + "/" + b,
+          documentsDirectory: () => "/docs",
+          writeString: (p, v) => archivos.set(p, v),
+          readString: (p) => archivos.get(p),
+          fileExists: (p) => archivos.has(p),
+        }),
+      },
+      config: { widgetFamily: familia, runsInWidget: !!familia },
+      Script: { setWidget: (w) => (puesto = w), complete() {} },
+    };
+    const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+    await new AsyncFunction(...Object.keys(api), r.script)(...Object.values(api));
+    return { textos, puesto: !!puesto, pedida };
+  };
+  const res = {};
+  for (const fam of [
+    "small",
+    "medium",
+    "large",
+    "accessoryRectangular",
+    "accessoryInline",
+    "accessoryCircular",
+    null,
+  ])
+    res[fam || "app"] = await correr(fam, datosW);
+  const err = await correr("medium", { error: "Esta clave ya no vale." });
+  check(
+    "el script del widget funciona en todos los tamaños (bloqueo e inicio) y pide los datos con la clave",
+    Object.values(res).every((x) => x.puesto) &&
+      res.medium.pedida === "https://kal.ejemplo.workers.dev/api/widget?t=" + "ab".repeat(18) &&
+      res.medium.textos.some((t) => t === "🔴 Villarreal 2-0 Sevilla · 34'") &&
+      res.medium.textos.some((t) => /Combinada sábado · 3\/5 · 1 en juego/.test(t)) &&
+      res.accessoryCircular.textos.includes("3/5") &&
+      res.accessoryInline.textos[0] === "⚽ Villarreal 2-0 Sevilla · 34'" &&
+      res.accessoryRectangular.textos.length === 2 &&
+      err.textos.includes("Esta clave ya no vale."),
+    JSON.stringify(res),
+  );
+}
+{
+  const sw = fs.readFileSync(path.join(SITE, "sw.js"), "utf8"),
+    html = fs.readFileSync(path.join(SITE, "index.html"), "utf8"),
+    worker = fs.readFileSync(path.join(ROOT, "cloudflare/worker.mjs"), "utf8");
+  check(
+    "79-widget.js se carga y queda sin conexión; el service worker pasa los avisos a la app abierta; /api/widget existe",
+    html.includes('src="js/79-widget.js"') &&
+      sw.includes("'/js/79-widget.js'") &&
+      /postMessage\(\{ kal: 'push', data \}\)/.test(sw) &&
+      /nombre === "widget"\) return widgetHandler/.test(worker),
   );
 }
 

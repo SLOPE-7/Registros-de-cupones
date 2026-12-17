@@ -107,8 +107,17 @@ async function syncAlerts(force = false) {
   if (!c.enabled || !pushSupported() || Notification.permission !== "granted") return;
   const sub = await pushSubscription(true);
   const matches = upcomingMatches().map(({ start, ...m }) => m),
-    payload = { accion: "guardar", subscription: sub.toJSON(), lead: c.lead, alStart: c.alStart, matches },
-    hash = JSON.stringify([sub.endpoint, c.lead, c.alStart, matches]);
+    // V112 · Resumen de los cupones abiertos para el 📱 widget (79-widget.js).
+    cupones = typeof wgCupones === "function" ? wgCupones() : [],
+    payload = {
+      accion: "guardar",
+      subscription: sub.toJSON(),
+      lead: c.lead,
+      alStart: c.alStart,
+      matches,
+      cupones,
+    },
+    hash = JSON.stringify([sub.endpoint, c.lead, c.alStart, matches, cupones]);
   if (!force && readLS("kal_alerts_hash") === hash) return;
   await postAlerts(payload);
   writeLS("kal_alerts_hash", hash);
