@@ -137,13 +137,29 @@ function xiTextoSobre(hex) {
     b = n & 255;
   return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? "#0b1220" : "#ffffff";
 }
-function xiFotoDe(j, equipo) {
-  if (j.foto) return playerImageUrl(j.foto);
+// V116 · La foto que guardaste tú (📷) manda; si no hay, la de ESPN. Devuelve la dirección tal cual (sin resolver).
+function xiFotoCruda(j, equipos) {
   try {
-    const s = findSavedPlayer(j.nombre, equipo, readCrestDirectory());
-    if (s && (s[1].photo || s[1].url)) return playerImageUrl(s[1].photo || s[1].url);
+    const dir = readCrestDirectory();
+    for (const eq of equipos.filter(Boolean)) {
+      const s = findSavedPlayer(j.nombre, eq, dir);
+      if (s && (s[1].photo || s[1].url)) return s[1].photo || s[1].url;
+    }
+    const s = findSavedPlayer(j.nombre, "", dir);
+    if (s && (s[1].photo || s[1].url)) return s[1].photo || s[1].url;
   } catch {}
-  return "";
+  return j.foto || "";
+}
+function xiFotoDe(j, equipos) {
+  const u = xiFotoCruda(j, equipos);
+  return u ? playerImageUrl(u) : "";
+}
+// Jugadores dibujados (para abrir su ficha o cambiar su foto sin meter todo en el HTML).
+const xiJug = new Map();
+function xiRegistrar(j, t) {
+  const k = (t._lado || "") + ":" + (j.id || j.nombre);
+  xiJug.set(k, { j, t });
+  return k;
 }
 function xiChips(j, tipo, de) {
   if (tipo === "posible") {
@@ -174,13 +190,18 @@ function xiChips(j, tipo, de) {
   return ev.length ? '<span class="xi-ev">' + ev.join(" ") + "</span>" : "";
 }
 function xiJugador(j, t, color, apuestas) {
-  const foto = xiFotoDe(j, t.nombre),
-    mio = xiEsMio(j.nombre, apuestas);
+  const foto = xiFotoDe(j, [t._kal, t.nombre]),
+    mio = xiEsMio(j.nombre, apuestas),
+    k = xiRegistrar(j, t);
   return (
     '<div class="xi-j' +
     (mio ? " xi-mio" : "") +
+    '" role="button" tabindex="0" data-xi-j="' +
+    esc(k) +
     '" title="' +
-    esc(j.nombre + (j.pos ? " · " + j.pos : "") + (mio ? " · en tu cupón" : "")) +
+    esc(
+      j.nombre + (j.pos ? " · " + j.pos : "") + (mio ? " · en tu cupón" : "") + " · toca para ver su ficha",
+    ) +
     '"><div class="xi-foto" style="--xi-c:' +
     color +
     ";--xi-t:" +
@@ -195,7 +216,11 @@ function xiJugador(j, t, color, apuestas) {
     esc(j.dorsal || "") +
     "</span>" +
     (mio ? '<i class="xi-tuyo">🎯</i>' : "") +
-    '</div><div class="xi-chips">' +
+    '<button type="button" class="xi-cam" data-xi-foto="' +
+    esc(k) +
+    '" aria-label="Cambiar la foto de ' +
+    esc(j.nombre) +
+    '">📷</button></div><div class="xi-chips">' +
     xiChips(j, t.tipo, t.de || 3) +
     // Con foto el dorsal va junto al nombre; sin foto ya está en el círculo.
     '</div><div class="xi-nom">' +
@@ -285,7 +310,9 @@ function xiPie(t, nombre) {
       t.suplentes
         .map(
           (s) =>
-            '<span class="' +
+            '<span role="button" tabindex="0" data-xi-j="' +
+            esc(xiRegistrar(s, t)) +
+            '" class="' +
             (s.entro ? "xi-entro" : "") +
             '">' +
             (s.dorsal ? "<i>" + esc(s.dorsal) + "</i> " : "") +
@@ -318,6 +345,10 @@ function xiPanel(f, merged) {
   const apuestas = xiApostados(merged),
     cl = xiColor(d.local),
     cv = xiColor(d.visitante, cl);
+  // Copias con lo que necesita la ficha de cada jugador (sin tocar lo guardado).
+  xiJug.clear();
+  const L = d.local && { ...d.local, _lado: "L", _kal: f.home, _estado: d.estado, _fk: fk },
+    V = d.visitante && { ...d.visitante, _lado: "V", _kal: f.away, _estado: d.estado, _fk: fk };
   const ambasPosibles = d.local?.tipo !== "confirmada" && d.visitante?.tipo !== "confirmada";
   const titulo = [d.local?.tipo, d.visitante?.tipo].every((t) => t === "confirmada")
     ? "✅ Alineaciones confirmadas"
@@ -335,16 +366,18 @@ function xiPanel(f, merged) {
       ? '<p class="small muted xi-aviso">Armadas con los onces de sus últimos 3 partidos (el número es cuántas veces fue titular). No toman en cuenta lesiones ni sanciones: las confirmadas salen ≈1 h antes del partido y aparecen aquí solas.</p>'
       : "") +
     (v.error ? '<p class="small muted">⚠️ Sin conexión: se muestra lo último guardado.</p>' : "") +
-    xiCabeza(d.local, f, "local", cl) +
+    xiCabeza(L, f, "local", cl) +
     '<div class="xi-cancha">' +
-    xiMitad(d.local, cl, apuestas, true) +
+    xiMitad(L, cl, apuestas, true) +
     '<div class="xi-centro"></div>' +
-    xiMitad(d.visitante, cv, apuestas, false) +
+    xiMitad(V, cv, apuestas, false) +
     "</div>" +
-    xiCabeza(d.visitante, f, "visitante", cv) +
-    (apuestas.length ? '<p class="small muted">🎯 = jugador de tus mercados.</p>' : "") +
-    xiPie(d.local, f.home) +
-    xiPie(d.visitante, f.away) +
+    xiCabeza(V, f, "visitante", cv) +
+    '<p class="small muted xi-ayuda">👆 Toca un jugador para ver su ficha · 📷 cambia su foto' +
+    (apuestas.length ? " · 🎯 = jugador de tus mercados" : "") +
+    ".</p>" +
+    xiPie(L, f.home) +
+    xiPie(V, f.away) +
     '<p class="small muted xi-fuente">Fuente: ESPN' +
     (d.local?.tipo === "posible" || d.visitante?.tipo === "posible"
       ? " (onces de partidos anteriores)"
@@ -384,3 +417,262 @@ if (!navigator.webdriver)
     const v = f && xiDe(fixtureKey(f));
     if (f && v && Date.now() - v.at >= xiVigencia(v.d)) xiPedir(f).then(() => xiRepintar(fixtureKey(f)));
   }, 30000);
+
+// ---------- V116 · Ficha del jugador desde la alineación ----------
+const XI_POS = {
+  G: "Portero",
+  GK: "Portero",
+  CD: "Central",
+  "CD-L": "Central",
+  "CD-R": "Central",
+  CB: "Central",
+  SW: "Líbero",
+  LB: "Lateral izquierdo",
+  RB: "Lateral derecho",
+  LWB: "Carrilero izquierdo",
+  RWB: "Carrilero derecho",
+  DM: "Mediocentro defensivo",
+  CM: "Mediocampista",
+  "CM-L": "Mediocampista",
+  "CM-R": "Mediocampista",
+  LM: "Volante izquierdo",
+  RM: "Volante derecho",
+  AM: "Mediapunta",
+  "AM-L": "Mediapunta",
+  "AM-R": "Mediapunta",
+  LW: "Extremo izquierdo",
+  RW: "Extremo derecho",
+  F: "Delantero",
+  ST: "Delantero",
+  S: "Delantero",
+  CF: "Delantero centro",
+  "CF-L": "Delantero",
+  "CF-R": "Delantero",
+  SUB: "Suplente",
+};
+const xiEsPortero = (j) => /^(G|GK)$/i.test(j?.pos || "");
+
+// Clave de tus registros: la del jugador si ya lo anotaste (aunque el nombre venga distinto); si no, su nombre.
+function xiClaveRegistro(nombre) {
+  try {
+    const ps = buildRecords().players;
+    for (const [k, p] of ps) if (samePlayerName(p.name || k, nombre)) return k;
+    const ap = String(nombre).trim().split(/\s+/).pop();
+    if (ap && ap.length > 3)
+      for (const [k, p] of ps) {
+        const n = String(p.name || k)
+          .trim()
+          .split(/\s+/);
+        if (n.length === 1 && crestNorm(n[0]) === crestNorm(ap)) return k;
+      }
+  } catch {}
+  return crestNorm(nombre);
+}
+
+function xiAbrirFicha(k) {
+  const x = xiJug.get(k);
+  if (!x) return;
+  const { j, t } = x;
+  const pk = xiClaveRegistro(j.nombre);
+  openPlayerCard(pk, t._fk || currentMatchFixtureKey());
+  pcState.espn = {
+    nombre: j.nombre,
+    dorsal: j.dorsal || "",
+    pos: j.pos || "",
+    equipo: t._kal || t.nombre || "",
+    foto: xiFotoCruda(j, [t._kal, t.nombre]),
+    st: j.st || null,
+    jugo: j.jugo || "",
+    ult: j.ult || [],
+    base: t.base || [],
+    estado: t._estado || "",
+    tipo: t.tipo,
+    veces: j.veces,
+    de: t.de || 3,
+    titular: !(t.suplentes || []).includes(j),
+    entro: j.entro,
+    salio: j.salio,
+  };
+  renderPlayerCard();
+}
+
+function xiAbrirFoto(k) {
+  const x = xiJug.get(k);
+  if (!x || typeof openPlayerPicker !== "function") return;
+  const { j, t } = x;
+  openPlayerPicker({
+    mode: "photo",
+    name: j.nombre,
+    club: t._kal || t.nombre || "",
+    aliases: [...new Set([j.nombre, j.corto].filter(Boolean))],
+  });
+}
+
+// Conteo real de una línea en los partidos que jugó (sin inventar: «—» si ESPN no trae el dato).
+function xiConteo(vals, linea) {
+  const v = vals.filter((n) => n != null);
+  return v.length ? v.filter((n) => n > linea).length + "/" + v.length : "—";
+}
+
+function xiFichaEspn(e, mine) {
+  const jugados = e.ult.map((u, i) => ({ u, b: e.base[i] })).filter((x) => x.b),
+    con = jugados.filter((x) => x.u),
+    portero = /^(G|GK)$/i.test(e.pos);
+  const estado =
+    e.tipo === "posible"
+      ? "🔮 Posible titular" + (e.veces ? " (" + e.veces + "/" + e.de + ")" : "")
+      : e.tipo === "confirmada"
+        ? e.titular
+          ? "✅ Titular confirmado"
+          : "🪑 Suplente" + (e.entro ? " · entró " + (e.entro === true ? "" : e.entro + "'") : "")
+        : "";
+  let h =
+    '<section class="pc-stat xi-ficha"><div class="pc-stat-head"><b>📡 Sus últimos partidos (ESPN)</b><small class="muted">' +
+    esc([e.dorsal ? "#" + e.dorsal : "", XI_POS[e.pos] || e.pos, e.equipo].filter(Boolean).join(" · ")) +
+    "</small></div>" +
+    (estado ? '<p class="small xi-ficha-estado">' + esc(estado) + "</p>" : "");
+  if (e.estado && e.estado !== "pre" && e.st && (e.titular || e.entro)) {
+    const s = e.st;
+    h +=
+      '<p class="small xi-ficha-hoy"><b>' +
+      (e.estado === "in" ? "🔴 En este partido" : "🏁 En este partido") +
+      ":</b> " +
+      [
+        "Remates " + (s.tiros ?? "—"),
+        "A puerta " + (s.aPuerta ?? "—"),
+        s.goles ? "⚽ " + s.goles : "",
+        s.asist ? "🅰️ " + s.asist : "",
+        s.amarillas ? "🟨" : "",
+        s.rojas ? "🟥" : "",
+        portero && s.paradas != null ? "🧤 " + s.paradas : "",
+      ]
+        .filter(Boolean)
+        .join(" · ") +
+      "</p>";
+  }
+  if (!jugados.length)
+    return (
+      h + '<div class="empty small">ESPN no tiene sus partidos anteriores con alineación.</div></section>'
+    );
+  h +=
+    '<table class="dp-table xi-ficha-tabla"><thead><tr><th>Partido</th><th>J</th><th>Rem</th><th>Pta</th><th>⚽</th><th>🟨</th>' +
+    (portero ? "<th>🧤</th>" : "") +
+    "</tr></thead><tbody>" +
+    jugados
+      .map(({ u, b }) => {
+        const fecha = new Date(b.fecha).toLocaleDateString("es-HN", { day: "numeric", month: "short" });
+        const celdas = u
+          ? [
+              u.j === "S" ? "Sup" : "Tit",
+              u.tiros ?? "—",
+              u.aPuerta ?? "—",
+              u.goles ?? "—",
+              u.rojas ? "🟥" : (u.amarillas ?? "—"),
+              ...(portero ? [u.paradas ?? "—"] : []),
+            ]
+          : ["No jugó", "", "", "", "", ...(portero ? [""] : [])];
+        return (
+          "<tr" +
+          (u ? "" : ' class="muted"') +
+          "><td>" +
+          esc(fecha + " · " + (b.rival || "—") + (b.marcador ? " " + b.marcador : "")) +
+          (XI_RES[b.res]
+            ? ' <span class="xi-res xi-res-' + XI_RES[b.res] + '">' + XI_RES[b.res] + "</span>"
+            : "") +
+          "</td>" +
+          celdas.map((c) => "<td>" + esc(String(c)) + "</td>").join("") +
+          "</tr>"
+        );
+      })
+      .join("") +
+    "</tbody></table>";
+  if (con.length) {
+    const tiros = con.map((x) => x.u.tiros),
+      pta = con.map((x) => x.u.aPuerta),
+      goles = con.map((x) => x.u.goles),
+      par = con.map((x) => x.u.paradas);
+    const mia = (id, l) => mine.some((m) => m.id === id && m.line === l);
+    const fila = (ico, nombre, id, vals, lineas) =>
+      '<div class="xi-lineas"><b>' +
+      ico +
+      " " +
+      nombre +
+      "</b>" +
+      lineas
+        .map(
+          (l) =>
+            '<span class="xi-linea' +
+            (mia(id, l) ? " mine" : "") +
+            '">' +
+            (id === "goles" ? "Marca gol" : "+" + l) +
+            " <b>" +
+            xiConteo(vals, l) +
+            "</b></span>",
+        )
+        .join("") +
+      "</div>";
+    h +=
+      '<div class="xi-lineas-wrap"><p class="small muted">Veces que pasó la línea en los partidos que jugó:</p>' +
+      (portero
+        ? fila("🧤", "Paradas", "paradas", par, [1.5, 2.5, 3.5])
+        : fila("🎯", "Remates", "remates", tiros, [0.5, 1.5, 2.5, 3.5]) +
+          fila("🥅", "A puerta", "aPuerta", pta, [0.5, 1.5, 2.5]) +
+          fila("⚽", "Gol", "goles", goles, [0.5])) +
+      "</div>";
+  }
+  h +=
+    '<p class="small muted">Datos de ESPN de sus últimos ' +
+    jugados.length +
+    " partidos con alineación (todas las competiciones). Pocos partidos: úsalos como referencia, no como certeza.</p></section>";
+  return h;
+}
+
+{
+  const prevInfo = pcPlayerInfo;
+  pcPlayerInfo = function (pk) {
+    const r = prevInfo.apply(this, arguments);
+    const e = pcState?.espn;
+    if (e && pcState.pk === pk) return { name: r.name || e.nombre, photo: r.photo || e.foto };
+    return r;
+  };
+  const prevHtml = pcHtml;
+  pcHtml = function () {
+    let h = prevHtml.apply(this, arguments);
+    const e = pcState?.espn;
+    if (!e) return h;
+    // Sin registros tuyos, el aviso se cambia por los datos de ESPN (y van arriba, justo bajo el nombre).
+    const sinRegistros = /<div class="notice small">Todavía no tienes partidos registrados/.test(h);
+    h = h.replace(/<div class="notice small">Todavía no tienes partidos registrados[\s\S]*?<\/div>/, "");
+    const sec = xiFichaEspn(e, pcMine(pcState.pk, pcState.fk));
+    const cabeza = h.indexOf("</div></div>");
+    if (sinRegistros && cabeza >= 0)
+      return (
+        h.slice(0, cabeza + 12) +
+        sec +
+        h.slice(cabeza + 12).replace(/<p class="small muted">Probabilidad =[\s\S]*?<\/p>/, "")
+      );
+    const corte = h.indexOf('<p class="small muted">Probabilidad =');
+    return corte >= 0 ? h.slice(0, corte) + sec + h.slice(corte) : h + sec;
+  };
+}
+
+document.addEventListener("click", (e) => {
+  const cam = e.target.closest("[data-xi-foto]");
+  if (cam) {
+    e.preventDefault();
+    e.stopPropagation();
+    return xiAbrirFoto(cam.dataset.xiFoto);
+  }
+  const j = e.target.closest("[data-xi-j]");
+  if (j) {
+    e.preventDefault();
+    xiAbrirFicha(j.dataset.xiJ);
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const j = e.target.closest?.("[data-xi-j]");
+  if (!j || e.target.closest("[data-xi-foto]")) return;
+  e.preventDefault();
+  xiAbrirFicha(j.dataset.xiJ);
+});

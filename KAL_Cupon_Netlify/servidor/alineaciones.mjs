@@ -5,7 +5,8 @@
 // - Posible: antes de eso, para cada equipo se toman sus últimos 3 partidos jugados (lastFiveGames de ESPN, todas las
 //   competencias) y se arma el once más repetido sobre la formación más usada. Cada jugador lleva cuántas veces fue
 //   titular («3/3»). No se inventa nada: no sabe de lesiones ni sanciones (solo marca la roja de su último partido).
-// Los onces de partidos ya jugados no cambian: se guardan para siempre en el almacén ("xi1:<evento>").
+// Los onces de partidos ya jugados no cambian: se guardan para siempre en el almacén ("xi2:<evento>", con los números
+// de cada jugador: remates, a puerta, goles, tarjetas… para su ficha).
 import { buscarEspn, pedir } from "./estadisticas.mjs";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/";
@@ -80,8 +81,31 @@ export function filasDe(formacion, xi) {
 }
 
 // ---------- Lectura del resumen de ESPN ----------
+// V116 · Números del jugador en ese partido (ESPN): solo los que trae; nunca un 0 inventado.
+const num = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+function numerosDe(p) {
+  const x = {};
+  (p.stats || []).forEach((e) => (x[e.name] = e.value));
+  const st = {
+    tiros: num(x.totalShots),
+    aPuerta: num(x.shotsOnTarget),
+    goles: num(x.totalGoals),
+    asist: num(x.goalAssists),
+    amarillas: num(x.yellowCards),
+    rojas: num(x.redCards),
+    faltas: num(x.foulsCommitted),
+    ...(x.saves != null ? { paradas: num(x.saves) } : {}),
+  };
+  return Object.values(st).some((v) => v != null) ? st : null;
+}
+function jugo(p) {
+  if (p.starter) return "T";
+  const ap = (p.stats || []).find((e) => e.name === "appearances")?.value;
+  return p.subbedIn || Number(ap) > 0 ? "S" : "";
+}
 function jugadorDe(p) {
-  const a = p.athlete || {};
+  const a = p.athlete || {},
+    st = numerosDe(p);
   return {
     id: txt(a.id, 20),
     nombre: txt(a.displayName),
@@ -90,6 +114,8 @@ function jugadorDe(p) {
     pos: txt(p.position?.abbreviation, 8),
     lugar: Number(p.formationPlace) || 0,
     ...(fotoOk(a.headshot?.href) ? { foto: a.headshot.href } : {}),
+    ...(st ? { st } : {}),
+    jugo: jugo(p),
   };
 }
 // Onces de los dos equipos de un resumen. Un equipo sin 11 titulares queda fuera.
@@ -287,7 +313,7 @@ async function resumen(id, fetchImpl, segundos) {
 }
 // Onces de un partido ya jugado (no cambian): memoria → almacén → ESPN.
 async function oncesJugado(id, { store, fetchImpl }) {
-  const k = "xi1:" + id;
+  const k = "xi2:" + id; // V116: con los números de cada jugador
   let v = memoria.get(k)?.v;
   if (!v && store) v = await store.get(k).catch(() => null);
   if (!v) {
@@ -299,6 +325,14 @@ async function oncesJugado(id, { store, fetchImpl }) {
   return v;
 }
 
+// Lo que hizo el jugador en cada uno de esos partidos (mismo orden que «base»): null si no jugó.
+export function ultimosDelJugador(id, lineups) {
+  return lineups.map((x) => {
+    const j = [...(x.xi || []), ...(x.suplentes || [])].find((y) => y.id === id);
+    if (!j || !(j.jugo || x.xi.includes(j))) return null;
+    return { j: j.jugo || "T", ...(j.st || {}) };
+  });
+}
 function equipoFinal(cab, lado) {
   const t = cab[lado];
   return { nombre: t.nombre, escudo: t.escudo, color: t.color };
@@ -331,14 +365,7 @@ export async function alineacionDe(ev, { store, fetchImpl = fetch } = {}) {
   for (const lado of ["home", "away"]) {
     const t = cab[lado],
       o = onces[t.id];
-    if (o) {
-      out[lado] = confirmada(cab, lado, o);
-      continue;
-    }
-    if (cab.estado !== "pre") {
-      out[lado] = { ...equipoFinal(cab, lado), tipo: "sin-datos", motivo: "ESPN no publicó la alineación." };
-      continue;
-    }
+    // Sus últimos 3 partidos con alineación (sirven para la posible y para la ficha de cada jugador).
     const previos = ultimosDe(d, t.id, kickoff).slice(0, BASE + 2);
     const lineups = [],
       usados = [];
@@ -350,13 +377,28 @@ export async function alineacionDe(ev, { store, fetchImpl = fetch } = {}) {
       lineups.push({ ...o2, liga: x.liga });
       usados.push({ ...p, liga: x.liga, formacion: o2.formacion });
     }
+    const conUlt = (j) => ({ ...j, ult: ultimosDelJugador(j.id, lineups) });
+    if (o) {
+      const c = confirmada(cab, lado, o);
+      out[lado] = {
+        ...c,
+        filas: c.filas.map((f) => f.map(conUlt)),
+        suplentes: c.suplentes.map(conUlt),
+        ...(usados.length ? { base: usados } : {}),
+      };
+      continue;
+    }
+    if (cab.estado !== "pre") {
+      out[lado] = { ...equipoFinal(cab, lado), tipo: "sin-datos", motivo: "ESPN no publicó la alineación." };
+      continue;
+    }
     const pr = posibleOnce(lineups, cab.liga);
     out[lado] = pr
       ? {
           ...equipoFinal(cab, lado),
           tipo: "posible",
           formacion: pr.formacion,
-          filas: filasDe(pr.formacion, pr.xi),
+          filas: filasDe(pr.formacion, pr.xi).map((f) => f.map(conUlt)),
           de: pr.de,
           base: usados,
         }

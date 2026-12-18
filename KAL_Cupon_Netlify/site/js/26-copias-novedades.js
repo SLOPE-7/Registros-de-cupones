@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "115";
+const APP_VERSION = "116";
 const NOVEDADES = [
+  {
+    v: "116",
+    titulo: "👕 Ficha del jugador desde la alineación",
+    items: [
+      "Toca cualquier jugador de la cancha (o del banco) y se abre su ficha: dorsal, posición y si es titular.",
+      "📡 Sus últimos 3 partidos según ESPN: si fue titular, suplente o no jugó, con remates, a puerta, goles y tarjetas (paradas en los porteros).",
+      "Debajo, cuántas veces pasó cada línea (+0.5, +1.5…) en los partidos que jugó; tu línea va resaltada. En vivo y al final, también sus números de este partido.",
+      "📷 en cada jugador para poner tu propia foto; la que guardes manda sobre la de ESPN.",
+    ],
+  },
   {
     v: "115",
     titulo: "👕 Alineaciones en cada partido",

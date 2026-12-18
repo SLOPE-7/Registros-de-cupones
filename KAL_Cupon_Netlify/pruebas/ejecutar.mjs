@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "115");
+        localStorage.setItem("kal_version_vista", "116");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -13605,7 +13605,9 @@ section("83. V102 · Pestaña «🎟️ Apostado»: verde ganado, rojo perdido, 
   }));
   check(
     "la pestaña «🎟️ Apostado» va justo antes de «🏁 Final»; en Mercados queda solo un acceso (sin el bloque de abajo)",
-    a.tabs.join() === "markets,datos,lineups,coupons,apuestas,final" && /Lo apostado/.test(a.link || "") && !a.viejo,
+    a.tabs.join() === "markets,datos,lineups,coupons,apuestas,final" &&
+      /Lo apostado/.test(a.link || "") &&
+      !a.viejo,
     JSON.stringify(a),
   );
   await page.click(".ap-link");
@@ -15819,7 +15821,10 @@ section("98. V115 · 👕 Alineaciones (posibles por los últimos 3 partidos y c
       {
         type: { type: "substitution" },
         clock: { displayValue: "70'" },
-        participants: [{ athlete: { id: "cho", displayName: "Cho" } }, { athlete: { id: id("McBurnie"), displayName: "McBurnie" } }],
+        participants: [
+          { athlete: { id: "cho", displayName: "Cho" } },
+          { athlete: { id: id("McBurnie"), displayName: "McBurnie" } },
+        ],
       },
       {
         type: { type: "red-card" },
@@ -16023,7 +16028,7 @@ section("98. V115 · 👕 Alineaciones (posibles por los últimos 3 partidos y c
   );
   check(
     "los onces de partidos ya jugados se guardan para siempre (no se vuelven a pedir)",
-    ["xi1:p1", "xi1:p2", "xi1:p3"].every((k) => mem.has(k)),
+    ["xi2:p1", "xi2:p2", "xi2:p3"].every((k) => mem.has(k)),
     [...mem.keys()].join(),
   );
   const malo = await A.alineaciones(new Request("https://x/api/alineaciones?home=A"), {
@@ -16198,6 +16203,259 @@ section("98. V115 · 👕 Alineaciones (posibles por los últimos 3 partidos y c
       sw.includes("'/js/81-alineaciones.js'") &&
       /nombre === "alineaciones"\) return alineaciones\(request, \{ store: almacen\(env\) \}\)/.test(wk),
   );
+}
+
+section("99. V116 · 📷 Foto del jugador y su ficha desde la alineación");
+{
+  const A = await import(path.join(ROOT, "servidor/alineaciones.mjs"));
+  const st = (o) => Object.entries(o).map(([name, value]) => ({ name, value }));
+  const sum = {
+    header: {
+      id: "1",
+      competitions: [
+        {
+          status: { type: { state: "post", completed: true } },
+          competitors: [
+            { homeAway: "home", team: { id: "382" } },
+            { homeAway: "away", team: { id: "9" } },
+          ],
+        },
+      ],
+    },
+    rosters: [
+      {
+        homeAway: "home",
+        team: { id: "382" },
+        formation: "4-4-2",
+        roster: [
+          {
+            starter: true,
+            jersey: "9",
+            formationPlace: 11,
+            position: { abbreviation: "F" },
+            athlete: { id: "h9", displayName: "Erling Haaland", shortName: "E. Haaland" },
+            stats: st({
+              totalShots: 6,
+              shotsOnTarget: 3,
+              totalGoals: 1,
+              goalAssists: 0,
+              yellowCards: 0,
+              redCards: 0,
+            }),
+          },
+          // Los otros 10 titulares (ESPN exige un once completo).
+          ...Array.from({ length: 10 }, (_, k) => ({
+            starter: true,
+            jersey: String(k + 20),
+            formationPlace: k + 1,
+            position: { abbreviation: k ? "CM" : "G" },
+            athlete: { id: "r" + k, displayName: "Relleno " + k },
+          })),
+          {
+            starter: false,
+            subbedIn: true,
+            jersey: "47",
+            position: { abbreviation: "SUB" },
+            athlete: { id: "f47", displayName: "Phil Foden", shortName: "P. Foden" },
+            stats: st({ appearances: 1, totalShots: 1, shotsOnTarget: 0, totalGoals: 0 }),
+          },
+          {
+            starter: false,
+            jersey: "13",
+            position: { abbreviation: "SUB" },
+            athlete: { id: "o13", displayName: "Ortega", shortName: "Ortega" },
+            stats: st({ appearances: 0 }),
+          },
+        ],
+      },
+    ],
+  };
+  const o = A.oncesDe(sum)["382"];
+  const h = o.xi.find((j) => j.id === "h9");
+  check(
+    "cada jugador trae sus números de ESPN (remates, a puerta, goles) y si fue titular o entró",
+    h.st.tiros === 6 &&
+      h.st.aPuerta === 3 &&
+      h.st.goles === 1 &&
+      h.jugo === "T" &&
+      o.suplentes.find((j) => j.id === "f47").jugo === "S" &&
+      o.suplentes.find((j) => j.id === "o13").jugo === "",
+    JSON.stringify({ h, sup: o.suplentes }),
+  );
+  const ult = A.ultimosDelJugador("h9", [o, { xi: [], suplentes: [] }, o]);
+  const uf = A.ultimosDelJugador("f47", [o]),
+    uo = A.ultimosDelJugador("o13", [o]);
+  check(
+    "sus últimos partidos van en el mismo orden; null si no jugó (el suplente que no entró tampoco cuenta)",
+    ult.length === 3 &&
+      ult[0].tiros === 6 &&
+      ult[0].j === "T" &&
+      ult[1] === null &&
+      uf[0].j === "S" &&
+      uo[0] === null,
+    JSON.stringify({ ult, uf, uo }),
+  );
+
+  // La app: tocar a Haaland abre su ficha con la tabla de ESPN y los conteos de cada línea.
+  const resp = {
+    disponible: true,
+    fuente: "ESPN",
+    id: "500",
+    estado: "pre",
+    final: false,
+    fecha: "2099-01-01T15:00Z",
+    liga: "Premier",
+    local: {
+      nombre: "Manchester City",
+      color: "#99c5ea",
+      tipo: "posible",
+      formacion: "4-4-2",
+      de: 3,
+      filas: [
+        [
+          {
+            id: "h9",
+            nombre: "Erling Haaland",
+            corto: "E. Haaland",
+            dorsal: "9",
+            pos: "F",
+            veces: 2,
+            foto: "https://a.espncdn.com/x/h9.png",
+            ult: [
+              { j: "T", tiros: 6, aPuerta: 3, goles: 1, amarillas: 0 },
+              null,
+              { j: "S", tiros: 1, aPuerta: 0, goles: 0, amarillas: 1 },
+            ],
+          },
+        ],
+      ],
+      base: [
+        { id: "p1", fecha: "2026-12-12T15:00Z", rival: "Chelsea", res: "W", marcador: "2-1" },
+        { id: "p2", fecha: "2026-12-08T15:00Z", rival: "Madrid", res: "L", marcador: "0-1" },
+        { id: "p3", fecha: "2026-12-04T15:00Z", rival: "Bradford", res: "D", marcador: "1-1" },
+      ],
+    },
+    visitante: {
+      nombre: "Hull City",
+      color: "#f28800",
+      tipo: "confirmada",
+      formacion: "5-4-1",
+      filas: [
+        [{ id: "19", nombre: "Kyriakos Tzolakis", corto: "K. Tzolakis", dorsal: "19", pos: "G", ult: [] }],
+      ],
+      suplentes: [{ id: "11", nombre: "Mohamed Cho", corto: "M. Cho", dorsal: "11", ult: [] }],
+    },
+  };
+  const db0 = baseDb();
+  db0.coupons[0].fixtures[0] = {
+    ...db0.coupons[0].fixtures[0],
+    home: "Manchester City",
+    away: "Hull City",
+    markets: [
+      {
+        market: "Remates a Puerta (Erling Haaland (MCI))",
+        pick: "Más de 1.5",
+        odd: "1.80",
+        settlement: "pending",
+      },
+    ],
+  };
+  const { ctx, page } = await open(db0);
+  await page.route("**/api/alineaciones?*", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(resp) }),
+  );
+  await page.route("https://a.espncdn.com/**", (route) => route.fulfill({ status: 404, body: "" }));
+  await page.evaluate(() => openMatchDetails({ couponId: "A", fixtureIndex: 0 }));
+  await page.waitForTimeout(150);
+  await page.evaluate(() => document.querySelector('[data-match-tab="lineups"]').click());
+  await page.waitForFunction(() => document.querySelector(".xi-cancha"), null, { timeout: 8000 });
+  const r0 = await page.evaluate(() => ({
+    camaras: document.querySelectorAll(".xi-cancha [data-xi-foto]").length,
+    jugadores: document.querySelectorAll(".xi-cancha [data-xi-j]").length,
+    banco: document.querySelectorAll(".xi-banco [data-xi-j]").length,
+    ayuda: document.querySelector(".xi-ayuda")?.textContent || "",
+  }));
+  check(
+    "cada jugador de la cancha tiene su 📷 y se puede tocar (también los suplentes)",
+    r0.camaras === 2 && r0.jugadores === 2 && r0.banco === 1 && /Toca un jugador/.test(r0.ayuda),
+    JSON.stringify(r0),
+  );
+  await page.evaluate(() => document.querySelector('.xi-cancha [data-xi-j^="L:"] .xi-nom').click());
+  await page.waitForFunction(() => document.querySelector(".pc-wrap .xi-ficha"), null, { timeout: 4000 });
+  const f = await page.evaluate(() => {
+    const w = document.querySelector(".pc-wrap");
+    return {
+      nombre: w.querySelector("h2")?.textContent || "",
+      texto: w.textContent,
+      filas: [...w.querySelectorAll(".xi-ficha-tabla tbody tr")].map((r) =>
+        [...r.cells].map((c) => c.textContent.trim()).join("|"),
+      ),
+      lineas: [...w.querySelectorAll(".xi-linea")].map((x) => x.textContent.trim()),
+      mia: [...w.querySelectorAll(".xi-linea.mine")].map((x) => x.textContent.trim()),
+      aviso: /Todavía no tienes partidos registrados/.test(w.textContent),
+      foto: w.querySelector(".pc-photo")?.getAttribute("src") || "",
+    };
+  });
+  check(
+    "tocar a Haaland abre su ficha con nombre, foto, #9 · Delantero y posible titular 2/3",
+    f.nombre === "Erling Haaland" &&
+      /h9\.png/.test(f.foto) &&
+      /#9 · Delantero · Manchester City/.test(f.texto) &&
+      /Posible titular \(2\/3\)/.test(f.texto),
+    JSON.stringify({ n: f.nombre, foto: f.foto }),
+  );
+  check(
+    "tabla de sus últimos 3 partidos (titular, no jugó, suplente) con remates, a puerta, goles y tarjetas",
+    f.filas.length === 3 &&
+      /Chelsea 2-1 G\|Tit\|6\|3\|1\|0/.test(f.filas[0]) &&
+      /Madrid.*\|No jugó/.test(f.filas[1]) &&
+      /Bradford.*\|Sup\|1\|0\|0\|1/.test(f.filas[2]) &&
+      !f.aviso,
+    JSON.stringify(f.filas),
+  );
+  check(
+    "conteos reales de cada línea en los partidos que jugó; tu línea (A puerta +1.5) resaltada",
+    f.lineas.includes("+0.5 2/2") && f.lineas.includes("+3.5 1/2") && f.mia.join() === "+1.5 1/2",
+    JSON.stringify({ l: f.lineas, m: f.mia }),
+  );
+  await page.evaluate(() => document.querySelector("[data-pc-close]").click());
+  // 📷 abre el buscador de fotos y no la ficha.
+  await page.evaluate(() => document.querySelector('.xi-cancha [data-xi-foto^="L:"]').click());
+  await page.waitForTimeout(120);
+  const cam = await page.evaluate(() => ({
+    pp: !!document.querySelector(".pp-wrap"),
+    pc: !!document.querySelector(".pc-wrap"),
+    nombre: ppState?.name || "",
+    club: ppState?.club || "",
+  }));
+  check(
+    "📷 abre el buscador de fotos de ese jugador (no la ficha)",
+    cam.pp && !cam.pc && cam.nombre === "Erling Haaland" && cam.club === "Manchester City",
+    JSON.stringify(cam),
+  );
+  // Una foto guardada por ti manda sobre la de ESPN.
+  await page.evaluate(() => {
+    document.querySelector(".pp-wrap")?.remove();
+    const dir = readCrestDirectory();
+    dir["player:test"] = {
+      name: "Erling Haaland",
+      club: "Manchester City",
+      photo: "https://example.com/mia-haaland.png",
+    };
+    localStorage.setItem(CREST_DIR, JSON.stringify(dir));
+  });
+  await page.evaluate(() => {
+    closeMatchDetails();
+    openMatchDetails({ couponId: "A", fixtureIndex: 0 });
+    document.querySelector('[data-match-tab="lineups"]').click();
+  });
+  await page.waitForFunction(() => document.querySelector(".xi-cancha"), null, { timeout: 4000 });
+  const src = await page.evaluate(
+    () => document.querySelector('.xi-cancha [data-xi-j^="L:"] img')?.getAttribute("src") || "",
+  );
+  check("la foto que guardaste tú reemplaza la de ESPN", /mia-haaland/.test(src), src);
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------

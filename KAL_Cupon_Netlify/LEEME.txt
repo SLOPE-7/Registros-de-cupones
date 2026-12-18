@@ -1324,7 +1324,7 @@ VERSIÓN 115 — ALINEACIONES (servidor/alineaciones.mjs, site/js/81-alineacione
 - GET /api/alineaciones?home=&away=&date= (ESPN, gratis): busca el partido como /api/estadisticas (buscarEspn) y lee su
   summary. Equipo con 11 titulares en rosters → "confirmada" (formación, dorsal, posición, goles/tarjetas/cambios de
   keyEvents, suplentes). Si no y el partido es "pre" → "posible": lastFiveGames del equipo (todas las competencias),
-  los 3 más recientes con once; cada once de un partido jugado se guarda para siempre ("xi1:<evento>" en el almacén).
+  los 3 más recientes con once; cada once de un partido jugado se guarda para siempre ("xi2:<evento>" en el almacén desde V116).
 - posibleOnce: formación más repetida (empate: la del último partido de la misma liga, luego la más reciente);
   plantilla = el once más reciente con esa formación. Se eligen primero los 11 (portero más titular + 10 de campo
   más titulares; empate: titular en el último de la misma liga, luego en el último) y después se reparten en las
@@ -1338,3 +1338,13 @@ VERSIÓN 115 — ALINEACIONES (servidor/alineaciones.mjs, site/js/81-alineacione
   (parsePlayerBet + samePlayerName, o el apellido solo).
 - Arreglo: en estadisticas.mjs /red/ tomaba «penalty---scored» por roja; ahora /red-card/ y orientar() descarta la
   roja falsa de los partidos guardados antes (mismo jugador y minuto que un gol de penal).
+
+VERSIÓN 116 — FICHA DEL JUGADOR DESDE LA ALINEACIÓN (servidor/alineaciones.mjs, site/js/81-alineaciones.js)
+- El servidor añade a cada jugador st {tiros, aPuerta, goles, asist, amarillas, rojas, faltas, paradas} (stats del
+  roster de ESPN) y jugo ("T" titular, "S" entró, "" no jugó). Para los dos equipos (también los confirmados) busca
+  sus últimos 3 partidos con once; cada jugador lleva ult[] alineado con base[] (null = no jugó). Almacén "xi2:".
+- En la cancha cada jugador es un botón (data-xi-j) → openPlayerCard con pcState.espn; pcPlayerInfo/pcHtml se
+  envuelven: sin registros propios la sección «📡 Sus últimos partidos (ESPN)» sustituye al aviso; con registros va
+  antes de la nota de probabilidad. Conteos = veces que superó la línea / partidos jugados (sin estimar nada).
+- 📷 (data-xi-foto) abre openPlayerPicker en modo foto con el nombre y el equipo del partido; la foto guardada por
+  la persona (findSavedPlayer) tiene prioridad sobre la de ESPN.

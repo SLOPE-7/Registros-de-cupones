@@ -4592,3 +4592,22 @@ input.mv-switch[type="checkbox"]:focus-visible {
 .xi-fuente{margin:0}
 @media (max-width:380px){.xi-foto{width:38px;height:38px;font-size:13px}.xi-nom{font-size:10.5px}}
 .xi-sinfoto .xi-nom b{display:none}
+/* V116 · Toca un jugador → su ficha; 📷 → cambiar su foto */
+.xi-j{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.xi-j:focus-visible .xi-foto{outline:2px solid var(--gold);outline-offset:2px}
+.xi-j:active .xi-foto{transform:scale(.94)}
+.xi-foto{overflow:visible}
+.xi-foto img{border-radius:50%}
+.xi-cam{position:absolute;left:-8px;top:-5px;width:20px;height:20px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.7);
+  background:rgba(15,23,42,.82);font-size:10px;line-height:18px;text-align:center;cursor:pointer;z-index:2;opacity:.85}
+.xi-cam:hover,.xi-cam:focus-visible{opacity:1;outline:2px solid var(--gold)}
+.xi-banco span[data-xi-j]{cursor:pointer}
+.xi-ayuda{margin:6px 0 0}
+.xi-ficha-estado,.xi-ficha-hoy{margin:4px 0}
+.xi-ficha-tabla td:first-child{white-space:normal}
+.xi-ficha-tabla td:not(:first-child),.xi-ficha-tabla th:not(:first-child){text-align:center}
+.xi-lineas-wrap{margin-top:8px}
+.xi-lineas{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}
+.xi-lineas>b{min-width:82px;font-size:13px}
+.xi-linea{font-size:12px;padding:3px 8px;border-radius:999px;background:rgba(148,163,184,.16);border:1px solid transparent}
+.xi-linea.mine{border-color:var(--gold);background:rgba(233,185,73,.18)}
