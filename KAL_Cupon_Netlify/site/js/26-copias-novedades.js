@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "113";
+const APP_VERSION = "114";
 const NOVEDADES = [
+  {
+    v: "114",
+    titulo: "🤖 KAL para Android",
+    items: [
+      "En la tablet: Ajustes → 🔔 Avisos → «⬇️ Descargar app». Es KAL como app, con tus mismos datos y avisos.",
+      "Widget en la pantalla de inicio con tus cupones y los partidos de hoy (mantén presionada la pantalla → Widgets → KAL).",
+      "Marcador fijo en las notificaciones mientras se juegan tus partidos, actualizado cada 30 s; se quita solo al terminar.",
+      "Después de instalarla toca «🔗 Conectar app Android» una vez para darle la clave de tu widget.",
+    ],
+  },
   {
     v: "113",
     titulo: "🔄 iPhone y tablet sincronizados",

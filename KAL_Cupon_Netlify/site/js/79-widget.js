@@ -166,7 +166,8 @@ Script.complete();
 }
 
 let wgUltimo = "";
-async function wgCopiar(nuevo) {
+// La clave del widget es de este aparato (va con sus notificaciones): la del iPhone y la de la tablet son distintas.
+async function wgClave(nuevo) {
   const sub = typeof pushSubscription === "function" ? await pushSubscription(false) : null;
   if (!sub || !alertCfg().enabled)
     throw Error("Primero activa las notificaciones de KAL (arriba en esta sección).");
@@ -174,7 +175,10 @@ async function wgCopiar(nuevo) {
   await syncAlerts(true);
   const d = await postAlerts({ accion: "widget", endpoint: sub.endpoint, nuevo: !!nuevo });
   if (!d?.token) throw Error(d?.error || "El servidor no dio la clave del widget.");
-  wgUltimo = wgScript(location.origin, d.token);
+  return d.token;
+}
+async function wgCopiar(nuevo) {
+  wgUltimo = wgScript(location.origin, await wgClave(nuevo));
   let copiado = false;
   try {
     await navigator.clipboard.writeText(wgUltimo);
@@ -182,7 +186,44 @@ async function wgCopiar(nuevo) {
   } catch {}
   return copiado;
 }
+// V114 · Android: app propia (carpeta android/ del repositorio, la compila GitHub) con widget y marcador fijo.
+// «Conectar» le pasa la clave a la app con kal://vincular?t=… (si la app no está, Chrome abre la descarga).
+const WG_ANDROID = /Android/i.test(navigator.userAgent || "");
+const WG_APK = "https://github.com/SLOPE-7/Registros-de-cupones/releases/download/android/KAL-Android.apk";
+let wgAppEnlace = "";
+function wgEnlaceApp(token) {
+  return (
+    "intent://vincular?t=" +
+    encodeURIComponent(token) +
+    "#Intent;scheme=kal;package=com.kal.futbolpro;S.browser_fallback_url=" +
+    encodeURIComponent(WG_APK) +
+    ";end"
+  );
+}
+function wgHtmlAndroid() {
+  return (
+    '<div class="wg-box wg-android"><b>📱 App de Android: widget y marcador fijo</b>' +
+    '<p class="small muted">KAL como app, un widget con tus cupones y el marcador de tus partidos fijo en las ' +
+    "notificaciones mientras se juegan (se actualiza cada 30 s).</p>" +
+    '<ol class="small muted wg-pasos"><li>Toca «Descargar app» e instala <b>KAL-Android.apk</b> (Chrome te pedirá ' +
+    "permitir «instalar apps desconocidas»).</li>" +
+    "<li>Vuelve aquí y toca «Conectar app Android».</li>" +
+    "<li>Mantén presionada la pantalla de inicio → Widgets → KAL.</li></ol>" +
+    '<div class="wg-botones"><a class="btn sm" href="' +
+    WG_APK +
+    '" data-wg-apk>⬇️ Descargar app</a>' +
+    '<button type="button" class="btn sm gold" data-wg-android>🔗 Conectar app Android</button>' +
+    '<button type="button" class="btn sm" data-wg-nueva>🔑 Cambiar clave</button></div>' +
+    (wgAppEnlace
+      ? '<p class="small muted">Si la app no se abrió: <a href="' +
+        esc(wgAppEnlace) +
+        '" data-wg-abrir>toca aquí</a>.</p>'
+      : "") +
+    "</div>"
+  );
+}
 function wgHtml() {
+  if (WG_ANDROID) return wgHtmlAndroid();
   return (
     '<div class="wg-box"><b>📱 Widget en tu iPhone</b>' +
     '<p class="small muted">Tus cupones («3/5») y los marcadores de hoy en la pantalla de bloqueo o de inicio. ' +
@@ -210,24 +251,32 @@ if (typeof renderAlertsBox === "function") {
   };
 }
 document.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-wg-copiar],[data-wg-nueva]");
+  const b = e.target.closest("[data-wg-copiar],[data-wg-nueva],[data-wg-android]");
   if (!b) return;
   const nuevo = b.hasAttribute("data-wg-nueva");
   if (
     nuevo &&
     !confirm(
-      "¿Cambiar la clave? El widget que ya tengas dejará de funcionar hasta que pegues el nuevo script.",
+      WG_ANDROID
+        ? "¿Cambiar la clave? La app de Android dejará de actualizarse hasta que la conectes otra vez."
+        : "¿Cambiar la clave? El widget que ya tengas dejará de funcionar hasta que pegues el nuevo script.",
     )
   )
     return;
   b.disabled = true;
   try {
-    const copiado = await wgCopiar(nuevo);
-    toast(
-      copiado
-        ? "Script copiado ✅ Pégalo en Scriptable."
-        : "Listo. Mantén presionado el texto de abajo → Seleccionar todo → Copiar.",
-    );
+    if (WG_ANDROID) {
+      wgAppEnlace = wgEnlaceApp(await wgClave(nuevo));
+      toast("Abriendo la app de KAL para conectarla…");
+      location.href = wgAppEnlace;
+    } else {
+      const copiado = await wgCopiar(nuevo);
+      toast(
+        copiado
+          ? "Script copiado ✅ Pégalo en Scriptable."
+          : "Listo. Mantén presionado el texto de abajo → Seleccionar todo → Copiar.",
+      );
+    }
   } catch (err) {
     toast(err?.message || "No se pudo preparar el widget.");
   }

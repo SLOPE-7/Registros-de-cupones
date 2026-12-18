@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Cada compilación en GitHub sube el número de versión, así la tablet instala encima sin desinstalar.
+def numero = (System.getenv('KAL_VERSION_CODE') ?: '1') as int
+
+android {
+    namespace 'com.kal.futbolpro'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.kal.futbolpro'
+        minSdk 24
+        targetSdk 35
+        versionCode numero
+        versionName "1.${numero}"
+    }
+
+    // Firma fija para que las actualizaciones instalen encima y para el enlace con la web (assetlinks.json).
+    // No protege datos: la app no guarda claves del servidor; la clave del widget vive solo en el aparato.
+    signingConfigs {
+        kal {
+            storeFile file('../kal-release.jks')
+            storePassword 'kal-futbol-pro'
+            keyAlias 'kal'
+            keyPassword 'kal-futbol-pro'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.kal
+        }
+        debug {
+            signingConfig signingConfigs.kal
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

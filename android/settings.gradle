@@ -1,0 +1,18 @@
+// KAL Fútbol Pro para Android: la app es la misma PWA (Trusted Web Activity, comparte datos y avisos con
+// Chrome) más un widget y el marcador fijo en las notificaciones, que leen /api/widget con la clave del aparato.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "KAL"
+include ":app"

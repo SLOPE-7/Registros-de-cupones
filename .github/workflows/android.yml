@@ -1,0 +1,57 @@
+# Compila la app de Android de KAL (carpeta android/) y la publica como descarga fija:
+# https://github.com/SLOPE-7/Registros-de-cupones/releases/download/android/KAL-Android.apk
+name: App Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Compilar APK
+        working-directory: android
+        env:
+          KAL_VERSION_CODE: ${{ github.run_number }}
+        run: gradle --no-daemon --stacktrace assembleRelease
+
+      - name: Revisar firma
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK" | tee firma.txt
+          grep -qi "d9f5d9a89a10618a94de810d70a82c3f3b23f6ebe8ed63c96f2132719776a16d" firma.txt
+          cp "$APK" KAL-Android.apk
+
+      - name: Publicar descarga
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android --yes --cleanup-tag || true
+          gh release create android KAL-Android.apk \
+            --target "$GITHUB_SHA" \
+            --title "KAL para Android 1.${{ github.run_number }}" \
+            --notes "Instala KAL-Android.apk en la tablet (permite «instalar apps desconocidas» para Chrome). Las versiones nuevas instalan encima sin perder nada."

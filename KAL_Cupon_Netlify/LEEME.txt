@@ -1300,3 +1300,22 @@ cloudflare/worker.mjs)
   dos dispositivos no se pasan la misma copia sin fin). Escudos/fotos viajan con la copia (mergeLogoStores).
 - Cuándo: al abrir (siempre compara), al volver, cada minuto (solo «leer» con la versión: respuesta mínima si no hay
   nada nuevo) y 8 s después de guardar.
+
+VERSIÓN 114 — APP DE ANDROID (carpeta android/ en la raíz del repositorio, .github/workflows/android.yml)
+- Trusted Web Activity (androidbrowserhelper 2.5.0): la app es esta misma PWA abierta con el Chrome de la tablet, así
+  que comparte datos, sesión y avisos con Chrome. DelegationService: los avisos web salen con el ícono de la app.
+- assetlinks: el Worker responde /.well-known/assetlinks.json (ASSETLINKS en cloudflare/worker.mjs) con la huella
+  SHA-256 de android/kal-release.jks; sin eso la app abre igual pero con barrita de dirección.
+- La firma (kal-release.jks) está en el repositorio a propósito: GitHub Actions no tiene acceso a secretos desde
+  aquí y una firma fija hace que cada versión nueva instale encima. No guarda datos ni claves del servidor.
+- Nativo: Motor (GET /api/widget?t=&tz=, guarda la última respuesta), KalWidget (3 líneas = bloqueo.filas del
+  servidor), VivoService (servicio dataSync con notificación fija, cada 30 s mientras haya partidos "in"; se apaga
+  solo), Alarma (cada 15 min sin partidos; exacta 30 s antes del próximo inicio, porque solo desde una alarma exacta
+  Android deja encender el servicio en segundo plano), Arranque (reprograma al encender), VincularActivity.
+- La clave del widget es por suscripción de avisos (la de la tablet es otra que la del iPhone). En Android la caja
+  de Ajustes → 🔔 Avisos cambia a «Descargar app» + «Conectar app Android» (intent://vincular?t=…#Intent;scheme=kal;
+  package=com.kal.futbolpro;S.browser_fallback_url=<APK>).
+- Compilación: cada push a main que toque android/ compila en GitHub (Gradle 8.10.2, AGP 8.7.3, SDK 35, Java 17),
+  revisa la firma con apksigner y reemplaza la descarga fija
+  https://github.com/SLOPE-7/Registros-de-cupones/releases/download/android/KAL-Android.apk (versionCode =
+  número de ejecución, versionName 1.N).

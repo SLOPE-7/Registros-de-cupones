@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KAL</string>
+    <string name="widget">KAL · cupones y marcador</string>
+    <string name="vincular">Conectar KAL</string>
+    <string name="widget_desc">Tus cupones y los partidos de hoy, con el marcador en vivo.</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://kal-cupones.sergio-davidlopezmartinez-hn.workers.dev\"}}]</string>
+</resources>

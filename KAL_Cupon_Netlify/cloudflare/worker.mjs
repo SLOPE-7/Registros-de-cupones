@@ -209,9 +209,28 @@ async function api(nombre, request, env) {
   return null;
 }
 
+// V114 · App de Android (TWA): Android comprueba que la app y esta web son del mismo dueño con la huella de la
+// firma de la app. Sin esto la app igual abre, pero con una barrita de dirección arriba.
+export const ASSETLINKS = [
+  {
+    relation: ["delegate_permission/common.handle_all_urls"],
+    target: {
+      namespace: "android_app",
+      package_name: "com.kal.futbolpro",
+      sha256_cert_fingerprints: [
+        "D9:F5:D9:A8:9A:10:61:8A:94:DE:81:0D:70:A8:2C:3F:3B:23:F6:EB:E8:ED:63:C9:6F:21:32:71:97:76:A1:6D",
+      ],
+    },
+  },
+];
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
+    if (pathname === "/.well-known/assetlinks.json")
+      return new Response(JSON.stringify(ASSETLINKS), {
+        headers: { "content-type": "application/json", "cache-control": "public, max-age=3600" },
+      });
     const m = pathname.match(/^\/(?:\.netlify\/functions|api)\/([a-z-]+)\/?$/);
     if (m) {
       exponerVariables(env);

@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "113");
+        localStorage.setItem("kal_version_vista", "114");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -15559,6 +15559,110 @@ section("96. V113 · 🔄 Sincronización iPhone ↔ tablet (cifrada, por el ser
       sw.includes("'/js/80-sincronizar.js'") &&
       /idFromName\("sync:" \+ id\)/.test(worker),
   );
+}
+
+section("97. V114 · 🤖 App de Android (TWA + widget + marcador fijo)");
+{
+  const fs = await import("node:fs");
+  const AND = path.join(ROOT, "..", "android");
+  const leer = (f) => fs.readFileSync(path.join(AND, f), "utf8");
+  // worker.mjs importa «cloudflare:workers» (no carga en Node): se revisa el texto y se evalúa la constante.
+  const fuente = fs.readFileSync(path.join(ROOT, "cloudflare/worker.mjs"), "utf8");
+  const U = "https://kal-cupones.sergio-davidlopezmartinez-hn.workers.dev";
+  const bloque = fuente.match(/export const ASSETLINKS = (\[[\s\S]*?\n\]);/)?.[1] || "[]";
+  const al = Function("return " + bloque)();
+  const huella = al[0]?.target?.sha256_cert_fingerprints?.[0] || "";
+  check(
+    "el servidor publica /.well-known/assetlinks.json con el paquete y la huella de la app",
+    /pathname === "\/\.well-known\/assetlinks\.json"\)\s*return new Response\(JSON\.stringify\(ASSETLINKS\)/.test(
+      fuente,
+    ) &&
+      al[0]?.target?.package_name === "com.kal.futbolpro" &&
+      /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(huella),
+    JSON.stringify(al),
+  );
+  const flujo = fs.readFileSync(path.join(ROOT, "..", ".github/workflows/android.yml"), "utf8");
+  check(
+    "GitHub revisa que el APK esté firmado con esa misma huella y lo publica en la descarga fija",
+    flujo.includes(huella.replace(/:/g, "").toLowerCase()) &&
+      /gh release create android KAL-Android\.apk/.test(flujo) &&
+      /assembleRelease/.test(flujo),
+  );
+  const manifiesto = leer("app/src/main/AndroidManifest.xml");
+  const motor = leer("app/src/main/java/com/kal/futbolpro/Motor.java");
+  const cadenas = leer("app/src/main/res/values/strings.xml");
+  check(
+    "la app abre esta misma dirección, verifica el dominio y acepta kal://vincular",
+    manifiesto.includes('android:value="' + U + '/"') &&
+      manifiesto.includes('android:host="' + U.slice(8) + '"') &&
+      /android:scheme="kal" android:host="vincular"/.test(manifiesto) &&
+      motor.includes('ORIGEN = "' + U + '"') &&
+      cadenas.includes("https://" + U.slice(8)),
+  );
+  check(
+    "el marcador fijo es un servicio dataSync con su permiso y lee /api/widget cada 30 s",
+    /foregroundServiceType="dataSync"/.test(manifiesto) &&
+      manifiesto.includes("FOREGROUND_SERVICE_DATA_SYNC") &&
+      manifiesto.includes("POST_NOTIFICATIONS") &&
+      /CADA = 30 \* 1000L/.test(leer("app/src/main/java/com/kal/futbolpro/VivoService.java")) &&
+      motor.includes('"/api/widget?t="'),
+  );
+  const java = fs
+    .readdirSync(path.join(AND, "app/src/main/java/com/kal/futbolpro"))
+    .map((f) => leer("app/src/main/java/com/kal/futbolpro/" + f))
+    .join("\n");
+  const ids = [...new Set([...java.matchAll(/R\.id\.(\w+)/g)].map((m) => m[1]))];
+  const layout = leer("app/src/main/res/layout/widget_kal.xml");
+  const faltan = ids.filter((id) => !layout.includes("@+id/" + id));
+  const clases = [...manifiesto.matchAll(/android:name="\.(\w+)"/g)].map((m) => m[1]);
+  check(
+    "cada pieza del manifiesto existe en el código y el widget usa ids que están en su diseño",
+    ids.length >= 5 &&
+      !faltan.length &&
+      clases.length >= 6 &&
+      clases.every((c) => fs.existsSync(path.join(AND, "app/src/main/java/com/kal/futbolpro", c + ".java"))),
+    JSON.stringify({ faltan, clases }),
+  );
+  check(
+    "la firma de la app está en el repositorio (las versiones nuevas instalan encima)",
+    fs.existsSync(path.join(AND, "kal-release.jks")) &&
+      /storeFile file\('\.\.\/kal-release\.jks'\)/.test(leer("app/build.gradle")),
+  );
+
+  // En la tablet (Chrome Android) la caja del widget cambia: descarga de la app y «Conectar app Android».
+  const ua =
+    "Mozilla/5.0 (Linux; Android 14; SM-X200) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  const { ctx, page } = await open(baseDb(), { ctxOpts: { userAgent: ua } });
+  const p = await page.evaluate(() => {
+    renderAlertsBox();
+    const caja = document.querySelector("#alertsBox .wg-box");
+    return {
+      android: WG_ANDROID,
+      clase: caja?.classList.contains("wg-android"),
+      conectar: !!caja?.querySelector("[data-wg-android]"),
+      copiar: !!caja?.querySelector("[data-wg-copiar]"),
+      apk: caja?.querySelector("[data-wg-apk]")?.getAttribute("href"),
+      enlace: wgEnlaceApp("ab".repeat(18)),
+    };
+  });
+  check(
+    "en Android, Ajustes → 🔔 Avisos ofrece «Descargar app» y «Conectar app Android» (sin Scriptable)",
+    p.android &&
+      p.clase &&
+      p.conectar &&
+      !p.copiar &&
+      p.apk === "https://github.com/SLOPE-7/Registros-de-cupones/releases/download/android/KAL-Android.apk",
+    JSON.stringify(p),
+  );
+  check(
+    "«Conectar» abre kal://vincular con la clave en la app (y la descarga si no está instalada)",
+    p.enlace.startsWith(
+      "intent://vincular?t=" + "ab".repeat(18) + "#Intent;scheme=kal;package=com.kal.futbolpro;",
+    ) && p.enlace.includes("S.browser_fallback_url=https%3A%2F%2Fgithub.com%2F"),
+    p.enlace,
+  );
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------
