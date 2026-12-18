@@ -15372,6 +15372,15 @@ section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador
       /postMessage\(\{ kal: 'push', data \}\)/.test(sw) &&
       /nombre === "widget"\) return widgetHandler/.test(worker),
   );
+  const vivoSrc = fs.readFileSync(path.join(ROOT, "servidor/vivo.mjs"), "utf8"),
+    estSrc = fs.readFileSync(path.join(ROOT, "servidor/estadisticas.mjs"), "utf8"),
+    mvSrc = fs.readFileSync(path.join(SITE, "js/64-marcador-espn.js"), "utf8");
+  check(
+    "V112f · el marcador de ESPN se guarda 10 s (antes 60) en el servidor y la app lo refresca cada 45 s (antes 2 min)",
+    /Date\.now\(\) \+ 10000 \}\)/.test(vivoSrc) &&
+      /hasta: Date\.now\(\) \+ 15000/.test(estSrc) &&
+      /MV_CADA = 45000/.test(mvSrc),
+  );
   const js55 = fs.readFileSync(path.join(SITE, "js/55-diseno-v65.js"), "utf8"),
     css = fs.readFileSync(path.join(SITE, "css/24-diseno-v65.css"), "utf8");
   check(

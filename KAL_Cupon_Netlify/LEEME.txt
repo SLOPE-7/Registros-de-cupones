@@ -1284,3 +1284,5 @@ cloudflare/worker.mjs, wrangler.toml, site/sw.js)
   y más grande). Así se pueden mejorar sin volver a pegar el script.
 - V112e: en el iPhone el rectangular corta a ~24 letras («Uniao Leiria 0-0 Opor…»). widgetBloqueo usa corto()
   (sin FC/Club/Uniao…, «Man City», «PSG»), el minuto primero, barra de 5 y el nombre del cupón sin «Cupón».
+- V112f: avisos y marcador lentos: resumenVivo guardaba ESPN 60 s en memoria (la vuelta de 15 s no veía goles
+  nuevos hasta el minuto) → 10 s; /api/estadisticas en vivo 45 s → 15 s; la app (MV_CADA) 2 min → 45 s.

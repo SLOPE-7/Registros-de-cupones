@@ -363,7 +363,8 @@ export function detectar(previo, d, p, tipos = {}) {
   return { eventos, nuevo };
 }
 
-// Resumen de ESPN de un partido (1 minuto en memoria; si ya terminó, se guarda como las estadísticas oficiales).
+// Resumen de ESPN de un partido (10 s en memoria; si ya terminó, se guarda como las estadísticas oficiales).
+// V112f · Antes 1 minuto: con la revisión cada 15 s, el marcador solo cambiaba una vez por minuto (avisos lentos).
 async function resumenVivo(id, { store, fetchImpl }) {
   const k = "vivo:" + id,
     hit = memoria.get(k);
@@ -375,7 +376,7 @@ async function resumenVivo(id, { store, fetchImpl }) {
   }
   const r = resumir(await pedir(ESPN + "summary?event=" + encodeURIComponent(id), fetchImpl));
   if (r.final && store) await store.put("est2:" + id, r).catch(() => {});
-  memoria.set(k, { v: r, hasta: r.final ? Infinity : Date.now() + 60000 });
+  memoria.set(k, { v: r, hasta: r.final ? Infinity : Date.now() + 10000 });
   if (memoria.size > 300) memoria.delete(memoria.keys().next().value);
   return r;
 }

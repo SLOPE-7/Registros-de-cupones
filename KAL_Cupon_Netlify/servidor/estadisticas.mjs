@@ -269,7 +269,7 @@ export async function estadisticas(request, { store, fetchImpl = fetch } = {}) {
       let r = hit && hit.hasta > Date.now() ? hit.v : null;
       if (!r) {
         r = resumir(await pedir(ESPN + "summary?event=" + encodeURIComponent(ev.id), fetchImpl));
-        memoria.set(k, { v: r, hasta: Date.now() + 45000 });
+        memoria.set(k, { v: r, hasta: Date.now() + 15000 }); // V112f · antes 45 s
         if (memoria.size > 300) memoria.delete(memoria.keys().next().value);
         if (r.final && store) await store.put("est2:" + ev.id, r).catch(() => {});
       }

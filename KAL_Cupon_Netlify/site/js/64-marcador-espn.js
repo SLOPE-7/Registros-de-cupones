@@ -9,7 +9,7 @@
 "use strict";
 
 const MV_AUTO_KEY = "kal_mv_auto", // "0" = sin actualización automática
-  MV_CADA = 2 * 60000,
+  MV_CADA = 45000, // V112f · antes cada 2 min: el marcador de la app iba atrasado
   MV_POR_VUELTA = 4;
 const mvBusy = new Set();
 // V91 · Partidos que ESPN no encontró en la última consulta (fk → motivo). Solo en memoria: se avisa en el radar.
