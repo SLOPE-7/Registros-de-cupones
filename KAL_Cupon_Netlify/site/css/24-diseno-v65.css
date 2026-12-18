@@ -4520,3 +4520,11 @@ input.mv-switch[type="checkbox"]:focus-visible {
     Menlo,
     monospace;
 }
+
+/* V113 · 🔄 Sincronizar */
+.sy-box{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.sy-unir{display:flex;gap:8px}
+.sy-unir .input{flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace;text-transform:uppercase}
+.sy-codigo{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.sy-codigo code{font-size:13px;padding:4px 8px;border-radius:8px;background:rgba(127,127,127,.12);word-break:break-all}
+.sy-botones{display:flex;gap:8px;flex-wrap:wrap}

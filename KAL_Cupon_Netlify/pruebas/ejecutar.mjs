@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "112");
+        localStorage.setItem("kal_version_vista", "113");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -15388,6 +15388,176 @@ section("95. V112 · 📱 Widget (Scriptable), ventana emergente con el marcador
     /kalDbPending && performance\.now\(\) - t0 < 12000/.test(js55) &&
       /\.splash\.sp107 \{[^}]*kal-splash-safety 0\.01s linear 12s/.test(css) &&
       css.includes("Cargando tus cupones…"),
+  );
+}
+
+section("96. V113 · 🔄 Sincronización iPhone ↔ tablet (cifrada, por el servidor)");
+{
+  const { syncHandler, syncLeer, syncSubir } = await import(path.join(ROOT, "cloudflare/sincronizar.mjs"));
+  // Servidor simulado: un almacén por espacio, con la misma lógica que el Durable Object.
+  const espacios = new Map();
+  const espacio = (id) => {
+    if (!espacios.has(id)) espacios.set(id, new Map());
+    const m = espacios.get(id);
+    const store = {
+      get: async (k) => m.get(k),
+      put: async (k, v) => void m.set(k, v),
+      delete: async (k) => void m.delete(k),
+    };
+    return {
+      syncLeer: (v) => syncLeer(store, v),
+      syncSubir: (b, d) => syncSubir(store, b, d),
+      syncBorrar: async () => m.clear(),
+    };
+  };
+  const servidor = async (route) => {
+    const req = route.request();
+    const r = await syncHandler(
+      new Request("https://kal.local/api/sync", { method: "POST", body: req.postData() }),
+      espacio,
+    );
+    await route.fulfill({ status: r.status, contentType: "application/json", body: await r.text() });
+  };
+  // Sin código válido no hay nada; subir con una versión vieja da 409.
+  const mal = await syncHandler(
+    new Request("https://x/api/sync", {
+      method: "POST",
+      body: JSON.stringify({ accion: "leer", id: "abc" }),
+    }),
+    espacio,
+  );
+  const idP = "a".repeat(64);
+  const s1 = await espacio(idP).syncSubir(0, "QUJD".repeat(60000));
+  const s2 = await espacio(idP).syncSubir(0, "REVG");
+  const l1 = await espacio(idP).syncLeer(0),
+    l2 = await espacio(idP).syncLeer(1);
+  check(
+    "servidor: código no válido → 400; partes de 100 000; subir sobre una versión vieja → conflicto; leer la misma versión → «igual»",
+    mal.status === 400 &&
+      s1.version === 1 &&
+      espacios.get(idP).get("meta").partes === 3 &&
+      s2.conflicto === true &&
+      l1.datos.length === 240000 &&
+      l2.igual === true,
+    JSON.stringify([mal.status, s1, s2, l2]),
+  );
+
+  const cupon = (id, nombre, home, away) => ({
+    id,
+    name: nombre,
+    created: new Date().toISOString(),
+    houseId: "",
+    type: "simple",
+    stake: 10,
+    odds: 2,
+    payout: 20,
+    fixtures: [
+      {
+        id: id + "f",
+        home,
+        away,
+        competition: "LaLiga",
+        dateISO: isoDay(Date.now()),
+        time: "20:00",
+        markets: [{ market: "1x2", pick: "1", odd: "2", settlement: "pending" }],
+      },
+    ],
+  });
+  const dbA = { ...baseDb(), coupons: [cupon("SA", "Cupón del iPhone", "Villarreal", "Sevilla")] };
+  const dbB = { ...baseDb(), coupons: [cupon("SB", "Cupón de la tablet", "Getafe", "Osasuna")] };
+  const A = await open(dbA),
+    B = await open(dbB);
+  for (const x of [A, B]) await x.page.route("**/api/sync", servidor);
+  const rA = await A.page.evaluate(async () => {
+    document.querySelector("[data-view=settings]")?.click();
+    syGuardarCfg({ codigo: syNuevoCodigo(), version: 0 });
+    const r = await syncNow("prueba");
+    return { r, codigo: syCfg().codigo };
+  });
+  const datosServidor = [...espacios.values()].map((m) => [...m.entries()]).flat();
+  const crudo = JSON.stringify(datosServidor);
+  check(
+    "el iPhone crea el código y sube; el servidor solo guarda datos cifrados (no se lee «Cupón del iPhone» ni «Villarreal»)",
+    rA.r.subio === true &&
+      /^([A-HJ-NP-Z2-9]{4}-){5}[A-HJ-NP-Z2-9]{4}$/.test(rA.codigo) &&
+      !crudo.includes("iPhone") &&
+      !crudo.includes("Villarreal"),
+    JSON.stringify(rA.r),
+  );
+  const rB = await B.page.evaluate(async (codigo) => {
+    syGuardarCfg({ codigo: syNorm(codigo.toLowerCase().replace(/-/g, " ")), version: -1 });
+    const r = await syncNow("prueba");
+    return { r, nombres: db.coupons.map((c) => c.name).sort() };
+  }, rA.codigo);
+  check(
+    "la tablet se une con el código (aunque lo escriba en minúsculas): trae el cupón del iPhone y conserva el suyo",
+    rB.r.ok && rB.r.trajo && rB.nombres.join("|") === "Cupón de la tablet|Cupón del iPhone",
+    JSON.stringify(rB),
+  );
+  const rA2 = await A.page.evaluate(async () => {
+    const r = await syncNow("prueba");
+    return { r, nombres: db.coupons.map((c) => c.name).sort() };
+  });
+  check(
+    "el iPhone recibe el cupón de la tablet: los dos quedan iguales",
+    rA2.r.trajo && rA2.nombres.join("|") === "Cupón de la tablet|Cupón del iPhone",
+    JSON.stringify(rA2),
+  );
+  // En la tablet: se marca ganado un mercado (sin tocar «updated») y se borra el cupón de la tablet.
+  const rB2 = await B.page.evaluate(async () => {
+    const c = db.coupons.find((x) => x.id === "SA");
+    c.fixtures[0].markets[0].settlement = "won";
+    db.coupons = db.coupons.filter((x) => x.id !== "SB");
+    markDeleted("coupons", "SB");
+    save();
+    return await syncNow("prueba");
+  });
+  const rA3 = await A.page.evaluate(async () => {
+    const r = await syncNow("prueba");
+    const r2 = await syncNow("prueba"); // ya no hay nada que subir ni traer
+    const c = db.coupons.find((x) => x.id === "SA");
+    return { r, r2, ids: db.coupons.map((x) => x.id), st: c?.fixtures[0].markets[0].settlement };
+  });
+  check(
+    "un cambio en la tablet (mercado ganado) y un cupón borrado llegan al iPhone; después no se suben copias de más",
+    rB2.subio &&
+      rA3.r.trajo &&
+      rA3.st === "won" &&
+      rA3.ids.join() === "SA" &&
+      rA3.r2.igual === true &&
+      !rA3.r2.subio,
+    JSON.stringify([rB2, rA3]),
+  );
+  const caja = await A.page.evaluate(async () => {
+    await renderSnapshotBox();
+    const el = document.getElementById("syncBox");
+    return { txt: el?.textContent || "", ahora: !!el?.querySelector("[data-sy-ahora]") };
+  });
+  check(
+    "Ajustes muestra «🔄 Sincronizar» con el código oculto, «Sincronizar ahora» y el estado",
+    /Sincronizar con otro dispositivo/.test(caja.txt) &&
+      /••••/.test(caja.txt) &&
+      caja.ahora &&
+      /Sincronizado/.test(caja.txt),
+    caja.txt,
+  );
+  const malo = await B.page.evaluate(() => [syNorm("ABCD-EFGH"), syNorm("O0I1".repeat(6))]);
+  check("un código mal escrito no se acepta", malo[0] === null && malo[1] === null);
+  check(
+    "sin errores",
+    !A.page.errors.length && !B.page.errors.length,
+    [...A.page.errors, ...B.page.errors].join(" | "),
+  );
+  await A.ctx.close();
+  await B.ctx.close();
+  const html = fs.readFileSync(path.join(SITE, "index.html"), "utf8"),
+    sw = fs.readFileSync(path.join(SITE, "sw.js"), "utf8"),
+    worker = fs.readFileSync(path.join(ROOT, "cloudflare/worker.mjs"), "utf8");
+  check(
+    "80-sincronizar.js se carga y queda sin conexión; /api/sync usa un Durable Object por espacio",
+    html.includes('src="js/80-sincronizar.js"') &&
+      sw.includes("'/js/80-sincronizar.js'") &&
+      /idFromName\("sync:" \+ id\)/.test(worker),
   );
 }
 

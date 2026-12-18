@@ -17,6 +17,7 @@ import catalogo from "../servidor/catalogo.mjs";
 import imagenes from "../servidor/imagenes.mjs";
 import { manejar as analista, ejecutar as ejecutarAnalisis } from "../servidor/analista.mjs";
 import { avisosHandler, enviarAvisos, widgetHandler } from "./avisos.mjs";
+import { syncHandler, syncLeer, syncSubir } from "./sincronizar.mjs";
 const VUELTAS_PAGO = 4;
 import { datosPartido, proximosPartidos } from "./datos-partido.mjs";
 import { manejar as creditos } from "../servidor/creditos.mjs";
@@ -39,6 +40,17 @@ export class Almacen extends DurableObject {
   }
   async listar(prefijo) {
     return [...(await this.ctx.storage.list({ prefix: prefijo })).keys()];
+  }
+
+  // ---- V113 · Sincronización (un objeto por espacio "sync:<id>"; solo guarda datos cifrados por la app) ----
+  async syncLeer(version) {
+    return syncLeer(this.ctx.storage, version);
+  }
+  async syncSubir(base, datos) {
+    return syncSubir(this.ctx.storage, base, datos);
+  }
+  async syncBorrar() {
+    await this.ctx.storage.deleteAll();
   }
 
   // ---- Análisis en segundo plano (un objeto por análisis) ----
@@ -166,6 +178,8 @@ async function api(nombre, request, env) {
   if (FUNCIONES[nombre]) return FUNCIONES[nombre](request);
   if (nombre === "avisos") return avisosHandler(request, almacen(env));
   if (nombre === "widget") return widgetHandler(request, almacen(env));
+  if (nombre === "sync")
+    return syncHandler(request, (id) => env.ALMACEN.get(env.ALMACEN.idFromName("sync:" + id)));
   if (nombre === "buscar-logo")
     return buscarLogos(request, {
       footballDataKey: env.FOOTBALL_DATA_KEY,

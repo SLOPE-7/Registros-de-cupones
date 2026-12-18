@@ -1286,3 +1286,17 @@ cloudflare/worker.mjs, wrangler.toml, site/sw.js)
   (sin FC/Club/Uniao…, «Man City», «PSG»), el minuto primero, barra de 5 y el nombre del cupón sin «Cupón».
 - V112f: avisos y marcador lentos: resumenVivo guardaba ESPN 60 s en memoria (la vuelta de 15 s no veía goles
   nuevos hasta el minuto) → 10 s; /api/estadisticas en vivo 45 s → 15 s; la app (MV_CADA) 2 min → 45 s.
+
+VERSIÓN 113 — SINCRONIZACIÓN ENTRE DISPOSITIVOS (site/js/80-sincronizar.js, cloudflare/sincronizar.mjs,
+cloudflare/worker.mjs)
+- Código de 24 letras (120 bits al azar). id = SHA-256("kal-sync-id:"+código), clave AES-GCM = SHA-256("kal-sync-key:"+
+  código): el servidor solo ve el id y un bloque cifrado (LZ + AES-GCM, iv al azar), en un Durable Object
+  "sync:<id>" partido en trozos de 100 000 caracteres. POST /api/sync leer/subir/borrar; subir exige base = versión
+  actual (si no, 409 y la app vuelve a leer y juntar).
+- Juntar: mergeDatabases(servidor, local) (empates: gana el servidor) + actionHistory local. Antes, syMarcarCambios
+  pone updated = ahora a cupones/casas/movimientos/picks/predLog cuyo contenido cambió desde la última sincronización
+  (mapa de huellas FNV en kal_sync_mapa_v1): un cambio local nunca pierde contra la copia del servidor.
+- syHuella (SHA-256 de un JSON canónico sin savedAt/actionHistory) evita subir si ya coincide con el servidor (así
+  dos dispositivos no se pasan la misma copia sin fin). Escudos/fotos viajan con la copia (mergeLogoStores).
+- Cuándo: al abrir (siempre compara), al volver, cada minuto (solo «leer» con la versión: respuesta mínima si no hay
+  nada nuevo) y 8 s después de guardar.

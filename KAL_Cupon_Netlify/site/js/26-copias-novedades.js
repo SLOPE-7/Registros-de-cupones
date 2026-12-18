@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "112";
+const APP_VERSION = "113";
 const NOVEDADES = [
+  {
+    v: "113",
+    titulo: "🔄 iPhone y tablet sincronizados",
+    items: [
+      "Ajustes → 🔄 Sincronizar: crea un código en un dispositivo y escríbelo en el otro. Tus cupones, casas, movimientos y escudos quedan iguales en los dos y se ponen al día solos.",
+      "Tus datos se cifran en el dispositivo antes de subir: el servidor de KAL no puede leerlos. No compartas el código.",
+      "Si los dos tienen cupones distintos, quedan todos en los dos; lo editado más recientemente gana y lo borrado se borra en ambos.",
+      "Avisos y marcador más rápidos: el servidor ve los goles en unos 15–30 s y la app refresca el marcador cada 45 s.",
+    ],
+  },
   {
     v: "112",
     titulo: "📱 Widget y avisos más rápidos",
