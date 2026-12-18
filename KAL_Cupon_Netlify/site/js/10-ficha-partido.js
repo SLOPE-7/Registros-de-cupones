@@ -499,6 +499,7 @@ function renderMatchDetail(ref = currentMatchRef) {
     tabs = [
       ["markets", "◎ Mercados"],
       ["datos", "📊 Resumen"],
+      ["lineups", "👕 Alineaciones"], // V115 (81-alineaciones.js)
       ["coupons", "▣ Cupones"],
       ...(ref.draft
         ? []

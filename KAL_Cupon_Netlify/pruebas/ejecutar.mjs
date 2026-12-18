@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "114");
+        localStorage.setItem("kal_version_vista", "115");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -5117,13 +5117,14 @@ section("34. Pestañas del partido y nombres de equipos");
   await page.waitForSelector(".match-tabs");
   const tabs = await page.$$eval(".match-tabs .match-tab", (e) => e.map((x) => x.textContent.trim()));
   check(
-    "la ficha tiene Mercados, Resumen, Cupones, 🎟️ Apostado y 🏁 Final",
-    tabs.length === 5 &&
-      /Apostado/.test(tabs[3]) &&
+    "la ficha tiene Mercados, Resumen, 👕 Alineaciones (V115), Cupones, 🎟️ Apostado y 🏁 Final",
+    tabs.length === 6 &&
       /Mercados/.test(tabs[0]) &&
       /Resumen/.test(tabs[1]) &&
-      /Cupones/.test(tabs[2]) &&
-      /Final/.test(tabs[4]),
+      /Alineaciones/.test(tabs[2]) &&
+      /Cupones/.test(tabs[3]) &&
+      /Apostado/.test(tabs[4]) &&
+      /Final/.test(tabs[5]),
     tabs.join(" | "),
   );
   check("abre en Mercados", await page.$eval(".match-tab.active", (e) => /Mercados/.test(e.textContent)));
@@ -13604,7 +13605,7 @@ section("83. V102 · Pestaña «🎟️ Apostado»: verde ganado, rojo perdido, 
   }));
   check(
     "la pestaña «🎟️ Apostado» va justo antes de «🏁 Final»; en Mercados queda solo un acceso (sin el bloque de abajo)",
-    a.tabs.join() === "markets,datos,coupons,apuestas,final" && /Lo apostado/.test(a.link || "") && !a.viejo,
+    a.tabs.join() === "markets,datos,lineups,coupons,apuestas,final" && /Lo apostado/.test(a.link || "") && !a.viejo,
     JSON.stringify(a),
   );
   await page.click(".ap-link");
@@ -15663,6 +15664,540 @@ section("97. V114 · 🤖 App de Android (TWA + widget + marcador fijo)");
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
+}
+
+section("98. V115 · 👕 Alineaciones (posibles por los últimos 3 partidos y confirmadas)");
+{
+  const A = await import(path.join(ROOT, "servidor/alineaciones.mjs"));
+  const E = await import(path.join(ROOT, "servidor/estadisticas.mjs"));
+  // Un once de ESPN: [lugar, posición, nombre, dorsal]. ids = nombre (en minúsculas, sin espacios).
+  const id = (n) => n.toLowerCase().replace(/\W+/g, "");
+  const xi = (filas) =>
+    filas.map(([lugar, pos, nombre, dorsal]) => ({
+      id: id(nombre),
+      nombre,
+      corto: nombre,
+      dorsal,
+      pos,
+      lugar,
+    }));
+  const hull = [
+    [1, "G", "Tzolakis", "19"],
+    [2, "RB", "Coyle", "2"],
+    [3, "LB", "Giles", "3"],
+    [4, "CD-L", "Mendy", "32"],
+    [5, "CD", "Egan", "15"],
+    [6, "CD-R", "Ajayi", "6"],
+    [7, "CM-R", "Crooks", "25"],
+    [8, "CM", "Gourna", "29"],
+    [9, "CF-L", "Thomas", "7"],
+    [10, "CF-R", "McBurnie", "9"],
+    [11, "CM-L", "Slater", "27"],
+  ];
+  const hull2 = [
+    [1, "G", "Tzolakis", "19"],
+    [2, "RB", "NortonCuffy", "18"],
+    [3, "LB", "Giles", "3"],
+    [4, "CD-L", "Mendy", "32"],
+    [5, "CD", "Egan", "15"],
+    [6, "CD-R", "Ajayi", "6"],
+    [7, "RM", "Crooks", "25"],
+    [8, "CM-R", "Gourna", "29"],
+    [9, "F", "Cho", "11"],
+    [10, "CM-L", "Slater", "27"],
+    [11, "LM", "Thomas", "7"],
+  ];
+  const hull3 = [
+    [1, "G", "Tzolakis", "19"],
+    [2, "RB", "Coyle", "2"],
+    [3, "LB", "Stroud", "21"],
+    [4, "CD-L", "Mendy", "32"],
+    [5, "CD", "Ajayi", "6"],
+    [6, "CD-R", "Herrington", "4"],
+    [7, "RM", "Belloumi", "10"],
+    [8, "CM-R", "Crooks", "25"],
+    [9, "F", "McBurnie", "9"],
+    [10, "CM-L", "Slater", "27"],
+    [11, "LM", "Thomas", "7"],
+  ];
+  const L = [
+    { formacion: "5-3-2", liga: "Premier", xi: xi(hull), rojas: [] },
+    { formacion: "5-4-1", liga: "Premier", xi: xi(hull2), rojas: [] },
+    { formacion: "5-4-1", liga: "Premier", xi: xi(hull3), rojas: [] },
+  ];
+  const pr = A.posibleOnce(L, "Premier");
+  const nombres = pr.xi.map((j) => j.nombre).sort();
+  check(
+    "posible: la formación más usada (5-4-1) y los 11 más titulares (Gourna 2/3 entra, Belloumi 1/3 no)",
+    pr.formacion === "5-4-1" &&
+      pr.de === 3 &&
+      pr.xi.length === 11 &&
+      nombres.includes("Gourna") &&
+      nombres.includes("Coyle") &&
+      !nombres.includes("Belloumi") &&
+      !nombres.includes("NortonCuffy") &&
+      new Set(pr.xi.map((j) => j.id)).size === 11,
+    JSON.stringify(nombres),
+  );
+  const v = Object.fromEntries(pr.xi.map((j) => [j.nombre, j]));
+  check(
+    "cada jugador lleva cuántas veces fue titular y su posición de siempre",
+    v.Tzolakis.veces === 3 &&
+      v.Tzolakis.pos === "G" &&
+      v.Coyle.veces === 2 &&
+      v.Coyle.pos === "RB" &&
+      v.Crooks.pos === "CM-R" &&
+      v.Gourna.pos === "RM",
+    JSON.stringify(pr.xi.map((j) => j.nombre + ":" + j.pos + ":" + j.veces)),
+  );
+  const filas = A.filasDe(pr.formacion, pr.xi).map((f) => f.map((j) => j.nombre));
+  check(
+    "la cancha: portero, línea de 5 de izquierda a derecha, medio de 4, delantero",
+    JSON.stringify(filas) ===
+      JSON.stringify([
+        ["Tzolakis"],
+        ["Giles", "Mendy", "Egan", "Ajayi", "Coyle"],
+        ["Thomas", "Slater", "Crooks", "Gourna"],
+        ["McBurnie"],
+      ]),
+    JSON.stringify(filas),
+  );
+  const roma = xi([
+    [1, "G", "Svilar"],
+    [2, "CD-L", "Hermoso"],
+    [3, "CD", "Ndicka"],
+    [4, "CD-R", "Balerdi"],
+    [5, "LM", "Molina"],
+    [6, "CM-L", "Kone"],
+    [7, "CM-R", "Cristante"],
+    [8, "RM", "Lulli"],
+    [9, "CF-L", "Soule"],
+    [10, "F", "Malen"],
+    [11, "CF-R", "Dybala"],
+  ]);
+  const f2 = A.filasDe("3-4-2-1", roma).map((f) => f.map((j) => j.nombre));
+  const f3 = A.filasDe("", roma).length;
+  check(
+    "3-4-2-1: los dos mediapuntas (CF-L/CF-R) detrás del 9 (F); sin formación agrupa por altura",
+    JSON.stringify(f2.slice(3)) === JSON.stringify([["Soule", "Dybala"], ["Malen"]]) && f3 >= 4,
+    JSON.stringify(f2),
+  );
+  // Resumen de ESPN: un gol de penal NO es roja (antes /red/ lo tomaba por «penalty---scored»).
+  const athlete = (n) => ({ id: id(n), displayName: n, shortName: n });
+  const roster = (filasR, extra = []) => [
+    ...filasR.map(([lugar, pos, nombre, dorsal]) => ({
+      starter: true,
+      jersey: dorsal,
+      formationPlace: lugar,
+      position: { abbreviation: pos },
+      athlete: athlete(nombre),
+    })),
+    ...extra,
+  ];
+  const sumHull = {
+    header: {
+      id: "77",
+      league: { name: "Premier" },
+      competitions: [
+        {
+          date: "2026-12-14T15:00Z",
+          status: { type: { state: "post", completed: true } },
+          competitors: [
+            { homeAway: "home", team: { id: "306", displayName: "Hull City" } },
+            { homeAway: "away", team: { id: "367", displayName: "Tottenham" } },
+          ],
+        },
+      ],
+    },
+    keyEvents: [
+      {
+        type: { type: "penalty---scored", text: "Penalty - Scored" },
+        scoringPlay: true,
+        clock: { displayValue: "30'" },
+        participants: [{ athlete: { id: id("McBurnie"), displayName: "McBurnie" } }],
+      },
+      {
+        type: { type: "substitution" },
+        clock: { displayValue: "70'" },
+        participants: [{ athlete: { id: "cho", displayName: "Cho" } }, { athlete: { id: id("McBurnie"), displayName: "McBurnie" } }],
+      },
+      {
+        type: { type: "red-card" },
+        clock: { displayValue: "88'" },
+        participants: [{ athlete: { id: id("Egan"), displayName: "Egan" } }],
+      },
+    ],
+    rosters: [
+      {
+        homeAway: "home",
+        team: { id: "306" },
+        formation: "5-3-2",
+        roster: roster(hull, [
+          { starter: false, jersey: "11", position: { abbreviation: "SUB" }, athlete: athlete("Cho") },
+        ]),
+      },
+    ],
+  };
+  const o = A.oncesDe(sumHull)["306"];
+  const mc = o.xi.find((j) => j.nombre === "McBurnie");
+  check(
+    "confirmada: goles, cambios con minuto y la roja de verdad (el penal no es roja)",
+    o.formacion === "5-3-2" &&
+      mc.goles === 1 &&
+      mc.salio === "70'" &&
+      !mc.roja &&
+      o.rojas.length === 1 &&
+      o.rojas[0] === id("Egan") &&
+      o.suplentes[0].entro === "70'",
+    JSON.stringify({ mc, rojas: o.rojas }),
+  );
+  const resumenE = E.resumir(sumHull);
+  check(
+    "estadísticas: «penalty---scored» ya no sale como 🟥 en el minuto a minuto",
+    !resumenE.eventos.some((e) => e.t === "roja" && e.jugador === "McBurnie") &&
+      resumenE.eventos.some((e) => e.t === "roja" && e.jugador === "Egan"),
+    JSON.stringify(resumenE.eventos),
+  );
+  const viejo = E.orientar(
+    {
+      ...resumenE,
+      goles: [{ min: "30'", jugador: "McBurnie", penal: true, lado: "home" }],
+      eventos: [
+        { t: "roja", min: "30'", lado: "home", jugador: "McBurnie" },
+        { t: "roja", min: "88'", lado: "home", jugador: "Egan" },
+      ],
+    },
+    false,
+  );
+  check(
+    "lo guardado antes con el error se limpia al mostrarlo (la roja falsa del penal desaparece)",
+    viejo.eventos.length === 1 && viejo.eventos[0].jugador === "Egan",
+    JSON.stringify(viejo.eventos),
+  );
+
+  // El servicio completo con ESPN simulado: el partido aún no empieza → posible para los dos equipos.
+  const pedidos = [];
+  const mkSum = (eid, equipo, filasR, form, fecha) => ({
+    header: {
+      id: eid,
+      league: { name: "Premier" },
+      competitions: [
+        {
+          date: fecha,
+          status: { type: { state: "post", completed: true } },
+          competitors: [
+            { homeAway: "home", team: { id: equipo } },
+            { homeAway: "away", team: { id: "999" } },
+          ],
+        },
+      ],
+    },
+    rosters: [{ homeAway: "home", team: { id: equipo }, formation: form, roster: roster(filasR) }],
+  });
+  const previos = {
+    p1: mkSum("p1", "306", hull, "5-3-2", "2026-12-14T15:00Z"),
+    p2: mkSum("p2", "306", hull2, "5-4-1", "2026-12-05T15:00Z"),
+    p3: mkSum("p3", "306", hull3, "5-4-1", "2026-12-02T15:00Z"),
+  };
+  const futuro = {
+    header: {
+      id: "500",
+      league: { name: "Premier" },
+      competitions: [
+        {
+          date: "2026-12-19T15:00Z",
+          status: { type: { state: "pre", completed: false } },
+          competitors: [
+            { homeAway: "home", team: { id: "382", displayName: "Manchester City", color: "99c5ea" } },
+            { homeAway: "away", team: { id: "306", displayName: "Hull City", color: "f28800" } },
+          ],
+        },
+      ],
+    },
+    rosters: [
+      { homeAway: "home", team: { id: "382" } },
+      { homeAway: "away", team: { id: "306" } },
+    ],
+    lastFiveGames: [
+      {
+        team: { id: "306" },
+        events: [
+          {
+            id: "p3",
+            gameDate: "2026-12-02T15:00Z",
+            gameResult: "D",
+            leagueName: "Premier",
+            opponent: { displayName: "Forest" },
+            homeTeamId: "999",
+            homeTeamScore: "1",
+            awayTeamScore: "1",
+          },
+          {
+            id: "p1",
+            gameDate: "2026-12-14T15:00Z",
+            gameResult: "W",
+            leagueName: "Premier",
+            opponent: { displayName: "Spurs" },
+            homeTeamId: "306",
+            homeTeamScore: "2",
+            awayTeamScore: "0",
+          },
+          {
+            id: "p2",
+            gameDate: "2026-12-05T15:00Z",
+            gameResult: "W",
+            leagueName: "Premier",
+            opponent: { displayName: "Bournemouth" },
+            homeTeamId: "999",
+            homeTeamScore: "0",
+            awayTeamScore: "2",
+          },
+          {
+            id: "p0",
+            gameDate: "2026-11-28T15:00Z",
+            gameResult: "L",
+            leagueName: "Premier",
+            opponent: { displayName: "X" },
+          },
+        ],
+      },
+      { team: { id: "382" }, events: [] },
+    ],
+  };
+  const fetchSim = async (url) => {
+    pedidos.push(url);
+    const u = String(url);
+    let body;
+    if (u.includes("scoreboard?dates=20261219"))
+      body = {
+        events: [
+          {
+            id: "500",
+            date: "2026-12-19T15:00Z",
+            competitions: [
+              {
+                status: { type: { state: "pre" } },
+                competitors: [
+                  { homeAway: "home", team: { displayName: "Manchester City", abbreviation: "MNC" } },
+                  { homeAway: "away", team: { displayName: "Hull City", abbreviation: "HUL" } },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+    else if (u.includes("scoreboard")) body = { events: [] };
+    else if (u.includes("event=500")) body = futuro;
+    else body = previos[u.match(/event=(\w+)/)?.[1]] || {};
+    return new Response(JSON.stringify(body), { status: 200 });
+  };
+  const mem = new Map();
+  const store = {
+    get: async (k) => mem.get(k) ?? null,
+    put: async (k, v) => void mem.set(k, structuredClone(v)),
+  };
+  const req = () =>
+    new Request(
+      "https://x/api/alineaciones?" +
+        new URLSearchParams({ home: "Manchester City", away: "Hull City", date: "2026-12-19" }),
+    );
+  const r1 = await (await A.alineaciones(req(), { store, fetchImpl: fetchSim })).json();
+  const vis = r1.visitante;
+  check(
+    "/api/alineaciones: Hull posible 5-4-1 con sus últimos 3 (el más reciente primero) y marcador desde Hull",
+    r1.disponible &&
+      vis.tipo === "posible" &&
+      vis.formacion === "5-4-1" &&
+      vis.de === 3 &&
+      vis.filas.flat().length === 11 &&
+      vis.base.map((b) => b.id).join() === "p1,p2,p3" &&
+      vis.base[0].marcador === "2-0" &&
+      vis.base[1].marcador === "2-0" &&
+      vis.color === "#f28800",
+    JSON.stringify(vis.base),
+  );
+  check(
+    "si un equipo no tiene partidos con alineación, lo dice (no inventa)",
+    r1.local.tipo === "sin-datos" && /ESPN no tiene alineaciones/.test(r1.local.motivo) && !r1.local.filas,
+    JSON.stringify(r1.local),
+  );
+  check(
+    "los onces de partidos ya jugados se guardan para siempre (no se vuelven a pedir)",
+    ["xi1:p1", "xi1:p2", "xi1:p3"].every((k) => mem.has(k)),
+    [...mem.keys()].join(),
+  );
+  const malo = await A.alineaciones(new Request("https://x/api/alineaciones?home=A"), {
+    store,
+    fetchImpl: fetchSim,
+  });
+  check("pide equipos y fecha", malo.status === 400);
+
+  // La pestaña en la app (con el servidor simulado).
+  const resp = {
+    disponible: true,
+    fuente: "ESPN",
+    id: "500",
+    estado: "pre",
+    final: false,
+    fecha: "2099-01-01T15:00Z",
+    liga: "Premier",
+    local: {
+      nombre: "Manchester City",
+      color: "#99c5ea",
+      tipo: "posible",
+      formacion: "4-2-3-1",
+      de: 3,
+      filas: [
+        [
+          {
+            id: "1",
+            nombre: "Gianluigi Donnarumma",
+            corto: "G. Donnarumma",
+            dorsal: "1",
+            pos: "G",
+            veces: 2,
+          },
+        ],
+        [
+          { id: "2", nombre: "Josko Gvardiol", corto: "J. Gvardiol", dorsal: "24", pos: "LB", veces: 2 },
+          { id: "3", nombre: "Ruben Dias", corto: "R. Dias", dorsal: "3", pos: "CD-L", veces: 3 },
+          { id: "4", nombre: "Marc Guehi", corto: "M. Guéhi", dorsal: "6", pos: "CD-R", veces: 2 },
+          {
+            id: "5",
+            nombre: "Abdukodir Khusanov",
+            corto: "A. Khusanov",
+            dorsal: "45",
+            pos: "RB",
+            veces: 1,
+            rojaPrevia: true,
+          },
+        ],
+        [{ id: "9", nombre: "Erling Haaland", corto: "E. Haaland", dorsal: "9", pos: "F", veces: 2 }],
+      ],
+      base: [
+        {
+          id: "p1",
+          fecha: "2026-12-12T15:00Z",
+          liga: "Premier",
+          rival: "Chelsea",
+          res: "D",
+          marcador: "3-3",
+          formacion: "4-2-3-1",
+        },
+      ],
+    },
+    visitante: {
+      nombre: "Hull City",
+      color: "#f28800",
+      tipo: "confirmada",
+      formacion: "5-4-1",
+      filas: [
+        [
+          {
+            id: "19",
+            nombre: "Kyriakos Tzolakis",
+            corto: "K. Tzolakis",
+            dorsal: "19",
+            pos: "G",
+            goles: 1,
+            salio: "70'",
+          },
+        ],
+      ],
+      suplentes: [{ id: "11", nombre: "Mohamed Cho", corto: "M. Cho", dorsal: "11", entro: "70'" }],
+    },
+  };
+  const db0 = baseDb();
+  db0.coupons[0].fixtures[0] = {
+    ...db0.coupons[0].fixtures[0],
+    home: "Manchester City",
+    away: "Hull City",
+    markets: [
+      {
+        market: "Remates a Puerta (Erling Haaland (MCI))",
+        pick: "Más de 1.5",
+        odd: "1.80",
+        settlement: "pending",
+      },
+    ],
+  };
+  const { ctx, page } = await open(db0);
+  let llamadas = 0;
+  await page.route("**/api/alineaciones?*", (route) => {
+    llamadas++;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(resp) });
+  });
+  await page.evaluate(() => openMatchDetails({ couponId: "A", fixtureIndex: 0 }));
+  await page.waitForTimeout(150);
+  const tab = await page.evaluate(() => !!document.querySelector('[data-match-tab="lineups"]'));
+  await page.evaluate(() => document.querySelector('[data-match-tab="lineups"]').click());
+  await page.waitForFunction(() => document.querySelector(".xi-cancha"), null, { timeout: 8000 });
+  const p = await page.evaluate(() => {
+    const arriba = [...document.querySelectorAll(".xi-arriba .xi-fila")].map((f) =>
+      [...f.querySelectorAll(".xi-nom")].map((n) => n.textContent.trim()),
+    );
+    return {
+      arriba,
+      chips: [...document.querySelectorAll(".xi-arriba .xi-chip")].map((c) => c.textContent),
+      roja: document.querySelector(".xi-arriba").textContent.includes("🟥"),
+      mio: [...document.querySelectorAll(".xi-mio .xi-nom")].map((n) => n.textContent.trim()),
+      abajo: document.querySelector(".xi-abajo")?.textContent || "",
+      tipos: [...document.querySelectorAll(".xi-tipo")].map((t) => t.textContent),
+      forms: [...document.querySelectorAll(".xi-form")].map((t) => t.textContent),
+      pie: [...document.querySelectorAll(".xi-pie")].map((t) => t.textContent),
+      guardado: !!JSON.parse(localStorage.getItem("kal_xi_v1") || "{}")[
+        fixtureKey(db.coupons[0].fixtures[0])
+      ],
+    };
+  });
+  check("la ficha tiene la pestaña «👕 Alineaciones»", tab);
+  check(
+    "cancha: el local arriba con su derecha a la izquierda de la pantalla (Khusanov … Gvardiol)",
+    JSON.stringify(p.arriba) ===
+      JSON.stringify([
+        ["G. Donnarumma"],
+        ["A. Khusanov", "M. Guéhi", "R. Dias", "J. Gvardiol"],
+        ["E. Haaland"],
+      ]),
+    JSON.stringify(p.arriba),
+  );
+  check(
+    "posible: cada jugador con «n/3» y la 🟥 de su último partido; tu jugador (Haaland) con 🎯",
+    p.chips.join() === "2/3,1/3,2/3,3/3,2/3,2/3" && p.roja && p.mio.join() === "E. Haaland",
+    JSON.stringify(p),
+  );
+  check(
+    "confirmada: goles y cambio en el once, suplentes con su entrada; ✅/🔮 y formación de cada equipo",
+    /⚽/.test(p.abajo) &&
+      /↓70'/.test(p.abajo) &&
+      p.tipos.join() === "🔮 Posible,✅ Confirmada" &&
+      p.forms.join() === "4-2-3-1,5-4-1" &&
+      p.pie.some((t) => /según sus últimos 1 partidos/.test(t) && /Chelsea/.test(t)) &&
+      p.pie.some((t) => /Suplentes de Hull City/.test(t) && /M\. Cho ↑70'/.test(t)),
+    JSON.stringify(p.pie),
+  );
+  check("se guarda en el teléfono para verla sin conexión", p.guardado);
+  // Sin conexión: al reabrir se ve lo guardado sin pedir de nuevo (todavía vigente).
+  const antes = llamadas;
+  await page.evaluate(() => {
+    closeMatchDetails();
+    openMatchDetails({ couponId: "A", fixtureIndex: 0 });
+    document.querySelector('[data-match-tab="lineups"]').click();
+  });
+  await page.waitForTimeout(150);
+  const otraVez = await page.evaluate(() => !!document.querySelector(".xi-cancha"));
+  check("al volver a abrir, la usa sin pedirla otra vez", otraVez && llamadas === antes, String(llamadas));
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+  const html = fs.readFileSync(path.join(SITE, "index.html"), "utf8"),
+    sw = fs.readFileSync(path.join(SITE, "sw.js"), "utf8"),
+    wk = fs.readFileSync(path.join(ROOT, "cloudflare/worker.mjs"), "utf8");
+  check(
+    "81-alineaciones.js se carga y queda sin conexión; /api/alineaciones está en el Worker",
+    html.includes('src="js/81-alineaciones.js"') &&
+      sw.includes("'/js/81-alineaciones.js'") &&
+      /nombre === "alineaciones"\) return alineaciones\(request, \{ store: almacen\(env\) \}\)/.test(wk),
+  );
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------

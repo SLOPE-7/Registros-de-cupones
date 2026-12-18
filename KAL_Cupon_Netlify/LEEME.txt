@@ -1319,3 +1319,22 @@ VERSIÓN 114 — APP DE ANDROID (carpeta android/ en la raíz del repositorio, .
   revisa la firma con apksigner y reemplaza la descarga fija
   https://github.com/SLOPE-7/Registros-de-cupones/releases/download/android/KAL-Android.apk (versionCode =
   número de ejecución, versionName 1.N).
+
+VERSIÓN 115 — ALINEACIONES (servidor/alineaciones.mjs, site/js/81-alineaciones.js, pestaña «lineups» de la ficha)
+- GET /api/alineaciones?home=&away=&date= (ESPN, gratis): busca el partido como /api/estadisticas (buscarEspn) y lee su
+  summary. Equipo con 11 titulares en rosters → "confirmada" (formación, dorsal, posición, goles/tarjetas/cambios de
+  keyEvents, suplentes). Si no y el partido es "pre" → "posible": lastFiveGames del equipo (todas las competencias),
+  los 3 más recientes con once; cada once de un partido jugado se guarda para siempre ("xi1:<evento>" en el almacén).
+- posibleOnce: formación más repetida (empate: la del último partido de la misma liga, luego la más reciente);
+  plantilla = el once más reciente con esa formación. Se eligen primero los 11 (portero más titular + 10 de campo
+  más titulares; empate: titular en el último de la misma liga, luego en el último) y después se reparten en las
+  posiciones (misma posición → misma altura → la que quede). veces = titularidades (n/3); rojaPrevia = roja en su
+  último partido. No sabe de lesiones ni sanciones (se dice en pantalla).
+- filasDe: profundidad por posición de ESPN (G 0, defensas 1, DM 2, carrileros 2.4, CM/LM/RM 3, AM 4, LW/RW 4.5,
+  CF 5, F 5.2) cortada según la formación ("4-2-3-1"); en cada fila de banda a banda (LB, CD-L, CD, CD-R, RB). El
+  local va arriba con las filas al revés (su derecha a la izquierda de la pantalla), como en las apps de resultados.
+- La app guarda lo último visto en kal_xi_v1 (25 partidos) para verlo sin conexión; vigencia: final siempre, en vivo
+  1 min, posible 10 min (2 min en la hora previa, cuando salen los onces). 🎯 = jugador de tus mercados
+  (parsePlayerBet + samePlayerName, o el apellido solo).
+- Arreglo: en estadisticas.mjs /red/ tomaba «penalty---scored» por roja; ahora /red-card/ y orientar() descarta la
+  roja falsa de los partidos guardados antes (mismo jugador y minuto que un gol de penal).

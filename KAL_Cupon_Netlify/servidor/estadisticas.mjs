@@ -106,7 +106,8 @@ export function resumir(d) {
           lado: ladoDe[String(k.team?.id)] || "",
         };
       if (t === "substitution" && ps[0]) return { t: "cambio", ...base, jugador: ps[0], sale: ps[1] || "" };
-      if (/red/.test(t) && ps[0]) return { t: "roja", ...base, jugador: ps[0] };
+      // V115 · Solo «red-card»: /red/ también tomaba «penalty---scored» (gol de penal) como roja.
+      if (/red-card/.test(t) && ps[0]) return { t: "roja", ...base, jugador: ps[0] };
       if (t === "yellow-card" && ps[0]) return { t: "amarilla", ...base, jugador: ps[0] };
       return null;
     })
@@ -181,7 +182,14 @@ export function orientar(r, invertido) {
     local: invertido ? r.away : r.home,
     visitante: invertido ? r.home : r.away,
     goles: r.goles.map((g) => ({ ...g, lado: lado(g.lado) })),
-    eventos: (r.eventos || []).map((e) => ({ ...e, lado: lado(e.lado) })),
+    // Los partidos guardados antes de la V115 pueden traer un gol de penal como «roja»: se descarta.
+    eventos: (r.eventos || [])
+      .filter(
+        (e) =>
+          e.t !== "roja" ||
+          !(r.goles || []).some((g) => g.penal && g.jugador === e.jugador && g.min === e.min),
+      )
+      .map((e) => ({ ...e, lado: lado(e.lado) })),
     jugadores: r.jugadores.map((j) => ({ ...j, lado: lado(j.lado) })),
     banco: r.banco || [],
   };

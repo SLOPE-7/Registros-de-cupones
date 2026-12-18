@@ -12,6 +12,7 @@ import logo from "../servidor/logo.mjs";
 import partido from "../servidor/partido.mjs";
 import jugadores from "../servidor/jugadores.mjs";
 import fotosEspn from "../servidor/fotos-espn.mjs";
+import { alineaciones } from "../servidor/alineaciones.mjs";
 import reserva from "../servidor/reserva.mjs";
 import catalogo from "../servidor/catalogo.mjs";
 import imagenes from "../servidor/imagenes.mjs";
@@ -191,6 +192,7 @@ async function api(nombre, request, env) {
   if (nombre === "datos-partido")
     return datosPartido(request, { token: env.FOOTBALL_DATA_KEY, store: almacen(env) });
   if (nombre === "estadisticas") return estadisticas(request, { store: almacen(env) });
+  if (nombre === "alineaciones") return alineaciones(request, { store: almacen(env) });
   if (nombre === "vivo") return vivo(request, { store: almacen(env) });
   if (nombre === "historico") return historico(request, { store: almacen(env) });
   if (nombre === "creditos")

@@ -252,8 +252,19 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "114";
+const APP_VERSION = "115";
 const NOVEDADES = [
+  {
+    v: "115",
+    titulo: "👕 Alineaciones en cada partido",
+    items: [
+      "Nueva pestaña «👕 Alineaciones» en la ficha del partido: los dos onces en la cancha, con su formación.",
+      "🔮 Posibles: antes de que salgan, KAL arma el once más repetido de los últimos 3 partidos de cada equipo. El número («3/3») es cuántas veces fue titular; la 🟥 avisa si lo expulsaron en su último partido.",
+      "✅ Confirmadas: cuando ESPN las publica (≈1 h antes) cambian solas. En vivo y al final marcan goles ⚽, tarjetas y cambios con su minuto, más los suplentes.",
+      "Tus jugadores (los de tus mercados) salen con aro dorado 🎯. Se guarda para verla sin conexión.",
+      "Arreglo: un gol de penal ya no aparece como tarjeta roja en el minuto a minuto.",
+    ],
+  },
   {
     v: "114",
     titulo: "🤖 KAL para Android",
