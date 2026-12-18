@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "116");
+        localStorage.setItem("kal_version_vista", "117");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -15751,6 +15751,108 @@ section("98. V115 · 👕 Alineaciones (posibles por los últimos 3 partidos y c
       v.Crooks.pos === "CM-R" &&
       v.Gourna.pos === "RM",
     JSON.stringify(pr.xi.map((j) => j.nombre + ":" + j.pos + ":" + j.veces)),
+  );
+  // V117 · Caso real (Newcastle): el que sobra no se dibuja fuera de su zona ni desordena la defensa.
+  const nwc = [
+    xi([
+      [1, "G", "Hornicek"],
+      [6, "CD-L", "Burn"],
+      [5, "CD-R", "Thiaw"],
+      [3, "LB", "Hall"],
+      [2, "RB", "Miley"],
+      [7, "AM", "Murphy"],
+      [4, "LM", "Gonzalez"],
+      [8, "RM", "Ramsey"],
+      [9, "F", "Pardo"],
+      [11, "AM-L", "Barnes"],
+      [10, "AM-R", "Joelinton"],
+    ]),
+    xi([
+      [1, "G", "Hornicek"],
+      [6, "CD-L", "Burn"],
+      [5, "CD-R", "Thiaw"],
+      [3, "LB", "Hall"],
+      [2, "RB", "Livramento"],
+      [10, "AM", "Willock"],
+      [4, "LM", "Ramsey"],
+      [8, "RM", "Miley"],
+      [9, "F", "Osula"],
+      [11, "AM-L", "Barnes"],
+      [7, "AM-R", "Elanga"],
+    ]),
+    xi([
+      [1, "G", "Hornicek"],
+      [6, "CD-L", "Burn"],
+      [5, "CD-R", "Thiaw"],
+      [3, "LB", "Hall"],
+      [2, "RB", "Dedic"],
+      [10, "AM", "Willock"],
+      [4, "LM", "Ramsey"],
+      [8, "RM", "Miley"],
+      [9, "F", "Osula"],
+      [11, "AM-L", "Barnes"],
+      [7, "AM-R", "Elanga"],
+    ]),
+  ].map((x) => ({ formacion: "4-2-3-1", liga: "Premier", xi: x, rojas: [] }));
+  const pn = Object.fromEntries(A.posibleOnce(nwc, "Premier").xi.map((j) => [j.nombre, j.pos]));
+  check(
+    "posible: los defensas quedan en su puesto de siempre y nadie se dibuja lejos de su zona",
+    pn.Burn === "CD-L" &&
+      pn.Thiaw === "CD-R" &&
+      pn.Hall === "LB" &&
+      pn.Miley === "RB" &&
+      pn.Willock === "AM" &&
+      pn.Barnes === "AM-L" &&
+      pn.Elanga === "AM-R" &&
+      pn.Osula === "F" &&
+      Object.keys(pn).length === 11,
+    JSON.stringify(pn),
+  );
+  // Tres centrales que juegan siempre y plantilla de 4 atrás: el tercero no aparece de extremo.
+  const tres = [0, 1, 2].map((k) => ({
+    formacion: k ? "3-4-3" : "4-3-3",
+    liga: "Premier",
+    rojas: [],
+    xi: xi(
+      k
+        ? [
+            [1, "G", "P"],
+            [2, "CD-L", "C1"],
+            [3, "CD", "C2"],
+            [4, "CD-R", "C3"],
+            [5, "LM", "M1"],
+            [6, "CM-L", "M2"],
+            [7, "CM-R", "M3"],
+            [8, "RM", "M4"],
+            [9, "LW", "W1"],
+            [10, "F", "F1"],
+            [11, "RW", "W2"],
+          ]
+        : [
+            [1, "G", "P"],
+            [2, "LB", "M1"],
+            [3, "CD-L", "C1"],
+            [4, "CD-R", "C2"],
+            [5, "RB", "M4"],
+            [6, "CM-L", "M2"],
+            [7, "CM", "C3"],
+            [8, "CM-R", "M3"],
+            [9, "LW", "W1"],
+            [10, "F", "F1"],
+            [11, "RW", "W2"],
+          ],
+    ),
+  }));
+  const pt = A.posibleOnce(tres, "Premier");
+  check(
+    "con 2 partidos en 3-4-3 sale 3-4-3 y cada central atrás",
+    pt.formacion === "3-4-3" &&
+      pt.xi
+        .filter((j) => /^CD/.test(j.pos))
+        .map((j) => j.nombre)
+        .sort()
+        .join() === "C1,C2,C3",
+    JSON.stringify(pt.xi.map((j) => j.nombre + ":" + j.pos)),
   );
   const filas = A.filasDe(pr.formacion, pr.xi).map((f) => f.map((j) => j.nombre));
   check(

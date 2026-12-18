@@ -242,17 +242,45 @@ export function posibleOnce(lineups, liga = "") {
   const enMisma = new Set((misma?.xi || []).map((j) => j.id)),
     enUltimo = new Set(L[0].xi.map((j) => j.id));
   const base = (id) => (veces.get(id) || 0) * 10 + (enMisma.has(id) ? 5 : 0) + (enUltimo.has(id) ? 1 : 0);
-  // 1) Los 11: el portero más titular y los 10 de campo más titulares (empate: el que jugó el último partido de
-  //    esta misma competencia, luego el del último partido). 2) Después, cada uno a su posición.
+  // 1) Los 11: de más a menos titular (empate: el que jugó el último partido de esta misma competencia, luego el
+  //    del último partido), pero solo entra quien tenga un puesto libre de la plantilla compatible con lo que jugó
+  //    (si ya hay dos centrales para dos huecos, un tercer central no se dibuja de extremo). 2) Cada uno a su puesto.
   const orden = (ids) =>
     ids.sort((a, b) => base(b) - base(a) || datos.get(a).reciente - datos.get(b).reciente);
   const fuePortero = (id) => L.some((x) => x.xi.some((j) => j.id === id && profundidad(j.pos) === 0));
-  const porteros = orden([...datos.keys()].filter(fuePortero)),
-    elegidos = new Set([
-      ...porteros.slice(0, 1),
-      ...orden([...datos.keys()].filter((id) => !fuePortero(id))).slice(0, 10),
-    ]);
   const huecos = plantilla.xi.map((j) => ({ pos: j.pos, lugar: j.lugar, jugador: null }));
+  const jugadas = new Map();
+  L.forEach((x) => x.xi.forEach((j) => jugadas.set(j.id, [...(jugadas.get(j.id) || []), j.pos])));
+  const compatible = (id, h) => {
+    const ph = profundidad(h.pos);
+    return (jugadas.get(id) || []).some((p) => {
+      const pp = profundidad(p);
+      return pp === 0 || ph === 0 ? pp === ph : Math.abs(pp - ph) <= 1.5;
+    });
+  };
+  // Emparejamiento (caminos de aumento): un jugador entra si, moviendo a otros, todos siguen teniendo puesto.
+  const dueno = new Array(huecos.length).fill(null);
+  const asignar = (id, visto) => {
+    for (let i = 0; i < huecos.length; i++) {
+      if (visto.has(i) || !compatible(id, huecos[i])) continue;
+      visto.add(i);
+      if (dueno[i] == null || asignar(dueno[i], visto)) {
+        dueno[i] = id;
+        return true;
+      }
+    }
+    return false;
+  };
+  const elegidos = new Set();
+  for (const id of orden([...datos.keys()])) {
+    if (elegidos.size >= huecos.length) break;
+    if (asignar(id, new Set())) elegidos.add(id);
+  }
+  // Si algún puesto no tiene a nadie compatible (plantilla rara), se completa con los más titulares que falten.
+  for (const id of orden([...datos.keys()].filter((id) => !elegidos.has(id) && !fuePortero(id)))) {
+    if (elegidos.size >= huecos.length) break;
+    elegidos.add(id);
+  }
   const usados = new Set();
   const repartir = (puntos) => {
     const pares = [];
@@ -271,7 +299,7 @@ export function posibleOnce(lineups, liga = "") {
       usados.add(id);
     }
   };
-  // Posición: 1) la misma que ya jugó; 2) a esa altura de la cancha; 3) la que quede.
+  // Posición: 1) la misma que ya jugó; 2) a esa altura de la cancha; 3) una cercana; 4) el emparejamiento.
   repartir((id, h) => {
     const n = enPos.get(id + "|" + h.pos) || 0;
     return n ? n * 100 + base(id) : 0;
@@ -279,8 +307,61 @@ export function posibleOnce(lineups, liga = "") {
   const alturas = (id) =>
     L.flatMap((x) => x.xi.filter((j) => j.id === id).map((j) => Math.floor(profundidad(j.pos))));
   repartir((id, h) => (alturas(id).includes(Math.floor(profundidad(h.pos))) ? 50 + base(id) : 0));
-  repartir((id, h) => ((profundidad(h.pos) === 0) === fuePortero(id) ? 1 + base(id) : 0));
-  repartir((id) => 1 + base(id));
+  repartir((id, h) => (compatible(id, h) ? 1 + base(id) : 0));
+  // Lo que quede: se respeta lo ya repartido y, para que el que sobra tenga un puesto compatible, se corre a otros
+  // por el camino más barato (0 = un puesto que ya jugó, 1 = vecino a la misma altura, 3 = compatible).
+  const actual = huecos.map((h) => h.jugador);
+  const costo = (id, h) => {
+    const ps = jugadas.get(id) || [];
+    if (ps.includes(h.pos)) return 0;
+    if (!compatible(id, h)) return Infinity;
+    const vecino = ps.some(
+      (p) =>
+        Math.floor(profundidad(p)) === Math.floor(profundidad(h.pos)) &&
+        Math.abs(lateral(p) - lateral(h.pos)) <= 1,
+    );
+    return vecino ? 1 : 3;
+  };
+  const correr = (id) => {
+    // Dijkstra sobre los puestos: entrar a k cuesta lo que le cuesta a quien entra; si k está ocupado, su dueño
+    // sigue buscando. Termina en un puesto libre.
+    const n = huecos.length,
+      dist = new Array(n).fill(Infinity),
+      prev = new Array(n).fill(-1),
+      hecho = new Array(n).fill(false);
+    for (let k = 0; k < n; k++) dist[k] = costo(id, huecos[k]) + 0.1;
+    for (;;) {
+      let u = -1;
+      for (let k = 0; k < n; k++) if (!hecho[k] && dist[k] < Infinity && (u < 0 || dist[k] < dist[u])) u = k;
+      if (u < 0) return false;
+      hecho[u] = true;
+      if (actual[u] == null) {
+        // Aplicar el camino: cada dueño pasa al siguiente puesto.
+        let k = u;
+        while (prev[k] >= 0) {
+          actual[k] = actual[prev[k]];
+          k = prev[k];
+        }
+        actual[k] = id;
+        return true;
+      }
+      for (let k = 0; k < n; k++) {
+        if (hecho[k]) continue;
+        const d = dist[u] + costo(actual[u], huecos[k]) + 0.1;
+        if (d < dist[k]) {
+          dist[k] = d;
+          prev[k] = u;
+        }
+      }
+    }
+  };
+  for (const id of elegidos) if (!actual.includes(id)) correr(id);
+  for (const id of elegidos)
+    if (!actual.includes(id)) {
+      const k = actual.indexOf(null);
+      if (k >= 0) actual[k] = id;
+    }
+  huecos.forEach((h, k) => (h.jugador = actual[k]));
   const rojaUltimo = new Set(L[0].rojas || []);
   const xi = huecos
     .filter((h) => h.jugador)

@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "116";
+const APP_VERSION = "117";
 const NOVEDADES = [
+  {
+    v: "117",
+    titulo: "👕 Posibles alineaciones mejor dibujadas",
+    items: [
+      "Revisé las alineaciones de 52 partidos reales (Premier, LaLiga, Serie A, Bundesliga, Ligue 1, Liga MX y más) contra ESPN.",
+      "Arreglo: en la posible, a veces un defensa salía dibujado de extremo o los centrales cambiaban de lado. Ahora cada jugador va al puesto que jugó en sus últimos partidos y solo entra al once si tiene un puesto compatible.",
+      "Las confirmadas ya coincidían 100 % con ESPN (titulares, dorsales, posiciones y formación).",
+    ],
+  },
   {
     v: "116",
     titulo: "👕 Ficha del jugador desde la alineación",

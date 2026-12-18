@@ -1348,3 +1348,10 @@ VERSIÓN 116 — FICHA DEL JUGADOR DESDE LA ALINEACIÓN (servidor/alineaciones.m
   antes de la nota de probabilidad. Conteos = veces que superó la línea / partidos jugados (sin estimar nada).
 - 📷 (data-xi-foto) abre openPlayerPicker en modo foto con el nombre y el equipo del partido; la foto guardada por
   la persona (findSavedPlayer) tiene prioridad sobre la de ESPN.
+
+VERSIÓN 117 — POSIBLES ALINEACIONES BIEN REPARTIDAS (servidor/alineaciones.mjs · posibleOnce)
+- Auditoría con 52 partidos reales: las confirmadas coinciden con ESPN; en 6 posibles un jugador quedaba fuera de su
+  zona (defensa de extremo) y, al corregirlo, el reparto de respaldo desordenaba la defensa.
+- Ahora los 11 se eligen de más a menos titular solo si tienen un puesto libre compatible (|profundidad| ≤ 1.5, el
+  portero solo con portero), con emparejamiento por caminos de aumento. El reparto conserva lo asignado y, si alguien
+  sobra, corre a otros por el camino de menor costo (0 = puesto ya jugado, 1 = vecino, 3 = compatible).
