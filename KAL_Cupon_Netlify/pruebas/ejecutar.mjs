@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "118");
+        localStorage.setItem("kal_version_vista", "119");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -14222,8 +14222,8 @@ section("89. V107 · ⚽ Marcador en vivo por notificación (empezó, goles, des
     "empezó → gol (con autor, ⭐ si es tu jugador) → descanso → gol de penal → final con tus mercados, cada uno una vez",
     /Empezó · Barcelona vs Real Madrid/.test(m(r1)[0]?.titulo) &&
       m(r2).length === 1 &&
-      /GOL de Barcelona! Barcelona 1-0 Real Madrid/.test(m(r2)[0].titulo) &&
-      /23' Robert Lewandowski · ⭐ tu jugador/.test(m(r2)[0].texto) &&
+      /GOL de Barcelona! 1-0$/.test(m(r2)[0].titulo) &&
+      /23' Anotó Robert Lewandowski ⭐ ¡es tu jugador!\nBarcelona 1-0 Real Madrid/.test(m(r2)[0].texto) &&
       /Descanso · Barcelona 1-0 Real Madrid/.test(m(r3)[0]?.titulo) &&
       m(r4).length === 1 &&
       /GOL de Real Madrid/.test(m(r4)[0].titulo) &&
@@ -14855,7 +14855,7 @@ section("93. V110 · 🏆 Cuál ganaste y el bank al día (respetando tu ajuste 
   );
   check(
     "en cada gol, cómo van tus mercados de ese partido",
-    gol && /Tus mercados: 1 ✅ · 1 en juego/.test(gol.texto),
+    gol && /\n📋 Tus mercados: 1 ganado ✅ · 1 en juego/.test(gol.texto),
     gol?.texto,
   );
   const t0 = Date.parse("2026-12-15T20:00:00Z");
@@ -16742,6 +16742,64 @@ section("100. V118 · 🎯 Tus jugadores, suplentes probables y nombres distinto
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
+}
+
+section("101. V119 · ⚽ Aviso de gol claro (marcador al día, tus mercados aparte)");
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  // Caso real (Brentford–Newcastle): dos cupones con el mismo «Más de 1.5» escrito distinto + 9 mercados.
+  const p = {
+    id: "b1",
+    home: "Brentford",
+    away: "Newcastle",
+    lineas: [
+      { id: "a", texto: "Total Más de 1,5", cat: "goles", dir: "over", line: 1.5 },
+      { id: "b", texto: "Total de goles Más de 1.5", cat: "goles", dir: "over", line: 1.5 },
+      { id: "c", texto: "Total de goles Menos de 5.5", cat: "goles", dir: "under", line: 5.5 },
+    ],
+  };
+  const d = (gh, goles, detalle) => ({
+    estado: "in",
+    final: false,
+    detalle,
+    // ESPN todavía no actualizó el marcador (0-0) pero ya trae el gol en la lista.
+    local: { goles: gh, corners: 0, amarillas: 0, rojas: 0 },
+    visitante: { goles: 0, corners: 0, amarillas: 0, rojas: 0 },
+    jugadores: [],
+    banco: [],
+    goles,
+  });
+  const r1 = V.detectar({ alin: true, inicio: true, golesVistos: [] }, d(0, [], "3'"), p, {});
+  const r2 = V.detectar(
+    r1.nuevo,
+    d(0, [{ min: "4'", jugador: "Dango Ouattara", lado: "home" }], "6'"),
+    p,
+    {},
+  );
+  const gol = r2.eventos.find((e) => /GOL/.test(e.titulo)),
+    punto = r2.eventos.filter((e) => e.tipo === "punto");
+  check(
+    "el título dice el marcador real aunque ESPN tarde en actualizarlo («¡GOL de Brentford! 1-0»)",
+    gol?.titulo === "⚽ ¡GOL de Brentford! 1-0",
+    gol?.titulo,
+  );
+  check(
+    "quién anotó en una línea, el marcador en otra y tus mercados aparte, contados una vez y sin «0 ✅»",
+    gol?.texto === "4' Anotó Dango Ouattara\nBrentford 1-0 Newcastle\n📋 Tus mercados: 2 en juego",
+    JSON.stringify(gol?.texto),
+  );
+  check(
+    "«🔥 A punto» sale una sola vez aunque el mismo mercado esté escrito distinto en dos cupones",
+    punto.length === 1 && r2.nuevo.punto.includes("a") && r2.nuevo.punto.includes("b"),
+    JSON.stringify(punto),
+  );
+  const r3 = V.detectar(
+    r2.nuevo,
+    d(1, [{ min: "4'", jugador: "Dango Ouattara", lado: "home" }], "8'"),
+    p,
+    {},
+  );
+  check("no repite el «a punto» después", !r3.eventos.some((e) => e.tipo === "punto"));
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------

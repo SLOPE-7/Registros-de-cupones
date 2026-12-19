@@ -104,8 +104,17 @@ function valorLinea(d, l) {
 }
 const minuto = (detalle) => Number(String(detalle || "").match(/(\d+)'/)?.[1]) || null;
 
+function conGolesAlDia(d) {
+  if (!Array.isArray(d.goles) || !d.goles.length) return d;
+  const n = (lado) => d.goles.filter((g) => g.lado === lado).length;
+  const fix = (x, lado) => (x && x.goles != null && n(lado) > Number(x.goles) ? { ...x, goles: n(lado) } : x);
+  return { ...d, local: fix(d.local, "home"), visitante: fix(d.visitante, "away") };
+}
 // Compara lo de ahora con lo que ya se avisó. Devuelve los avisos nuevos y el estado a guardar.
-export function detectar(previo, d, p, tipos = {}) {
+export function detectar(previo, d0, p, tipos = {}) {
+  // V119 · El marcador de ESPN a veces llega después que el gol en la lista: se usa el mayor de los dos para todo
+  // (líneas, «a punto», títulos).
+  const d = d0 ? conGolesAlDia(d0) : d0;
   const ant = previo && typeof previo === "object" ? previo : {};
   const nuevo = {
     alin: !!ant.alin,
@@ -129,8 +138,18 @@ export function detectar(previo, d, p, tipos = {}) {
   const avisar = (tipo, titulo, cuerpo, extra = {}) =>
     quiere(tipo) && eventos.push({ tipo, titulo, texto: cuerpo, ...extra });
   const nombre = `${p.home} vs ${p.away}`;
-  const goles = (x) => (x?.goles == null ? "?" : x.goles);
-  const marcador = `${p.home} ${goles(d.local)}-${goles(d.visitante)} ${p.away}`;
+  // V119 · El marcador de ESPN a veces llega después que el gol en la lista: nunca menos goles que los de la lista
+  // (antes el aviso del gol de Brentford decía «Brentford 0-0»).
+  const enLista = (lado) => (Array.isArray(d.goles) ? d.goles.filter((g) => g.lado === lado).length : 0);
+  const goles = (x, lado) => {
+    const n = enLista(lado);
+    return x?.goles == null ? (n ? n : "?") : Math.max(Number(x.goles) || 0, n);
+  };
+  const marcadorCorto = `${goles(d.local, "home")}-${goles(d.visitante, "away")}`;
+  const marcador = `${p.home} ${marcadorCorto} ${p.away}`;
+  // V119 · El mismo mercado escrito distinto en dos cupones («Total Más de 1,5» y «Total de goles Más de 1.5»)
+  // cuenta una vez en los resúmenes y avisa una sola vez «a punto».
+  const igual = (l) => [l.cat, l.lado || "", l.jugador || "", l.dir, l.line].join("|");
   const jugando = d.estado === "in" || d.final;
 
   // Alineaciones (y jugadores de tus mercados que no salen de titulares).
@@ -216,6 +235,10 @@ export function detectar(previo, d, p, tipos = {}) {
       const v = valorLinea(d, l);
       if (v == null || !(v <= l.line && v + 1 > l.line)) continue;
       nuevo.punto.push(l.id);
+      // Las copias del mismo mercado (otros cupones) quedan avisadas con este.
+      const gemelas = (p.lineas || []).filter((x) => x.id !== l.id && igual(x) === igual(l));
+      gemelas.forEach((x) => nuevo.punto.includes(x.id) || nuevo.punto.push(x.id));
+      if (gemelas.some((x) => (ant.punto || []).includes(x.id))) continue;
       avisar(
         "punto",
         "🔥 A punto · falta 1",
@@ -300,13 +323,22 @@ export function detectar(previo, d, p, tipos = {}) {
   // (marcador: true → tag kal-marcador-<id>): en la pantalla de bloqueo el nuevo reemplaza al anterior.
   const golesLista = Array.isArray(d.goles) ? d.goles : [];
   // V110 · En cada gol, cómo van tus mercados de este partido (los que ESPN puede seguir).
+  // V119 · En su propia línea y sin «0 ✅» (antes «Dango Ouattara · Tus mercados: 0 ✅» parecía que el gol era
+  // de tu mercado). Cada mercado cuenta una vez aunque esté en varios cupones.
   const resumenMios = () => {
-    const lin = p.lineas || [];
+    const unicos = new Map();
+    for (const l of p.lineas || []) if (!unicos.has(igual(l))) unicos.set(igual(l), l);
+    const lin = [...unicos.values()];
     if (!lin.length) return "";
     const ok = lin.filter((l) => nuevo.lin[l.id] === "ok").length,
       mal = lin.filter((l) => nuevo.lin[l.id] === "pasada").length,
       vivas = lin.length - ok - mal;
-    return ` · Tus mercados: ${ok} ✅${mal ? ` · ${mal} ❌` : ""}${vivas ? ` · ${vivas} en juego` : ""}`;
+    const partes = [
+      ok ? `${ok} ganado${ok > 1 ? "s" : ""} ✅` : "",
+      mal ? `${mal} perdido${mal > 1 ? "s" : ""} ❌` : "",
+      vivas ? `${vivas} en juego` : "",
+    ].filter(Boolean);
+    return `\n📋 Tus mercados: ${partes.join(" · ")}`;
   };
   const claveGol = (g) => String(g.min || "") + "|" + String(g.jugador || "") + "|" + String(g.lado || "");
   if (jugando) {
@@ -334,8 +366,9 @@ export function detectar(previo, d, p, tipos = {}) {
           g.jugador && (p.lineas || []).some((l) => l.jugador && mismoJugador(l.jugador, g.jugador));
         avisar(
           "marcador",
-          `⚽ ¡GOL${eq ? " de " + eq : ""}! ${marcador}`,
-          `${g.min ? g.min + " " : ""}${g.jugador || "Gol"}${g.penal ? " (penal)" : ""}${g.propia ? " (en propia)" : ""}${mio ? " · ⭐ tu jugador" : ""}${resumenMios()}`,
+          // Título corto (no se corta en el iPhone): quién marcó y cómo va.
+          `⚽ ¡GOL${eq ? " de " + eq : ""}! ${marcadorCorto}`,
+          `${g.min ? g.min + " " : ""}${g.jugador ? "Anotó " + g.jugador : "Gol"}${g.penal ? " (penal)" : ""}${g.propia ? " (en propia)" : ""}${mio ? " ⭐ ¡es tu jugador!" : ""}\n${marcador}${resumenMios()}`,
           { marcador: true },
         );
       }

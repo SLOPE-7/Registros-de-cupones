@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "118";
+const APP_VERSION = "119";
 const NOVEDADES = [
+  {
+    v: "119",
+    titulo: "⚽ Aviso de gol más claro",
+    items: [
+      "Arreglo: el aviso del gol a veces decía el marcador de antes (Brentford anotó y salía «Brentford 0-…»). Ahora siempre va al día.",
+      "El aviso queda así: «⚽ ¡GOL de Brentford! 1-0», luego «4' Anotó Dango Ouattara», el marcador y, aparte, «📋 Tus mercados: …». Ya no parece que el gol era de tu mercado.",
+      "«🔥 A punto» y el resumen de tus mercados cuentan una vez el mismo mercado aunque esté en varios cupones.",
+    ],
+  },
   {
     v: "118",
     titulo: "🎯 Tus jugadores en la alineación",

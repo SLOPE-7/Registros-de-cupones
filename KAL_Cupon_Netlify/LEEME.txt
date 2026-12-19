@@ -1365,3 +1365,9 @@ VERSIÓN 118 — TUS JUGADORES Y SUPLENTES (servidor/alineaciones.mjs, servidor/
   apellido, válido si es único) y xiResolver: cada apuesta marca solo al mejor de los dibujados (cancha y banco).
   Bloque «🎯 Tus jugadores» (xiTusJugadores) y banco con foto (xiBancoHtml) para confirmada y posible; la lista de
   partidos usados va en <details>.
+
+VERSIÓN 119 — AVISO DE GOL (servidor/vivo.mjs · detectar)
+- El marcador nunca tiene menos goles que la lista de goles de ESPN (el score llega después del gol).
+- Gol: título «⚽ ¡GOL de <equipo>! 1-0»; cuerpo «<min> Anotó <jugador>[ ⭐ ¡es tu jugador!]\n<marcador>\n📋 Tus
+  mercados: n ganados ✅ · n perdidos ❌ · n en juego» (sin ceros; cada mercado una vez: igual() = cat|lado|jugador|dir|línea).
+- «🔥 A punto»: las copias del mismo mercado de otros cupones quedan avisadas con la primera.
