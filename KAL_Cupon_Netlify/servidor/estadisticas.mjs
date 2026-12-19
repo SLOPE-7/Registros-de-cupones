@@ -211,13 +211,40 @@ export async function buscarEspn(home, away, date, fetchImpl = fetch) {
 export function unSoloEquipo(dia, home, away) {
   const hits = [];
   // El rival tiene que compartir al menos una palabra («Hapoel»): «Real Madrid» nunca se vuelve «Hapoel Be'er».
+  // V118 · …o una palabra larga casi igual (una o dos letras de diferencia): «Chateubriant» / «Chateaubriant».
   const par = (a, b, c, d) =>
-    (nameScore(a, c) === 1 && nameScore(b, d) > 0) || (nameScore(b, d) === 1 && nameScore(a, c) > 0);
+    (nameScore(a, c) === 1 && (nameScore(b, d) > 0 || casiIgual(b, d))) ||
+    (nameScore(b, d) === 1 && (nameScore(a, c) > 0 || casiIgual(a, c)));
   for (const m of dia || []) {
     if (par(home, away, m.homeTeam, m.awayTeam)) hits.push({ m, swapped: false });
     else if (par(home, away, m.awayTeam, m.homeTeam)) hits.push({ m, swapped: true });
   }
   return hits.length === 1 ? { ...hits[0], sc: 0.5, unSolo: true } : null;
+}
+
+// Distancia de edición entre dos palabras (corta: solo para nombres de equipo).
+function distancia(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++)
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+const palabras = (v) =>
+  String(v || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 6);
+export function casiIgual(query, team) {
+  const q = palabras(query);
+  return [team?.name, team?.shortName].some((n) =>
+    palabras(n).some((x) => q.some((t) => distancia(t, x) <= (Math.max(t.length, x.length) >= 9 ? 2 : 1))),
+  );
 }
 
 // V99 · Los partidos de ESPN del día (y sus vecinos), para elegir a mano el correcto cuando no se encuentra por

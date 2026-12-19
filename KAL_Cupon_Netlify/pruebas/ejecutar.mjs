@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "117");
+        localStorage.setItem("kal_version_vista", "118");
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -16556,6 +16556,190 @@ section("99. V116 · 📷 Foto del jugador y su ficha desde la alineación");
     () => document.querySelector('.xi-cancha [data-xi-j^="L:"] img')?.getAttribute("src") || "",
   );
   check("la foto que guardaste tú reemplaza la de ESPN", /mia-haaland/.test(src), src);
+  check("sin errores", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("100. V118 · 🎯 Tus jugadores, suplentes probables y nombres distintos");
+{
+  const A = await import(path.join(ROOT, "servidor/alineaciones.mjs"));
+  const E = await import(path.join(ROOT, "servidor/estadisticas.mjs"));
+  check(
+    "un equipo mal escrito se encuentra si el rival es exacto («Chateubriant» = «Chateaubriant»)",
+    E.casiIgual("Chateubriant", { name: "Chateaubriant" }) &&
+      !E.casiIgual("Real Madrid", { name: "Hapoel Beer" }) &&
+      !E.casiIgual("Brentford", { name: "Brest" }) &&
+      E.unSoloEquipo(
+        [{ id: "1", homeTeam: { name: "Chateaubriant" }, awayTeam: { name: "Brest" } }],
+        "Chateubriant",
+        "Brest",
+      )?.m?.id === "1",
+  );
+  const j = (id, nombre, jugo) => ({ id, nombre, corto: nombre, pos: "CM", ...(jugo ? { jugo } : {}) });
+  const lineups = [
+    { xi: [j("a", "A"), j("b", "B")], suplentes: [j("c", "Cambio", "S"), j("d", "Banco")] },
+    { xi: [j("a", "A"), j("c", "Cambio")], suplentes: [j("b", "B", "S"), j("d", "Banco")] },
+    { xi: [j("a", "A"), j("b", "B")], suplentes: [j("c", "Cambio", "S")] },
+  ];
+  const banco = A.bancoProbable(lineups, ["a", "b"]);
+  check(
+    "suplentes probables: los que jugaron sin entrar al once, por titularidades y entradas (sin inventar)",
+    banco.map((x) => x.id).join() === "c,d" &&
+      banco[0].veces === 1 &&
+      banco[0].entro === 2 &&
+      banco[1].veces === 0 &&
+      banco[1].convocado === 2,
+    JSON.stringify(banco),
+  );
+
+  const resp = {
+    disponible: true,
+    fuente: "ESPN",
+    id: "9",
+    estado: "pre",
+    fecha: "2099-01-01T15:00Z",
+    local: {
+      nombre: "AFC Bournemouth",
+      color: "#b91c1c",
+      tipo: "posible",
+      formacion: "4-4-2",
+      de: 3,
+      filas: [
+        [{ id: "1", nombre: "Junior Kroupi", corto: "J. Kroupi", dorsal: "10", pos: "F", veces: 2, ult: [] }],
+        [
+          {
+            id: "2",
+            nombre: "Marcos Fernández",
+            corto: "M. Fernández",
+            dorsal: "4",
+            pos: "CM",
+            veces: 3,
+            ult: [],
+          },
+        ],
+        [
+          {
+            id: "3",
+            nombre: "Roberto Fernández",
+            corto: "R. Fernández",
+            dorsal: "9",
+            pos: "F",
+            veces: 3,
+            ult: [],
+          },
+        ],
+        [
+          {
+            id: "4",
+            nombre: "Tasos Douvikas",
+            corto: "T. Douvikas",
+            dorsal: "11",
+            pos: "F",
+            veces: 2,
+            ult: [],
+          },
+        ],
+      ],
+      banco: [
+        {
+          id: "5",
+          nombre: "Alexander Isak",
+          corto: "A. Isak",
+          dorsal: "9",
+          pos: "F",
+          veces: 1,
+          entro: 1,
+          convocado: 3,
+          ult: [],
+        },
+      ],
+      base: [{ id: "p1", fecha: "2026-12-12T15:00Z", rival: "X", res: "W" }],
+    },
+    visitante: {
+      nombre: "Coventry",
+      color: "#1d4ed8",
+      tipo: "confirmada",
+      formacion: "4-4-2",
+      filas: [[{ id: "6", nombre: "Nico Paz", corto: "N. Paz", dorsal: "10", pos: "AM", ult: [] }]],
+      suplentes: [{ id: "7", nombre: "Ben Banco", corto: "B. Banco", dorsal: "20", ult: [] }],
+    },
+  };
+  const db0 = baseDb();
+  const m = (jug) => ({
+    market: "Remates (" + jug + ") y suplente",
+    pick: "Más de 0.5",
+    odd: "1.50",
+    settlement: "pending",
+  });
+  db0.coupons[0].fixtures[0] = {
+    ...db0.coupons[0].fixtures[0],
+    home: "Bournemouth",
+    away: "Coventry",
+    markets: [
+      m("Eli Kroupi Jr (BOU)"),
+      m("Roberto Fernandez Jaen (BOU)"),
+      m("Anastasios Douvikas (BOU)"),
+      m("Alexander Isak (BOU)"),
+      m("Nicolas Paz Martinez (COV)"),
+      m("Ben Banco (COV)"),
+      m("Juan Nadie (COV)"),
+    ],
+  };
+  const { ctx, page } = await open(db0);
+  await page.route("**/api/alineaciones?*", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(resp) }),
+  );
+  await page.evaluate(() => openMatchDetails({ couponId: "A", fixtureIndex: 0 }));
+  await page.waitForTimeout(150);
+  await page.evaluate(() => document.querySelector('[data-match-tab="lineups"]').click());
+  await page.waitForFunction(() => document.querySelector(".xi-tus"), null, { timeout: 8000 });
+  const r = await page.evaluate(() => ({
+    mios: [...document.querySelectorAll(".xi-cancha .xi-mio .xi-nom")]
+      .map((n) => n.textContent.trim())
+      .sort(),
+    bancoMio: [...document.querySelectorAll(".xi-banco .xi-mio .xi-bn")]
+      .map((n) => n.textContent.trim())
+      .sort(),
+    filas: [...document.querySelectorAll(".xi-tj")].map((x) => x.className + " | " + x.textContent),
+    banco: [...document.querySelectorAll(".xi-pie")].map((x) => x.textContent),
+  }));
+  check(
+    "los nombres distintos de la casa se reconocen (Kroupi, Roberto Fernández y no Marcos, Douvikas, Nico Paz)",
+    r.mios.join() === "J. Kroupi,N. Paz,R. Fernández,T. Douvikas" && r.bancoMio.join() === "A. Isak,B. Banco",
+    JSON.stringify(r.mios.concat(r.bancoMio)),
+  );
+  const fila = (n) => r.filas.find((x) => x.includes(n)) || "";
+  check(
+    "🎯 Tus jugadores: posible titular, fuera del posible once, en el banco y no encontrado",
+    /xi-tj-ok/.test(fila("Junior Kroupi")) &&
+      /Posible titular · 2\/3/.test(fila("Junior Kroupi")) &&
+      /xi-tj-mal/.test(fila("Alexander Isak")) &&
+      /Fuera del posible once · titular 1\/3 · entró 1/.test(fila("Alexander Isak")) &&
+      /incluye al suplente/.test(fila("Alexander Isak")) &&
+      /Titular/.test(fila("Nico Paz")) &&
+      /En el banco/.test(fila("Ben Banco")) &&
+      /xi-tj-nd/.test(fila("Juan Nadie")) &&
+      /No aparece/.test(fila("Juan Nadie")),
+    JSON.stringify(r.filas),
+  );
+  check(
+    "suplentes probables con su foto/dorsal y cuántas veces jugó; banco confirmado aparte",
+    r.banco.some(
+      (t) =>
+        /Suplentes probables de Bournemouth/.test(t) && /A\. Isak/.test(t) && /Tit 1\/3 · Entró 1/.test(t),
+    ) && r.banco.some((t) => /Suplentes de Coventry/.test(t) && /B\. Banco/.test(t)),
+    JSON.stringify(r.banco),
+  );
+  await page.evaluate(() =>
+    [...document.querySelectorAll(".xi-tj")].find((x) => x.textContent.includes("Isak")).click(),
+  );
+  await page.waitForFunction(() => document.querySelector(".pc-wrap .xi-ficha"), null, { timeout: 4000 });
+  const fi = await page.evaluate(() => document.querySelector(".pc-wrap").textContent);
+  check(
+    "tocar a tu jugador abre su ficha (suplente probable)",
+    /Fuera del posible once · titular 1\/3/.test(fi),
+    fi.slice(0, 200),
+  );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

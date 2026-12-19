@@ -406,6 +406,47 @@ async function oncesJugado(id, { store, fetchImpl }) {
   return v;
 }
 
+// V118 · Banco probable: los que jugaron (o fueron convocados) en esos partidos y no están en el posible once.
+// Orden: más titularidades, más veces que entró, más convocatorias, el más reciente. Sin inventar: solo ESPN.
+export function bancoProbable(lineups, enOnce, max = 9) {
+  const fuera = new Set(enOnce),
+    d = new Map();
+  lineups.forEach((x, i) => {
+    const ver = (j, titular) => {
+      if (fuera.has(j.id)) return;
+      if (!d.has(j.id)) d.set(j.id, { j, veces: 0, entro: 0, convocado: 0, reciente: i, pos: {} });
+      const e = d.get(j.id);
+      e.convocado++;
+      if (titular) {
+        e.veces++;
+        e.pos[j.pos] = (e.pos[j.pos] || 0) + 1;
+      } else if (j.jugo === "S") e.entro++;
+    };
+    (x.xi || []).forEach((j) => ver(j, true));
+    (x.suplentes || []).forEach((j) => ver(j, false));
+  });
+  return [...d.values()]
+    .sort(
+      (a, b) =>
+        b.veces - a.veces || b.entro - a.entro || b.convocado - a.convocado || a.reciente - b.reciente,
+    )
+    .slice(0, max)
+    .map((e) => {
+      const pos = Object.entries(e.pos).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+      return {
+        id: e.j.id,
+        nombre: e.j.nombre,
+        corto: e.j.corto,
+        dorsal: e.j.dorsal,
+        ...(e.j.foto ? { foto: e.j.foto } : {}),
+        ...(pos ? { pos } : {}),
+        veces: e.veces,
+        entro: e.entro,
+        convocado: e.convocado,
+      };
+    });
+}
+
 // Lo que hizo el jugador en cada uno de esos partidos (mismo orden que «base»): null si no jugó.
 export function ultimosDelJugador(id, lineups) {
   return lineups.map((x) => {
@@ -480,6 +521,10 @@ export async function alineacionDe(ev, { store, fetchImpl = fetch } = {}) {
           tipo: "posible",
           formacion: pr.formacion,
           filas: filasDe(pr.formacion, pr.xi).map((f) => f.map(conUlt)),
+          banco: bancoProbable(
+            lineups,
+            pr.xi.map((j) => j.id),
+          ).map(conUlt),
           de: pr.de,
           base: usados,
         }

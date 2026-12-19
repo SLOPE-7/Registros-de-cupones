@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "117";
+const APP_VERSION = "118";
 const NOVEDADES = [
+  {
+    v: "118",
+    titulo: "🎯 Tus jugadores en la alineación",
+    items: [
+      "Nuevo bloque «🎯 Tus jugadores» arriba de la cancha: cada jugador de tus mercados con su estado (posible titular, fuera del posible once, titular, en el banco, entró o no aparece) y si tu mercado incluye al suplente. Tócalo para ver su ficha.",
+      "🪑 Suplentes con foto y dorsal, también en las posibles: los que más jugaron en sus últimos 3 partidos sin entrar al once («Tit 1/3 · Entró 2»).",
+      "Reconoce los nombres distintos de la casa: «Eli Kroupi Jr» = Junior Kroupi, «Nicolas Paz Martinez» = Nico Paz, «Anastasios Douvikas» = Tasos Douvikas.",
+      "Encuentra el partido aunque un equipo venga mal escrito («Chateubriant»). La lista de partidos usados queda plegada.",
+    ],
+  },
   {
     v: "117",
     titulo: "👕 Posibles alineaciones mejor dibujadas",

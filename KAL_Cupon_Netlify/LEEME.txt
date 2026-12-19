@@ -1355,3 +1355,13 @@ VERSIÓN 117 — POSIBLES ALINEACIONES BIEN REPARTIDAS (servidor/alineaciones.mj
 - Ahora los 11 se eligen de más a menos titular solo si tienen un puesto libre compatible (|profundidad| ≤ 1.5, el
   portero solo con portero), con emparejamiento por caminos de aumento. El reparto conserva lo asignado y, si alguien
   sobra, corre a otros por el camino de menor costo (0 = puesto ya jugado, 1 = vecino, 3 = compatible).
+
+VERSIÓN 118 — TUS JUGADORES Y SUPLENTES (servidor/alineaciones.mjs, servidor/estadisticas.mjs, site/js/81-alineaciones.js)
+- bancoProbable(lineups, enOnce): en las posibles, los que jugaron o fueron convocados en sus últimos 3 partidos y no
+  están en el once (orden: titularidades, entradas, convocatorias, recencia) → t.banco [{veces, entro, convocado, ult}].
+- unSoloEquipo acepta un rival casi igual (casiIgual: palabra de ≥6 letras a 1–2 letras de distancia) si el otro
+  equipo es exacto y es el único partido así del día.
+- App: xiParecido (3 igual · 2.5 apellido + nombre compatible por prefijo/sufijo · 2 nombre de una palabra · 1 solo
+  apellido, válido si es único) y xiResolver: cada apuesta marca solo al mejor de los dibujados (cancha y banco).
+  Bloque «🎯 Tus jugadores» (xiTusJugadores) y banco con foto (xiBancoHtml) para confirmada y posible; la lista de
+  partidos usados va en <details>.

@@ -113,6 +113,73 @@ function xiEsMio(nombre, apuestas) {
   });
 }
 
+// V118 · Tus jugadores con sus mercados (para el bloque «🎯 Tus jugadores»).
+function xiApostadosDet(merged) {
+  const out = new Map();
+  (merged ? [...merged.values()] : []).forEach((e) => {
+    try {
+      const p = typeof parsePlayerBet === "function" ? parsePlayerBet(e.m, e.f) : null;
+      if (!p?.name) return;
+      const k = crestNorm(p.name);
+      if (!out.has(k)) out.set(k, { name: p.name, mercados: [] });
+      const txt = String((e.m.market || "") + " → " + (e.m.pick || "")).trim();
+      if (!out.get(k).mercados.includes(txt)) out.get(k).mercados.push(txt);
+    } catch {}
+  });
+  return [...out.values()];
+}
+// V118 · Qué tanto se parece el nombre de la casa al de ESPN: 3 igual · 2.5 apellido + nombre compatible
+// («Nicolas Paz Martinez» / «Nico Paz», «Anastasios Douvikas» / «Tasos Douvikas») · 2 apellido único sin nombre
+// («Eli Kroupi Jr» / «Junior Kroupi») · 1 solo el apellido · 0 nada.
+const XI_SUFIJOS = new Set(["jr", "junior", "sr", "ii", "iii", "filho", "neto"]);
+function xiPartes(n) {
+  return String(n || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .split(/[\s-]+/)
+    .filter((t) => t.length >= 2);
+}
+function xiParecido(apuesta, nombre) {
+  try {
+    if (samePlayerName(apuesta, nombre)) return 3;
+  } catch {}
+  const B = xiPartes(apuesta).filter((t) => !XI_SUFIJOS.has(t)),
+    E = xiPartes(nombre).filter((t) => !XI_SUFIJOS.has(t));
+  if (!B.length || !E.length) return 0;
+  if (E.length === 1) return B.includes(E[0]) && E[0].length >= 4 ? (B.length === 1 ? 3 : 2) : 0;
+  if (B.length === 1) return E.includes(B[0]) && B[0].length >= 4 ? 2 : 0;
+  const ap = E[E.length - 1];
+  if (!B.includes(ap) || ap.length < 3) return 0;
+  const nom = E[0];
+  const compatible = B.some(
+    (t) =>
+      t !== ap &&
+      (t === nom ||
+        (Math.min(t.length, nom.length) >= 3 && (t.startsWith(nom) || nom.startsWith(t) || t.endsWith(nom)))),
+  );
+  return compatible ? 2.5 : 1;
+}
+// Para cada apuesta, el jugador que mejor coincide entre todos los dibujados (los dos equipos, banco incluido).
+function xiResolver(apuestas, todos) {
+  return apuestas.map((a) => {
+    let mejor = 0,
+      hits = [];
+    for (const x of todos) {
+      const sc = xiParecido(a.name, x.j.nombre);
+      if (sc > mejor) {
+        mejor = sc;
+        hits = [x];
+      } else if (sc && sc === mejor) hits.push(x);
+    }
+    // Solo el apellido cuenta si nadie más lo tiene.
+    const ok = mejor >= 2 || (mejor === 1 && hits.length === 1);
+    return { ...a, hit: ok ? hits[0] : null };
+  });
+}
+let xiMios = new Set();
+
 // ---------- Dibujo ----------
 const XI_RES = { W: "G", D: "E", L: "P" };
 function xiColor(t, otro) {
@@ -191,8 +258,8 @@ function xiChips(j, tipo, de) {
 }
 function xiJugador(j, t, color, apuestas) {
   const foto = xiFotoDe(j, [t._kal, t.nombre]),
-    mio = xiEsMio(j.nombre, apuestas),
-    k = xiRegistrar(j, t);
+    k = xiRegistrar(j, t),
+    mio = xiMios.has(k);
   return (
     '<div class="xi-j' +
     (mio ? " xi-mio" : "") +
@@ -274,15 +341,77 @@ function xiCabeza(t, f, lado, color) {
     "</div>"
   );
 }
+// V118 · Banco con foto: los suplentes (confirmada) o los suplentes probables (posible), y la lista de partidos.
+function xiBancoHtml(t, nombre, color) {
+  const lista = t.tipo === "confirmada" ? t.suplentes || [] : t.tipo === "posible" ? t.banco || [] : [];
+  if (!lista.length) return "";
+  const de = t.de || 3;
+  const tarjeta = (s0) => {
+    const s = t.tipo === "posible" ? { ...s0, _rol: "banco" } : s0;
+    const k = xiRegistrar(s, t),
+      foto = xiFotoDe(s, [t._kal, t.nombre]),
+      mio = xiMios.has(k);
+    let sub = "";
+    if (t.tipo === "confirmada")
+      sub = [
+        s.entro ? "↑" + (s.entro === true ? "" : s.entro) : "",
+        s.goles ? "⚽" + (s.goles > 1 ? "×" + s.goles : "") : "",
+        s.roja ? "🟥" : s.amarillas ? "🟨" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    else
+      sub =
+        (s.veces ? "Tit " + s.veces + "/" + de : "") +
+        (s.entro ? (s.veces ? " · " : "") + "Entró " + s.entro : "") +
+        (!s.veces && !s.entro ? "Convocado " + s.convocado + "/" + de : "");
+    return (
+      '<button type="button" class="xi-b' +
+      (t.tipo === "confirmada" && s.entro ? " xi-entro" : "") +
+      (mio ? " xi-mio" : "") +
+      '" data-xi-j="' +
+      esc(k) +
+      '" title="' +
+      esc(s.nombre + " · toca para ver su ficha") +
+      '"><span class="xi-bf" style="--xi-c:' +
+      color +
+      ";--xi-t:" +
+      xiTextoSobre(color) +
+      '">' +
+      (foto ? '<img src="' + esc(foto) + '" alt="" loading="lazy" onerror="this.remove()">' : "") +
+      "<i>" +
+      esc(s.dorsal || "") +
+      "</i>" +
+      (mio ? '<em class="xi-tuyo">🎯</em>' : "") +
+      '</span><span class="xi-bn">' +
+      esc(s.corto || s.nombre) +
+      "</span>" +
+      (sub ? "<small> " + esc(sub) + "</small>" : "") +
+      "</button>"
+    );
+  };
+  return (
+    '<div class="xi-pie"><b>🪑 ' +
+    (t.tipo === "posible" ? "Suplentes probables de " : "Suplentes de ") +
+    esc(nombre) +
+    "</b>" +
+    (t.tipo === "posible"
+      ? '<p class="small muted xi-pie-nota">Los que más jugaron en esos partidos sin entrar al posible once.</p>'
+      : "") +
+    '<div class="xi-banco">' +
+    lista.map(tarjeta).join("") +
+    "</div></div>"
+  );
+}
 function xiPie(t, nombre) {
   if (!t) return "";
   if (t.tipo === "posible" && t.base?.length)
     return (
-      '<div class="xi-pie"><b>🔮 ' +
+      '<details class="xi-pie xi-base"><summary><b>📋 ' +
       esc(nombre) +
       "</b> · según sus últimos " +
       t.base.length +
-      " partidos:<ul>" +
+      " partidos</summary><ul>" +
       t.base
         .map(
           (b) =>
@@ -300,32 +429,68 @@ function xiPie(t, nombre) {
             "</li>",
         )
         .join("") +
-      "</ul></div>"
-    );
-  if (t.tipo === "confirmada" && t.suplentes?.length)
-    return (
-      '<div class="xi-pie"><b>🪑 Suplentes de ' +
-      esc(nombre) +
-      '</b><div class="xi-banco">' +
-      t.suplentes
-        .map(
-          (s) =>
-            '<span role="button" tabindex="0" data-xi-j="' +
-            esc(xiRegistrar(s, t)) +
-            '" class="' +
-            (s.entro ? "xi-entro" : "") +
-            '">' +
-            (s.dorsal ? "<i>" + esc(s.dorsal) + "</i> " : "") +
-            esc(s.corto || s.nombre) +
-            (s.entro ? " ↑" + esc(String(s.entro === true ? "" : s.entro)) : "") +
-            (s.goles ? " ⚽" : "") +
-            (s.roja ? " 🟥" : s.amarillas ? " 🟨" : "") +
-            "</span>",
-        )
-        .join("") +
-      "</div></div>"
+      "</ul></details>"
     );
   return "";
+}
+// V118 · «🎯 Tus jugadores»: dónde está cada jugador de tus mercados en estas alineaciones.
+function xiTusJugadores(res) {
+  if (!res.length) return "";
+  const fila = (r) => {
+    const h = r.hit,
+      j = h?.j,
+      t = h?.t,
+      de = t?.de || 3,
+      incl = r.mercados.some((m) => /suplente|sustituto/i.test(m));
+    let ico = "❓",
+      txt = "",
+      cls = "xi-tj-nd";
+    if (!h) {
+      txt = "No aparece en estas alineaciones" + (incl ? " · tu mercado incluye al suplente" : "");
+    } else if (t.tipo === "confirmada" && h.donde === "xi") {
+      ico = "✅";
+      cls = "xi-tj-ok";
+      txt = "Titular" + (j.salio ? " · salió " + (j.salio === true ? "" : j.salio) : "");
+    } else if (t.tipo === "confirmada") {
+      ico = j.entro ? "🔄" : "🪑";
+      cls = j.entro ? "xi-tj-ok" : "xi-tj-mal";
+      txt =
+        (j.entro ? "Entró " + (j.entro === true ? "" : j.entro) : "En el banco") +
+        (!j.entro && incl ? " · tu mercado incluye al suplente" : "");
+    } else if (h.donde === "xi") {
+      ico = "🔮";
+      cls = j.veces >= 2 ? "xi-tj-ok" : "xi-tj-duda";
+      txt = "Posible titular · " + (j.veces || 0) + "/" + de + " de titular";
+    } else {
+      ico = "⚠️";
+      cls = "xi-tj-mal";
+      txt =
+        "Fuera del posible once · titular " +
+        (j.veces || 0) +
+        "/" +
+        de +
+        (j.entro ? " · entró " + j.entro : "") +
+        (incl ? " · tu mercado incluye al suplente" : "");
+    }
+    return (
+      "<" +
+      (h ? 'button type="button" data-xi-j="' + esc(h.k) + '"' : "div") +
+      ' class="xi-tj ' +
+      cls +
+      '"><span class="xi-tj-i">' +
+      ico +
+      '</span><span class="xi-tj-t"><b>' +
+      esc(j?.nombre || r.name) +
+      (t ? ' <small class="muted">· ' + esc(t._kal || t.nombre || "") + "</small>" : "") +
+      "</b><small>" +
+      esc(txt) +
+      '</small><small class="muted">' +
+      esc(r.mercados.join(" · ")) +
+      "</small></span>" +
+      (h ? '<span class="xi-tj-v">›</span></button>' : "</div>")
+    );
+  };
+  return '<div class="xi-tus"><b>🎯 Tus jugadores</b>' + res.map(fila).join("") + "</div>";
 }
 function xiPanel(f, merged) {
   const fk = fixtureKey(f),
@@ -349,6 +514,17 @@ function xiPanel(f, merged) {
   xiJug.clear();
   const L = d.local && { ...d.local, _lado: "L", _kal: f.home, _estado: d.estado, _fk: fk },
     V = d.visitante && { ...d.visitante, _lado: "V", _kal: f.away, _estado: d.estado, _fk: fk };
+  // Todos los dibujados (cancha y banco de los dos) para ubicar a tus jugadores.
+  const clave = (t, j) => (t._lado || "") + ":" + (j.id || j.nombre);
+  const todos = [];
+  for (const t of [L, V].filter((x) => x && x.tipo !== "sin-datos")) {
+    (t.filas || []).flat().forEach((j) => todos.push({ j, t, donde: "xi", k: clave(t, j) }));
+    (t.tipo === "confirmada" ? t.suplentes || [] : t.banco || []).forEach((j) =>
+      todos.push({ j, t, donde: "banco", k: clave(t, j) }),
+    );
+  }
+  const tus = xiResolver(xiApostadosDet(merged), todos);
+  xiMios = new Set(tus.filter((r) => r.hit).map((r) => r.hit.k));
   const ambasPosibles = d.local?.tipo !== "confirmada" && d.visitante?.tipo !== "confirmada";
   const titulo = [d.local?.tipo, d.visitante?.tipo].every((t) => t === "confirmada")
     ? "✅ Alineaciones confirmadas"
@@ -366,6 +542,7 @@ function xiPanel(f, merged) {
       ? '<p class="small muted xi-aviso">Armadas con los onces de sus últimos 3 partidos (el número es cuántas veces fue titular). No toman en cuenta lesiones ni sanciones: las confirmadas salen ≈1 h antes del partido y aparecen aquí solas.</p>'
       : "") +
     (v.error ? '<p class="small muted">⚠️ Sin conexión: se muestra lo último guardado.</p>' : "") +
+    xiTusJugadores(tus) +
     xiCabeza(L, f, "local", cl) +
     '<div class="xi-cancha">' +
     xiMitad(L, cl, apuestas, true) +
@@ -374,8 +551,10 @@ function xiPanel(f, merged) {
     "</div>" +
     xiCabeza(V, f, "visitante", cv) +
     '<p class="small muted xi-ayuda">👆 Toca un jugador para ver su ficha · 📷 cambia su foto' +
-    (apuestas.length ? " · 🎯 = jugador de tus mercados" : "") +
+    (xiMios.size ? " · 🎯 = jugador de tus mercados" : "") +
     ".</p>" +
+    (L ? xiBancoHtml(L, f.home, cl) : "") +
+    (V ? xiBancoHtml(V, f.away, cv) : "") +
     xiPie(L, f.home) +
     xiPie(V, f.away) +
     '<p class="small muted xi-fuente">Fuente: ESPN' +
@@ -489,7 +668,8 @@ function xiAbrirFicha(k) {
     tipo: t.tipo,
     veces: j.veces,
     de: t.de || 3,
-    titular: !(t.suplentes || []).includes(j),
+    titular: j._rol === "banco" ? false : !(t.suplentes || []).includes(j),
+    rol: j._rol || "",
     entro: j.entro,
     salio: j.salio,
   };
@@ -519,13 +699,19 @@ function xiFichaEspn(e, mine) {
     con = jugados.filter((x) => x.u),
     portero = /^(G|GK)$/i.test(e.pos);
   const estado =
-    e.tipo === "posible"
-      ? "🔮 Posible titular" + (e.veces ? " (" + e.veces + "/" + e.de + ")" : "")
-      : e.tipo === "confirmada"
-        ? e.titular
-          ? "✅ Titular confirmado"
-          : "🪑 Suplente" + (e.entro ? " · entró " + (e.entro === true ? "" : e.entro + "'") : "")
-        : "";
+    e.tipo === "posible" && e.rol === "banco"
+      ? "🪑 Fuera del posible once · titular " +
+        (e.veces || 0) +
+        "/" +
+        e.de +
+        (e.entro ? " · entró " + e.entro : "")
+      : e.tipo === "posible"
+        ? "🔮 Posible titular" + (e.veces ? " (" + e.veces + "/" + e.de + ")" : "")
+        : e.tipo === "confirmada"
+          ? e.titular
+            ? "✅ Titular confirmado"
+            : "🪑 Suplente" + (e.entro ? " · entró " + (e.entro === true ? "" : e.entro + "'") : "")
+          : "";
   let h =
     '<section class="pc-stat xi-ficha"><div class="pc-stat-head"><b>📡 Sus últimos partidos (ESPN)</b><small class="muted">' +
     esc([e.dorsal ? "#" + e.dorsal : "", XI_POS[e.pos] || e.pos, e.equipo].filter(Boolean).join(" · ")) +
