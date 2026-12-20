@@ -21,6 +21,11 @@ if (typeof AL_TIPOS !== "undefined" && !AL_TIPOS.some(([k]) => k === "ganado")) 
     "una vez por cupón",
   ]);
 }
+// V120 · ❌ Cupón perdido (con la pérdida neta).
+if (typeof AL_TIPOS !== "undefined" && !AL_TIPOS.some(([k]) => k === "perdido")) {
+  const i = AL_TIPOS.findIndex(([k]) => k === "ganado");
+  AL_TIPOS.splice(i < 0 ? AL_TIPOS.length : i + 1, 0, ["perdido", "❌ Cupón perdido", "una vez por cupón"]);
+}
 
 // Último «Ajuste al saldo real» de la casa.
 function ccAjuste(h) {
@@ -230,6 +235,11 @@ function ccTextoGanado(e) {
           : "";
   return `Cobras ${money(e.cobro)} en ${casa}${bank ? " · " + bank : ""}.`;
 }
+// V120 · Ganancia neta de un cupón ganado (bono: todo lo cobrado es ganancia).
+const ccNeta = (e) => {
+  const n = Number(e.r.net);
+  return Number.isFinite(n) ? n : e.cobro - (e.c.esBono ? 0 : Number(e.c.stake) || 0);
+};
 function ccRevisarGanados() {
   const st = ccLeer(),
     recientes = db.coupons
@@ -250,19 +260,96 @@ function ccRevisarGanados() {
       ? [
           {
             tipo: "ganado",
-            titulo: `🏆 ¡${nuevos.length} cupones ganados!`,
-            texto: nuevos.map((e) => `${e.c.name || "Cupón"} (${money(e.cobro)})`).join(" · "),
+            titulo: `${nuevos.length} cupones ganados ✅`,
+            texto: nuevos.map((e) => `${e.c.name || "Cupón"} (+${money(ccNeta(e))})`).join(" · "),
             partido: "",
           },
         ]
       : nuevos.map((e) => ({
           tipo: "ganado",
-          titulo: `🏆 ¡Cupón ganado! ${e.c.name || "sin nombre"}`,
-          texto: ccTextoGanado(e),
+          titulo: `Cupón ${e.c.name || "sin nombre"} Ganado ✅`,
+          texto: `🪙 Ganancia neta +${money(ccNeta(e))}${
+            e.tipo === "falta" ? " · ⚠️ no sumó al bank" : e.tipo === "sincasa" ? " · ⚠️ sin casa" : ""
+          }`,
           partido: "",
           clave: ccClave(e.c),
         })),
   );
+  // V120 · Y la tarjeta en pantalla con «Aceptar» / «Revisar» (no se cierra sola).
+  if (typeof resultCard === "function")
+    resultCard({
+      kind: "won",
+      nombre: nuevos[0].c.name,
+      n: nuevos.length,
+      monto: nuevos.reduce((s, e) => s + Math.max(0, ccNeta(e)), 0),
+      couponId: nuevos[0].c.id,
+    });
+  return nuevos.length;
+}
+// ---------- V120 · Aviso «Cupón X Perdido ❌» ----------
+const CC_PER_KEY = "kal_perdidos_avisos";
+const ccPerLeer = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(CC_PER_KEY) || "null");
+    return v && v.v === 1 && v.claves && typeof v.claves === "object" ? v : null;
+  } catch {
+    return null;
+  }
+};
+function ccPerRecordar(claves) {
+  const st = ccPerLeer() || { v: 1, claves: {} },
+    now = Date.now();
+  claves.forEach((k) => (st.claves[k] = st.claves[k] || now));
+  for (const k of Object.keys(st.claves)) if (now - st.claves[k] > 30 * 86400000) delete st.claves[k];
+  try {
+    localStorage.setItem(CC_PER_KEY, JSON.stringify(st));
+  } catch {}
+}
+const ccPerClave = (c) => "per|" + String(c.id).slice(0, 100);
+const ccPerdida = (c) => (c.esBono ? 0 : Number(c.stake) || 0);
+function ccRevisarPerdidos() {
+  const st = ccPerLeer(),
+    recientes = db.coupons.filter(
+      (c) => calcCoupon(c).status === "lost" && Date.now() - ccDecididoMs(c) < 3 * 86400000,
+    );
+  if (!st) {
+    // Primera vez: se recuerdan los que ya estaban perdidos (sin lluvia de avisos).
+    ccPerRecordar(recientes.map(ccPerClave));
+    return 0;
+  }
+  const nuevos = recientes.filter((c) => !st.claves[ccPerClave(c)]);
+  if (!nuevos.length) return 0;
+  ccPerRecordar(nuevos.map(ccPerClave));
+  const t = typeof alTipos === "function" ? alTipos() : {};
+  if (t.perdido === false || typeof alAvisar !== "function") return 0;
+  alAvisar(
+    nuevos.length > 3
+      ? [
+          {
+            tipo: "perdido",
+            titulo: `${nuevos.length} cupones perdidos ❌`,
+            texto: nuevos.map((c) => c.name || "Cupón").join(" · "),
+            partido: "",
+          },
+        ]
+      : nuevos.map((c) => ({
+          tipo: "perdido",
+          titulo: `Cupón ${c.name || "sin nombre"} Perdido ❌`,
+          texto: ccPerdida(c)
+            ? `📉 Pérdida neta -${money(ccPerdida(c))}`
+            : "📉 Era de bono: no pierdes dinero",
+          partido: "",
+          clave: ccPerClave(c),
+        })),
+  );
+  if (typeof resultCard === "function")
+    resultCard({
+      kind: "lost",
+      nombre: nuevos[0].name,
+      n: nuevos.length,
+      monto: nuevos.reduce((s, c) => s + ccPerdida(c), 0),
+      couponId: nuevos[0].id,
+    });
   return nuevos.length;
 }
 // Lo que avisó el servidor no se repite en la app.
@@ -271,7 +358,42 @@ if (typeof alMarcarMercados === "function") {
   alMarcarMercados = function (eventos) {
     const cl = (eventos || []).filter((e) => e.tipo === "ganado" && e.clave).map((e) => e.clave);
     if (cl.length) ccRecordar(cl);
+    const per = (eventos || []).filter((e) => e.tipo === "perdido" && e.clave).map((e) => e.clave);
+    if (per.length) ccPerRecordar(per);
     return ccMarcarOriginal(eventos);
+  };
+}
+// V120 · Cada partido dice al servidor lo apostado de cada cupón (para la ganancia neta) y qué cupones abiertos
+// tienen mercados ahí (para «Cupón perdido» con KAL cerrada).
+if (typeof alArmar === "function") {
+  const ccArmarOriginal = alArmar;
+  alArmar = function (g, open) {
+    const p = ccArmarOriginal(g, open);
+    const ids = new Set((p.lineas || []).map((l) => l.id)),
+      porId = new Map((db.coupons || []).map((c) => [String(c.id), c]));
+    for (const gr of p.grupos || []) {
+      const c = porId.get(String(gr.cid || "").replace(/^cash\|/, ""));
+      if (!c) continue;
+      if (c.esBono) gr.bono = true;
+      else if (Number(c.stake) > 0) gr.apuesta = Number(c.stake);
+    }
+    const perd = [];
+    for (const { f, c } of g.items || []) {
+      if (open && !open.has(c.id)) continue;
+      const mis = (f.markets || [])
+        .filter((m) => (m.settlement || "pending") === "pending")
+        .map((m) => marketKey(f, m).slice(0, 160))
+        .filter((k) => ids.has(k));
+      if (!mis.length || perd.some((x) => x.cid === ccPerClave(c))) continue;
+      perd.push({
+        cid: ccPerClave(c),
+        nombre: String(c.name || "sin nombre").slice(0, 60),
+        ids: mis,
+        ...(ccPerdida(c) ? { apuesta: ccPerdida(c) } : {}),
+      });
+    }
+    p.perd = perd.slice(0, 10);
+    return p;
   };
 }
 if (typeof save === "function") {
@@ -286,6 +408,9 @@ if (typeof save === "function") {
         try {
           ccRevisarGanados();
         } catch {}
+        try {
+          ccRevisarPerdidos();
+        } catch {}
       }, 0);
     }
     return r;
@@ -294,5 +419,8 @@ if (typeof save === "function") {
 setTimeout(() => {
   try {
     ccRevisarGanados();
+  } catch {}
+  try {
+    ccRevisarPerdidos();
   } catch {}
 }, 1800);

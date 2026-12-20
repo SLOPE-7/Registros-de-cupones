@@ -88,15 +88,16 @@ function cpRevisar() {
       ? [
           {
             tipo: "completo",
-            titulo: `✅ ${nuevos.length} cupones con mercados completados`,
+            titulo: `🏆 ${nuevos.length} cupones con mercados cumplidos`,
             texto: nuevos.map(({ c, f }) => `${f.home} vs ${f.away} (${c.name || "Cupón"})`).join(" · "),
             partido: "",
           },
         ]
       : nuevos.map(({ clave, c, f }) => ({
           tipo: "completo",
-          titulo: `${f.home} vs ${f.away}`,
-          texto: `Cupón ${c.name || "sin nombre"} · Mercados completados ✅`,
+          // V120 · «🏆 Mercados cumplidos» · «Liverpool vs Tottenham · Cupón X ✅».
+          titulo: "🏆 Mercados cumplidos",
+          texto: `${f.home} vs ${f.away} · Cupón ${c.name || "sin nombre"} ✅`,
           partido: `${f.home} vs ${f.away}`,
           clave,
         }));

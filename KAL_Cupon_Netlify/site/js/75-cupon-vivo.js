@@ -184,8 +184,9 @@ function cvCandidatos() {
 }
 function cvTexto(c, f, m) {
   const r = calcCoupon(c),
-    gana = Number(r.gross) > 0 ? " · Si gana " + money(r.gross) : "";
-  return `Falta 1 mercado: ${typeof shortMarket === "function" ? shortMarket(m, f) : m.market} (${f.home} vs ${f.away})${gana}. Revisa el cash out en tu casa.`;
+    gana = Number(r.gross) > 0 ? "Si gana " + money(r.gross) + " · " : "";
+  // V120 · Corto, como los demás avisos.
+  return `${gana}${f.home} vs ${f.away}`;
 }
 function cvRevisar() {
   const st = cvLeer(),
@@ -204,7 +205,7 @@ function cvRevisar() {
   alAvisar(
     nuevos.slice(0, 3).map(({ c, f, m }) => ({
       tipo: "cashout",
-      titulo: `💰 Cash out · Cupón ${c.name || "sin nombre"}`,
+      titulo: `💰 Cash Out · Cupón ${c.name || "sin nombre"}`,
       texto: cvTexto(c, f, m),
       partido: `${f.home} vs ${f.away}`,
       clave: cvClave(c),

@@ -12,15 +12,15 @@ const AL_TIPOS_KEY = "kal_alertas_tipos",
   AL_ESTADO_KEY = "kal_alertas_estado",
   AL_HIST_KEY = "kal_alertas_hist";
 const AL_TIPOS = [
-  ["alineacion", "📋 Alineaciones confirmadas", "antes de empezar"],
-  ["ausente", "⚠️ Un jugador de tu mercado empieza en el banco (o no aparece en la alineación)", ""],
-  ["roja", "🟥 Tarjeta roja", ""],
+  ["alineacion", "👥 Onces confirmados, con cómo quedó cada jugador tuyo", "antes de empezar"],
+  ["ausente", "⚠️ Tu jugador en el banco o no aparece (si los onces salen ya empezado)", ""],
+  ["roja", "🟥 Tarjeta roja, con el nombre del expulsado", ""],
   ["cambio", "🔁 Cambio de un jugador de tu mercado", "sale (y quién entra) o entra desde el banco"],
-  ["punto", "🔥 A punto: a tu «Más de» le falta 1", "goles, córners, tarjetas, remates…"],
-  ["linea", "✅ Línea de tu mercado alcanzada o pasada", "goles, córners, tarjetas, remates…"],
+  ["punto", "🎯 Falta 1: a tu «Más de» le falta 1", "goles, córners, tarjetas, remates…"],
+  ["linea", "✅ Línea ganada / ❌ línea perdida", "goles, córners, tarjetas, remates…"],
   ["marcador", "⚽ Marcador en vivo: empezó, cada gol y descanso", "uno por partido que se va actualizando"],
-  ["contra", "📉 El partido va en contra de tu apuesta", "desde el minuto 60"],
-  ["oficial", "🏁 Resultado oficial", ""],
+  ["contra", "📉 Va en contra de tu apuesta", "desde el minuto 60"],
+  ["oficial", "📋 Resultado oficial", ""],
 ];
 const AL_CADA = 120000;
 const alLeer = (k, def) => {
@@ -122,6 +122,7 @@ if (typeof upcomingMatches === "function") {
       apuesta: p.apuesta,
       lineas: p.lineas,
       grupos: p.grupos || [],
+      perd: p.perd || [],
     });
     const lista = ms.map((m) => (extra.has(m.id) ? { ...m, vivo: conVivo(extra.get(m.id)) } : m));
     // Al guardar en el servidor también van los partidos ya en juego (si no, dejaría de seguirlos a mitad).

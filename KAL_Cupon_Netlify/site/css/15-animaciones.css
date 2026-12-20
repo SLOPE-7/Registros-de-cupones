@@ -120,6 +120,57 @@
   font-size: 22px;
   font-weight: 900;
 }
+/* V120 · Tarjeta «Cupón X Ganado ✅» con Aceptar / Revisar */
+.result-card {
+  gap: 8px;
+  max-width: 360px;
+}
+.result-tag {
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid #f5c54280;
+  background: #f5c5421a;
+  color: #f5c542 !important;
+  font-size: 11px !important;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.result-card .result-title {
+  font-size: 21px;
+  line-height: 1.25;
+}
+.result-title em {
+  font-style: normal;
+  color: #2fd27a;
+}
+.is-lost .result-title em {
+  color: #ff6b6b;
+}
+.result-card .result-amount {
+  margin-top: 2px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  font-size: 19px;
+  border: 1px solid #f5c542aa;
+  background: #f5c54214;
+  color: #f5c542;
+}
+.is-lost .result-card .result-amount {
+  border-color: #ff6b6b99;
+  background: #ff6b6b1a;
+  color: #ffb3b3;
+}
+.result-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+}
+.result-btns .btn {
+  min-height: 44px;
+  font-weight: 800;
+}
 .result-card span {
   font-size: 13px;
   color: #b9c6dc;

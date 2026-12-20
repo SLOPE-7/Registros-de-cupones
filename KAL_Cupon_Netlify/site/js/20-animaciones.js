@@ -1,7 +1,7 @@
 // Animaciones de resultado: confeti y tarjeta al ganar, sacudida al perder, y la pantalla de entrada.
 // - Mercado ganado: ráfaga corta de confeti. Mercado perdido: sacudida breve.
-// - Cupón ganado (todo acertado): tarjeta "¡Cupón ganado!" con la ganancia y confeti grande.
-// - Cupón perdido: tarjeta "Cupón perdido" con lo apostado.
+// - Cupón ganado (todo acertado): tarjeta «Cupón X Ganado ✅» con la ganancia neta y confeti grande.
+// - Cupón perdido: tarjeta «Cupón X Perdido ❌» con lo apostado. Las dos con «Aceptar» y «Revisar» (V120).
 // Con "reducir movimiento" activado en el teléfono no hay confeti ni sacudidas (solo la tarjeta).
 "use strict";
 
@@ -68,28 +68,61 @@ function confetti({ count = 70, duration = 1500, originY = 0.55 } = {}) {
   })(start);
 }
 
-// --- Tarjeta central de resultado del cupón (se cierra sola o al tocarla) ---
-function resultCard({ kind, title, detail, amount }) {
+// --- Tarjeta central de resultado del cupón ---
+// V120 · Lo que llega solo (con la app cerrada, ESPN) ya no se cierra solo: «Cupón XM56S Ganado ✅ · 🪙 Ganancia neta +L 500» con dos botones:
+// «Aceptar» (la quita) y «Revisar» (lleva al cupón; si se perdió, abre el partido con el mercado que falló).
+function resultCard({ kind, nombre = "", n = 1, monto = 0, couponId = "", fija = true }) {
   document.querySelector(".result-card-wrap")?.remove();
-  const wrap = document.createElement("div");
+  const won = kind === "won",
+    wrap = document.createElement("div");
   wrap.className = "result-card-wrap is-" + kind;
-  wrap.setAttribute("role", "status");
-  wrap.innerHTML =
-    '<div class="result-card"><div class="result-emoji">' +
-    (kind === "won" ? "🏆" : "💔") +
-    "</div><b>" +
-    esc(title) +
-    "</b>" +
-    (detail ? "<span>" + esc(detail) + "</span>" : "") +
-    (amount ? '<strong class="result-amount">' + esc(amount) + "</strong>" : "") +
-    "</div>";
+  wrap.setAttribute("role", "dialog");
+  wrap.setAttribute("aria-modal", "true");
+  if (fija) wrap.dataset.fija = "1";
+  const titulo =
+    n > 1
+      ? `${n} cupones <em>${won ? "ganados" : "perdidos"}</em> ${won ? "✅" : "❌"}`
+      : `Cupón ${esc(nombre || "sin nombre")} <em>${won ? "Ganado" : "Perdido"}</em> ${won ? "✅" : "❌"}`;
+  const chip = monto
+    ? `<strong class="result-amount">${won ? "🪙 Ganancia neta +" : "📉 Pérdida neta −"}${esc(money(Math.abs(monto)))}</strong>`
+    : "";
+  wrap.innerHTML = `<div class="result-card"><div class="result-emoji">${won ? "🎟️" : "💔"}</div><span class="result-tag">CUPÓN</span><b class="result-title">${titulo}</b>${chip}<div class="result-btns"><button type="button" class="btn" data-rc-ok>Aceptar</button><button type="button" class="btn gold" data-rc-ver>Revisar</button></div></div>`;
   document.body.appendChild(wrap);
   const close = () => {
     wrap.classList.add("is-leaving");
     setTimeout(() => wrap.remove(), 220);
   };
-  wrap.addEventListener("click", close);
-  setTimeout(close, kind === "won" ? 3200 : 2400);
+  wrap.querySelector("[data-rc-ok]").addEventListener("click", close);
+  wrap.querySelector("[data-rc-ver]").addEventListener("click", () => {
+    close();
+    rcRevisar(kind, n > 1 ? "" : couponId);
+  });
+  setTimeout(() => wrap.querySelector("[data-rc-ok]")?.focus(), 60);
+  // Al marcar tú el resultado (ya lo estás viendo) se cierra sola como antes; lo que llegó solo se queda.
+  if (!fija) setTimeout(() => wrap.isConnected && close(), won ? 3200 : 2400);
+}
+// «Revisar»: el cupón en Mis cupones y, si se perdió, el partido donde falló un mercado.
+function rcRevisar(kind, couponId) {
+  try {
+    const c = couponId && db.coupons.find((x) => x.id === couponId);
+    if (!c || typeof showCouponFromSearch !== "function") {
+      couponFilter = kind === "won" ? "won" : "lost";
+      go("saved");
+      renderCoupons();
+      return;
+    }
+    showCouponFromSearch(c.id);
+    if (kind !== "lost") return;
+    const fi = (c.fixtures || []).findIndex((f) => (f.markets || []).some((m) => m.settlement === "lost"));
+    if (fi < 0) return;
+    setTimeout(
+      () =>
+        document
+          .querySelector(`[data-open-saved-match="${CSS.escape(String(c.id))}"][data-fixture-index="${fi}"]`)
+          ?.click(),
+      350,
+    );
+  } catch {}
 }
 
 function shakeScreen() {
@@ -122,9 +155,11 @@ function announceResult(marketStatus, before) {
       const net = won.reduce((s, x) => s + (Number(x.now.net) || 0), 0);
       resultCard({
         kind: "won",
-        title: won.length === 1 ? "¡Cupón ganado!" : "¡" + won.length + " cupones ganados!",
-        detail: won.length === 1 ? won[0].c.name : "",
-        amount: net > 0 ? "+" + money(net) : "",
+        nombre: won[0].c.name,
+        n: won.length,
+        monto: net > 0 ? net : 0,
+        couponId: won[0].c.id,
+        fija: false,
       });
       confetti({ count: 130, duration: 2200, originY: 0.6 });
       try {
@@ -134,9 +169,11 @@ function announceResult(marketStatus, before) {
       const stake = lost.reduce((s, x) => s + (Number(x.c.stake) || 0), 0);
       resultCard({
         kind: "lost",
-        title: lost.length === 1 ? "Cupón perdido" : lost.length + " cupones perdidos",
-        detail: lost.length === 1 ? lost[0].c.name : "",
-        amount: stake ? "−" + money(stake) : "",
+        nombre: lost[0].c.name,
+        n: lost.length,
+        monto: stake,
+        couponId: lost[0].c.id,
+        fija: false,
       });
       shakeScreen();
       try {

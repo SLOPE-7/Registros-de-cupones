@@ -53,8 +53,12 @@ function upcomingMatches() {
       const live = g.markets
           .filter((x) => marketIsActive(x.m, x.coupons, open))
           .map((x) => shortMarket(x.m, x.f)),
-        list = live.slice(0, 3).join(", ") + (live.length > 3 ? " y " + (live.length - 3) + " más" : ""),
         hhmm = g.start.toLocaleTimeString("es-HN", { hour: "2-digit", minute: "2-digit", hour12: false });
+      // V120 · En cuántos cupones abiertos está el partido (para «🏆 Premier League · En 3 cupones · 11 mercados»).
+      const cupones = new Set();
+      g.markets
+        .filter((x) => marketIsActive(x.m, x.coupons, open))
+        .forEach((x) => [...x.coupons].forEach((id) => open.has(id) && cupones.add(id)));
       return {
         id: fixtureKey(g.f).slice(0, 120),
         name: g.f.home + " vs " + g.f.away,
@@ -62,12 +66,15 @@ function upcomingMatches() {
         body:
           "🏆 " +
           (g.f.competition || g.f.league || "Partido") +
+          " · En " +
+          cupones.size +
+          " cupón" +
+          (cupones.size === 1 ? "" : "es") +
           " · " +
           live.length +
           " mercado" +
-          (live.length === 1 ? "" : "s") +
-          ": " +
-          list,
+          (live.length === 1 ? "" : "s"),
+        nm: live.length,
         kickoff: g.start.toISOString(),
         start: g.start,
       };

@@ -27,6 +27,7 @@ export const TIPOS = [
   "marcador",
   "oficial",
   "contra",
+  "perdido",
 ];
 const MAX_PARTIDOS = 6;
 const ANTES = 90 * 60000,
@@ -102,6 +103,68 @@ function valorLinea(d, l) {
     b = campo(d.visitante);
   return a == null || b == null ? null : a + b;
 }
+// V120 · Siglas de 3 letras para los avisos («Liverpool» → LIV, «Manchester City» → MCI, «Paris Saint-Germain» → PSG).
+const RELLENO = new Set(
+  "fc cf cd sd ud ad sc ca ac as ss afc club de del la el uniao união deportivo futbol fútbol calcio".split(
+    " ",
+  ),
+);
+export function sigla(nombre) {
+  const ws = String(nombre || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9 ]+/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const util = ws.filter((w) => !RELLENO.has(w.toLowerCase()) && !/^\d+$/.test(w));
+  const b = util.length ? util : ws;
+  if (!b.length) return "?";
+  const t =
+    b.length >= 3
+      ? b
+          .slice(0, 3)
+          .map((w) => w[0])
+          .join("")
+      : b.length === 2
+        ? b[0][0] + b[1].slice(0, 2)
+        : b[0].slice(0, 3);
+  return t.toUpperCase();
+}
+// V120 · Nombre corto de un jugador: «Alexander Isak» → «A. Isak».
+export function jugadorCorto(n) {
+  const ws = String(n || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  return ws.length > 1 ? ws[0][0] + ". " + ws.slice(1).join(" ") : ws[0] || "";
+}
+// V120 · «2 goles», «1 gol», «3 remates a puerta».
+function unidad(cat, v) {
+  const plural =
+    {
+      goles: "goles",
+      córners: "córners",
+      tarjetas: "tarjetas",
+      remates: "remates",
+      "a puerta": "remates a puerta",
+      faltas: "faltas",
+      paradas: "paradas",
+    }[cat] || "";
+  if (!plural) return String(v);
+  const uno = {
+    goles: "gol",
+    córners: "córner",
+    tarjetas: "tarjeta",
+    remates: "remate",
+    "remates a puerta": "remate a puerta",
+    faltas: "falta",
+    paradas: "parada",
+  }[plural];
+  return `${v} ${v === 1 ? uno : plural}`;
+}
+// V120 · «L 500» o «L 412.50».
+const lempiras = (n) =>
+  "L " + (Math.round(n * 100) % 100 ? (Math.round(n * 100) / 100).toFixed(2) : String(Math.round(n)));
 const minuto = (detalle) => Number(String(detalle || "").match(/(\d+)'/)?.[1]) || null;
 
 function conGolesAlDia(d) {
@@ -130,6 +193,7 @@ export function detectar(previo, d0, p, tipos = {}) {
     inicio: !!ant.inicio,
     descanso: !!ant.descanso,
     golesVistos: Array.isArray(ant.golesVistos) ? [...ant.golesVistos] : null,
+    perd: Array.isArray(ant.perd) ? [...ant.perd] : [],
   };
   const eventos = [];
   // Si la primera vez que se mira el partido ya terminó, solo se da el resultado (no una lluvia de avisos viejos).
@@ -138,6 +202,10 @@ export function detectar(previo, d0, p, tipos = {}) {
   const avisar = (tipo, titulo, cuerpo, extra = {}) =>
     quiere(tipo) && eventos.push({ tipo, titulo, texto: cuerpo, ...extra });
   const nombre = `${p.home} vs ${p.away}`;
+  // V120 · Los avisos usan siglas: «LIV vs TOT», «LIV 1-0 TOT».
+  const sH = sigla(p.home),
+    sA = sigla(p.away),
+    ab = `${sH} vs ${sA}`;
   // V119 · El marcador de ESPN a veces llega después que el gol en la lista: nunca menos goles que los de la lista
   // (antes el aviso del gol de Brentford decía «Brentford 0-0»).
   const enLista = (lado) => (Array.isArray(d.goles) ? d.goles.filter((g) => g.lado === lado).length : 0);
@@ -147,51 +215,63 @@ export function detectar(previo, d0, p, tipos = {}) {
   };
   const marcadorCorto = `${goles(d.local, "home")}-${goles(d.visitante, "away")}`;
   const marcador = `${p.home} ${marcadorCorto} ${p.away}`;
+  const abMarc = `${sH} ${marcadorCorto} ${sA}`;
+  const conMin = (x) => x + (minuto(d.detalle) ? ` · ${minuto(d.detalle)}'` : "");
   // V119 · El mismo mercado escrito distinto en dos cupones («Total Más de 1,5» y «Total de goles Más de 1.5»)
   // cuenta una vez en los resúmenes y avisa una sola vez «a punto».
   const igual = (l) => [l.cat, l.lado || "", l.jugador || "", l.dir, l.line].join("|");
   const jugando = d.estado === "in" || d.final;
+  const unicas = () => {
+    const u = new Map();
+    for (const l of p.lineas || []) if (!u.has(igual(l))) u.set(igual(l), l);
+    return [...u.values()];
+  };
+  const cuantos = (n) => `${n} mercado${n === 1 ? "" : "s"}`;
 
   // Alineaciones (y jugadores de tus mercados que no salen de titulares).
   const titulares = (lado) => d.jugadores.filter((j) => j.lado === lado && j.titular).length;
   if (!nuevo.alin && titulares("home") >= 11 && titulares("away") >= 11) {
     nuevo.alin = true;
-    // «Confirmadas» solo tiene sentido antes de empezar; los ausentes de tus mercados se avisan igual.
-    if (d.estado === "pre")
-      avisar("alineacion", "📋 Alineaciones confirmadas", `${nombre}: ya están los onces iniciales.`);
-    const vistos = new Set();
+    // V120 · Un solo aviso con los onces y cómo quedó cada jugador de tus mercados
+    // («A. Isak ✅ titular · N. Paz 🪑 banco · J. Pérez ❓ no aparece»).
+    const vistos = new Set(),
+      estados = [];
+    let problema = false;
     for (const l of p.lineas || []) {
       if (!l.jugador || vistos.has(l.jugador)) continue;
       vistos.add(l.jugador);
       const j = d.jugadores.find((x) => mismoJugador(l.jugador, x.nombre));
-      if (j?.titular || nuevo.aus.includes(l.jugador)) continue;
-      nuevo.aus.push(l.jugador);
+      const quien = jugadorCorto(l.jugador);
+      if (j?.titular) {
+        estados.push(`${quien} ✅ titular`);
+        continue;
+      }
+      if (!nuevo.aus.includes(l.jugador)) nuevo.aus.push(l.jugador);
+      problema = true;
       // En el banco (o ya entró): seguro. Si no aparece con ningún nombre parecido, no se afirma que no juega:
       // puede estar con otro nombre en ESPN (apodos: «Isco», «Cucho») o fuera de la convocatoria.
       const enBanco = j || (d.banco || []).some((n) => mismoJugador(l.jugador, n));
-      if (enBanco)
-        avisar(
-          "ausente",
-          `⚠️ ${l.jugador} empieza en el banco`,
-          `${nombre} · Tu mercado: ${l.texto}. No está en el once; puede entrar en el partido.`,
-        );
-      else
-        avisar(
-          "ausente",
-          `❓ No encuentro a ${l.jugador} en la alineación`,
-          `${nombre} · Tu mercado: ${l.texto}. ESPN no lo trae con ese nombre: revisa la alineación (puede aparecer con su apodo o no estar convocado).`,
-        );
+      estados.push(enBanco ? `${quien} 🪑 banco` : `${quien} ❓ no aparece`);
     }
+    const lista = estados.length
+      ? estados.slice(0, 6).join(" · ") + (estados.length > 6 ? ` · +${estados.length - 6}` : "")
+      : "Onces iniciales confirmados.";
+    // Antes de empezar: siempre (si quieres «alineaciones»). Ya empezado, solo si algún jugador tuyo no es titular.
+    if (d.estado === "pre" && quiere("alineacion")) avisar("alineacion", `👥 Onces · ${ab}`, lista);
+    else if (problema) avisar("ausente", `👥 Onces · ${ab}`, lista);
   }
   // Rojas.
   ["home", "away"].forEach((lado, i) => {
     const r = (lado === "home" ? d.local : d.visitante)?.rojas;
     if (r == null || !jugando) return;
     if (r > nuevo.rojas[i]) {
+      // V120 · Con el nombre del expulsado (el último de ese equipo en los eventos de ESPN).
+      const ev = (d.eventos || []).filter((e) => e.t === "roja" && e.lado === lado).at(-1);
+      const eq = lado === "home" ? sH : sA;
       avisar(
         "roja",
-        `🟥 Roja para ${lado === "home" ? p.home : p.away}`,
-        `${marcador}${d.detalle ? " · " + d.detalle : ""}`,
+        `🟥 Roja · ${ev?.jugador ? `${jugadorCorto(ev.jugador)} (${eq})` : eq}`,
+        `${abMarc}${ev?.min ? " · " + ev.min : minuto(d.detalle) ? ` · ${minuto(d.detalle)}'` : ""}`,
       );
       nuevo.rojas[i] = r;
     }
@@ -210,15 +290,19 @@ export function detectar(previo, d0, p, tipos = {}) {
         clave = (sale ? "s:" : "e:") + l.jugador;
       if (nuevo.cambios.includes(clave)) continue;
       nuevo.cambios.push(clave);
+      // V120 · «🔁 Cambio de jugador» · «Entra A. Isak (60') · Remates (0.5+)».
       if (sale)
         avisar(
           "cambio",
-          `🔁 Sale ${l.jugador} (${ev.min})`,
-          `${nombre} · Entra ${ev.jugador || "otro jugador"}${
-            /suplente/i.test(l.texto) ? ": cuenta para tu «incl. suplente»" : ""
-          }. Tu mercado: ${l.texto}.`,
+          "🔁 Cambio de jugador",
+          `Sale ${jugadorCorto(l.jugador)} (${ev.min}) · ${l.texto}${
+            /suplente/i.test(l.texto) && ev.jugador
+              ? ` · Entra ${jugadorCorto(ev.jugador)}: cuenta para tu «incl. suplente»`
+              : ""
+          }`,
         );
-      else avisar("cambio", `🔁 Entra ${l.jugador} (${ev.min})`, `${nombre} · Tu mercado: ${l.texto}.`);
+      else
+        avisar("cambio", "🔁 Cambio de jugador", `Entra ${jugadorCorto(l.jugador)} (${ev.min}) · ${l.texto}`);
     }
   }
   // V95 · 🔥 A punto: a un «Más de» le falta 1 (solo en juego, una vez por línea; no para «marca gol», que empieza así).
@@ -239,12 +323,8 @@ export function detectar(previo, d0, p, tipos = {}) {
       const gemelas = (p.lineas || []).filter((x) => x.id !== l.id && igual(x) === igual(l));
       gemelas.forEach((x) => nuevo.punto.includes(x.id) || nuevo.punto.push(x.id));
       if (gemelas.some((x) => (ant.punto || []).includes(x.id))) continue;
-      avisar(
-        "punto",
-        "🔥 A punto · falta 1",
-        `${l.texto}: van ${v}${d.detalle ? " (" + d.detalle + ")" : ""} · ${nombre}`,
-        { mercado: l.id, valor: v },
-      );
+      // V120 · El mercado en el título: «🎯 Falta 1 · Más de 1.5 goles» · «LIV 1-0 TOT · 34'».
+      avisar("punto", `🎯 Falta 1 · ${l.texto}`, conMin(abMarc), { mercado: l.id, valor: v });
     }
   // Líneas de tus mercados.
   if (jugando)
@@ -253,11 +333,24 @@ export function detectar(previo, d0, p, tipos = {}) {
       const v = valorLinea(d, l);
       if (v == null || !(v > l.line)) continue;
       nuevo.lin[l.id] = l.dir === "over" ? "ok" : "pasada";
-      const cuenta = `${d.final ? "terminó con" : "van"} ${v} · ${nombre}`;
+      const cuenta = `(${unidad(l.cat, v)}) · ${ab}`;
       // V75 · Con «mercado» y «resultado» la app marca sola tu mercado (una línea alcanzada ya no se deshace).
       const extra = { mercado: l.id, resultado: l.dir === "over" ? "won" : "lost", valor: v };
-      if (l.dir === "over") avisar("linea", "✅ Línea alcanzada · ¡ganado!", `${l.texto}: ${cuenta}`, extra);
-      else avisar("linea", "❌ Se pasó la línea · perdido", `${l.texto}: ${cuenta}`, extra);
+      if (l.dir === "over") avisar("linea", "✅ Línea ganada", `${l.texto}: Cumplida ${cuenta}`, extra);
+      else {
+        avisar("linea", "❌ Línea perdida", `${l.texto}: Perdida ${cuenta}`, extra);
+        // V120 · ❌ Cupón perdido: esta línea era de un cupón abierto (una vez por cupón).
+        for (const c of p.perd || []) {
+          if (!c.ids.includes(l.id) || nuevo.perd.includes(c.cid)) continue;
+          nuevo.perd.push(c.cid);
+          avisar(
+            "perdido",
+            `Cupón ${c.nombre} Perdido ❌`,
+            c.apuesta ? `📉 Pérdida neta -${lempiras(c.apuesta)}` : `📉 ${l.texto} · ${ab}`,
+            { clave: c.cid },
+          );
+        }
+      }
     }
   // V103 · ✅ Mercados completados: todos los mercados pendientes de un cupón en este partido ya se ganaron.
   // La app solo manda el grupo si todos sus mercados pendientes se pueden seguir con ESPN y ninguno está perdido o nulo.
@@ -275,13 +368,22 @@ export function detectar(previo, d0, p, tipos = {}) {
       });
       if (!ok) continue;
       nuevo.completos.push(g.id);
-      avisar("completo", nombre, `Cupón ${g.nombre} · Mercados completados ✅`, { clave: g.id });
+      // V120 · «🏆 Partido finalizado» (o «Mercados cumplidos» si aún se juega) · «LIV 1-2 TOT · Cupón X ✅».
+      avisar(
+        "completo",
+        d.final ? "🏆 Partido finalizado" : "🏆 Mercados cumplidos",
+        `${abMarc} · Cupón ${g.nombre} ✅`,
+        { clave: g.id },
+      );
       // V110 · 🏆 Si era lo último del cupón (los demás partidos ya ganados), el cupón está ganado.
       if (g.ultimo && g.cid)
+        // V120 · Como tu ejemplo: «Cupón XM56S Ganado ✅» · «🪙 Ganancia neta +L 500».
         avisar(
           "ganado",
-          `🏆 ¡Cupón ganado! ${g.nombre}`,
-          `Se cumplieron todos sus mercados (${nombre})${g.gana ? ` · cobras L ${g.gana.toFixed(2)}` : ""}. Revisa que tu casa lo haya pagado.`,
+          `Cupón ${g.nombre} Ganado ✅`,
+          g.gana
+            ? `🪙 Ganancia neta +${lempiras(g.bono ? g.gana : Math.max(0, g.gana - (g.apuesta || 0)))}`
+            : `🪙 Se cumplieron todos sus mercados · ${ab}`,
           { clave: "gan|" + g.cid.replace(/^cash\|/, "") },
         );
     }
@@ -293,12 +395,11 @@ export function detectar(previo, d0, p, tipos = {}) {
       const faltan = g.ids.filter((id) => nuevo.lin[id] !== "ok");
       if (faltan.length !== 1 || g.ids.some((id) => nuevo.lin[id] === "pasada")) continue;
       nuevo.cash.push(g.cid);
-      const l = (p.lineas || []).find((x) => x.id === faltan[0]);
-      const gana = g.gana ? ` · Si gana L ${g.gana.toFixed(2)}` : "";
+      // V120 · «💰 Cash Out · Cupón XM56S» · «Si gana L 412.50 · LIV 1-1 TOT · 80'».
       avisar(
         "cashout",
-        `💰 Cash out · Cupón ${g.nombre}`,
-        `Falta 1 mercado: ${l?.texto || "el último"} (${nombre}, ${marcador}${d.detalle ? " · " + d.detalle : ""})${gana}. Revisa el cash out en tu casa.`,
+        `💰 Cash Out · Cupón ${g.nombre}`,
+        conMin(`${g.gana ? `Si gana ${lempiras(g.gana)} · ` : ""}${abMarc}`),
         { clave: g.cid },
       );
     }
@@ -311,11 +412,7 @@ export function detectar(previo, d0, p, tipos = {}) {
       const pierde = p.apuesta === "home" ? gh < ga : ga < gh;
       if (pierde) {
         nuevo.contra = true;
-        avisar(
-          "contra",
-          "📉 El partido va en contra de tu apuesta",
-          `Apostaste a que gana ${p.apuesta === "home" ? p.home : p.away} y va ${marcador} (${d.detalle}).`,
-        );
+        avisar("contra", `📉 Va en contra · Gana ${p.apuesta === "home" ? p.home : p.away}`, conMin(abMarc));
       }
     }
   }
@@ -348,9 +445,12 @@ export function detectar(previo, d0, p, tipos = {}) {
       if ((minuto(d.detalle) || 0) <= 10 && !golesLista.length)
         avisar(
           "marcador",
-          `🟢 Empezó · ${nombre}`,
-          `${marcador} · ${(p.lineas || []).length} mercado(s) en juego`,
-          { marcador: true, inicio: true },
+          `▶️ ${ab}`,
+          `Ya está en juego · ${cuantos(unicas().length)} activo${unicas().length === 1 ? "" : "s"}`,
+          {
+            marcador: true,
+            inicio: true,
+          },
         );
     }
     if (nuevo.golesVistos === null) {
@@ -364,12 +464,12 @@ export function detectar(previo, d0, p, tipos = {}) {
         const eq = g.lado === "home" ? p.home : g.lado === "away" ? p.away : "";
         const mio =
           g.jugador && (p.lineas || []).some((l) => l.jugador && mismoJugador(l.jugador, g.jugador));
+        // V120 · «⚽ ¡Gol de Liverpool! 1-0» · «12' Bradley Barcola · LIV 1-0 TOT».
         avisar(
           "marcador",
-          // Título corto (no se corta en el iPhone): quién marcó y cómo va.
-          `⚽ ¡GOL${eq ? " de " + eq : ""}! ${marcadorCorto}`,
-          `${g.min ? g.min + " " : ""}${g.jugador ? "Anotó " + g.jugador : "Gol"}${g.penal ? " (penal)" : ""}${g.propia ? " (en propia)" : ""}${mio ? " ⭐ ¡es tu jugador!" : ""}\n${marcador}${resumenMios()}`,
-          { marcador: true },
+          `⚽ ¡Gol${eq ? " de " + eq : ""}! ${marcadorCorto}`,
+          `${g.min ? g.min + " " : ""}${g.jugador || "Gol"}${g.penal ? " (penal)" : ""}${g.propia ? " (en propia)" : ""}${mio ? " ⭐ tu jugador" : ""} · ${abMarc}`,
+          { marcador: true, gol: true },
         );
       }
     if (
@@ -378,8 +478,8 @@ export function detectar(previo, d0, p, tipos = {}) {
       /^(HT|Half ?time|Descanso|Medio tiempo)/i.test(String(d.detalle || ""))
     ) {
       nuevo.descanso = true;
-      const vivas = (p.lineas || []).filter((l) => !nuevo.lin[l.id]).length;
-      avisar("marcador", `⏸️ Descanso · ${marcador}`, `${vivas} de tus mercados siguen en juego.`, {
+      const vivas = unicas().filter((l) => !nuevo.lin[l.id]).length;
+      avisar("marcador", "☕ Descanso", `${abMarc}${vivas ? ` · ${cuantos(vivas)} en juego` : ""}`, {
         marcador: true,
       });
     }
@@ -390,9 +490,22 @@ export function detectar(previo, d0, p, tipos = {}) {
     const lin = p.lineas || [];
     const ok = lin.filter((l) => nuevo.lin[l.id] === "ok").length,
       mal = lin.filter((l) => nuevo.lin[l.id] === "pasada").length;
-    const resumen = lin.length && (ok || mal) ? ` · Tus mercados: ${ok} ✅ · ${mal} ❌` : "";
-    avisar("oficial", "🏁 Resultado oficial", marcador + resumen, { marcador: true });
+    const resumen = lin.length && (ok || mal) ? ` · ${ok} ✅ · ${mal} ❌` : "";
+    avisar("oficial", "📋 Resultado oficial", abMarc + resumen, { marcador: true });
   }
+  // V120 · Primero lo que pasó en la cancha (onces, empezó, gol) y después lo que causó (a punto, línea, cash out,
+  // cupón): antes el «a punto» o el «cash out» llegaban antes que el gol que los provocó.
+  const orden = (e) =>
+    e.tipo === "alineacion" || e.tipo === "ausente"
+      ? 0
+      : e.inicio
+        ? 1
+        : e.gol
+          ? 2
+          : e.tipo === "oficial"
+            ? 4
+            : 3;
+  eventos.sort((a, b) => orden(a) - orden(b));
   return { eventos, nuevo };
 }
 
@@ -457,7 +570,24 @@ export function limpiarPartido(p) {
       const gana = Number(g.gana);
       if (Number.isFinite(gana) && gana > 0 && gana < 1e8) gr.gana = gana;
     }
+    // V120 · Para «Ganancia neta»: lo apostado (y si es bono, que no resta la apuesta).
+    const ap = Number(g.apuesta);
+    if (Number.isFinite(ap) && ap > 0 && ap < 1e8) gr.apuesta = ap;
+    if (g.bono === true) gr.bono = true;
     out.grupos.push(gr);
+  }
+  // V120 · Cupones abiertos con mercados en este partido (para «❌ Cupón perdido»): solo ids de las líneas.
+  out.perd = [];
+  for (const c of (Array.isArray(p.perd) ? p.perd : []).slice(0, 10)) {
+    const ci = (Array.isArray(c?.ids) ? c.ids : []).map((x) => texto(x, 160)).filter((x) => ids.has(x));
+    if (!texto(c?.cid, 120) || !ci.length) continue;
+    const ap = Number(c.apuesta);
+    out.perd.push({
+      cid: texto(c.cid, 120),
+      nombre: texto(c?.nombre, 60) || "sin nombre",
+      ids: ci,
+      ...(Number.isFinite(ap) && ap > 0 && ap < 1e8 ? { apuesta: ap } : {}),
+    });
   }
   return out;
 }

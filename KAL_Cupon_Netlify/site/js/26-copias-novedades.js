@@ -252,8 +252,21 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "119";
+const APP_VERSION = "120";
 const NOVEDADES = [
+  {
+    v: "120",
+    titulo: "🔔 Avisos rediseñados a tu gusto",
+    items: [
+      "Todos los avisos más cortos y con siglas: «⏰ BRE vs NEW · 30 min» (liga, en cuántos cupones y cuántos mercados), «⚽ ¡Gol de Liverpool! 1-0 · 12' Barcola · LIV 1-0 TOT», «☕ Descanso», «📋 Resultado oficial · LIV 1-2 TOT · 2 ✅ · 0 ❌».",
+      "Alineaciones en un solo aviso: «👥 Onces · LIV vs TOT» con cada jugador tuyo: «A. Isak ✅ titular · N. Paz 🪑 banco · J. Pérez ❓ no aparece».",
+      "«Empezó» llega una sola vez: «▶️ LIV vs TOT · Ya está en juego · 5 mercados activos».",
+      "«🎯 Falta 1 · Más de 1.5 goles», «✅ Línea ganada» / «❌ Línea perdida» con el número, «🟥 Roja · Romero (TOT)» con el nombre, «📉 Va en contra · Gana Liverpool».",
+      "El gol siempre llega antes que el «Falta 1», la línea o el cash out que provocó.",
+      "Nuevo «Cupón X Perdido ❌ · 📉 Pérdida neta» y «Cupón X Ganado ✅ · 🪙 Ganancia neta» (también con KAL cerrada).",
+      "Al entrar a la app, la tarjeta de cupón ganado o perdido ya no se cierra sola: «Aceptar» la quita y «Revisar» te lleva al cupón (si se perdió, al partido con el mercado que falló).",
+    ],
+  },
   {
     v: "119",
     titulo: "⚽ Aviso de gol más claro",

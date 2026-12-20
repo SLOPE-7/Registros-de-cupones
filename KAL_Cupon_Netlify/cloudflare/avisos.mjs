@@ -2,7 +2,7 @@
 // pero con el almacenamiento de Cloudflare (un Durable Object) y Web Push hecho con WebCrypto.
 // `store` es cualquier objeto con: get(clave), put(clave, valor), delete(clave), list(prefijo) → [claves].
 import { generateVapidKeys, sendWebPush } from "./webpush.mjs";
-import { limpiarPartido, revisarPartido, TIPOS } from "../servidor/vivo.mjs";
+import { limpiarPartido, revisarPartido, sigla, TIPOS } from "../servidor/vivo.mjs";
 
 const headers = {
   "content-type": "application/json; charset=utf-8",
@@ -126,8 +126,8 @@ export async function avisosHandler(request, store, send = sendWebPush) {
       const r = await send(
         body.subscription,
         {
-          title: "KAL · Avisos activados ✅",
-          body: "Así te avisaremos antes de que empiecen tus partidos.",
+          title: "🔔 Avisos activados ✅",
+          body: "Recibirás alertas de tus partidos.",
           tag: "kal-prueba",
           url: "/",
         },
@@ -162,6 +162,8 @@ export async function avisosHandler(request, store, send = sendWebPush) {
             id: clean(m.id, 120),
             title: clean(m.title, 120),
             body: clean(m.body, 240),
+            // V120 · Cuántos mercados (para «▶️ Ya está en juego · 11 mercados activos»).
+            ...(Number.isInteger(m.nm) && m.nm >= 0 && m.nm < 1000 ? { nm: m.nm } : {}),
             kickoff,
             preSent: !!(sameTime && old.preSent),
             startSent: !!(sameTime && old.startSent),
@@ -174,6 +176,7 @@ export async function avisosHandler(request, store, send = sendWebPush) {
                     apuesta: vivo.apuesta,
                     lineas: vivo.lineas,
                     grupos: vivo.grupos,
+                    perd: vivo.perd,
                   },
                   vivoEstado: old?.vivoEstado || {},
                 }
@@ -415,16 +418,19 @@ export async function enviarAvisos(
     for (const m of rec.matches || []) {
       if (gone) break;
       const due = [];
+      // V120 · Siglas: «BRE vs NEW».
+      const [h0, a0] = m.vivo
+        ? [m.vivo.home, m.vivo.away]
+        : String(m.title || "")
+            .split(" · ")[0]
+            .split(" vs ");
+      const ab = h0 && a0 ? `${sigla(h0)} vs ${sigla(a0)}` : m.title;
       if (!m.preSent && leadMs > 0 && now >= m.kickoff - leadMs && now < m.kickoff)
         due.push([
           "preSent",
           {
-            title: "⏰ " + m.title,
-            body:
-              "Empieza en " +
-              Math.max(1, Math.round((m.kickoff - now) / 60000)) +
-              " min" +
-              (m.body ? "\n" + m.body : ""),
+            title: `⏰ ${ab} · ${Math.max(1, Math.round((m.kickoff - now) / 60000))} min`,
+            body: m.body || "",
             tag: "kal-" + m.id,
             url: "/?vista=calendar",
           },
@@ -433,8 +439,10 @@ export async function enviarAvisos(
         due.push([
           "startSent",
           {
-            title: "🔴 Empezó: " + m.title,
-            body: "Ya está en juego" + (m.body ? "\n" + m.body : ""),
+            title: `▶️ ${ab}`,
+            body:
+              "Ya está en juego" +
+              (m.nm ? ` · ${m.nm} mercado${m.nm === 1 ? "" : "s"} activo${m.nm === 1 ? "" : "s"}` : ""),
             // V107 · Misma etiqueta que el marcador en vivo: los goles reemplazan este aviso.
             tag: "kal-marcador-" + m.id,
             url: "/?vista=calendar",

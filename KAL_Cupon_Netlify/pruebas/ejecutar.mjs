@@ -734,7 +734,13 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "119");
+        localStorage.setItem("kal_version_vista", "120");
+      // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
+      // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
+      new MutationObserver(() => {
+        if (window.__rcKeep) return;
+        document.querySelectorAll(".result-card-wrap[data-fija]").forEach((w) => w.remove());
+      }).observe(document, { childList: true, subtree: true });
       if (extra === "push") {
         let perm = "default";
         Object.defineProperty(Notification, "permission", { get: () => perm });
@@ -1291,8 +1297,10 @@ section("6. Avisos de partidos, presupuesto y rachas");
     JSON.stringify(last?.matches?.map((m) => m.title)),
   );
   check(
-    "la notificación lista los mercados pendientes",
-    last?.matches?.some((m) => /Nico Paz: Más de 0\.5/.test(m.body)),
+    // V120 · El recordatorio dice la liga, en cuántos cupones está y cuántos mercados (elegido por el usuario).
+    "la notificación dice la liga, en cuántos cupones está y cuántos mercados",
+    last?.matches?.some((m) => /^🏆 .+ · En \d+ cupó(n|nes) · \d+ mercados?$/.test(m.body) && m.nm > 0),
+    JSON.stringify(last?.matches?.map((m) => m.body)),
   );
   await page.click("[data-alert-off]");
   await page.waitForTimeout(300);
@@ -1746,6 +1754,9 @@ section("11. Rendimiento con muchos datos (150 cupones, ~2.100 partidos)");
   await page.waitForTimeout(150);
   check("el filtro 'Todos' también va por páginas", (await page.$$("[data-market-card]")).length === 40);
   await view(page, "saved");
+  // V120 · La tarjeta «N cupones perdidos ❌» (llegaron solos) se queda hasta tocar «Aceptar».
+  await page.evaluate(() => document.querySelector("[data-rc-ok]")?.click());
+  await page.waitForTimeout(300);
   await page.click('[data-coupon-filter="all"]');
   await page.waitForTimeout(100);
   check(
@@ -1786,14 +1797,16 @@ section("12. Animaciones y pantalla de entrada");
   check(
     "cupón ganado: tarjeta con el nombre y la ganancia",
     /is-won/.test(card) &&
-      /¡Cupón ganado!/.test(card) &&
+      /Cupón Combinada B Ganado ✅/.test(card) &&
+      /Aceptar/.test(card) &&
+      /Revisar/.test(card) &&
       /Combinada B/.test(card) &&
       /\+L 140\.00/.test(card),
     card,
   );
-  await page.click(".result-card-wrap");
+  await page.click(".result-card-wrap [data-rc-ok]");
   await page.waitForTimeout(350);
-  check("la tarjeta se cierra al tocarla", (await page.$(".result-card-wrap")) === null);
+  check("la tarjeta se cierra al tocar «Aceptar»", (await page.$(".result-card-wrap")) === null);
   // Perder un mercado de la Combinada A → tarjeta de cupón perdido con lo apostado.
   await page.evaluate((k) => setMarketStatus(k, "lost"), await key(0, 0, 0));
   await page.waitForTimeout(350);
@@ -1803,7 +1816,7 @@ section("12. Animaciones y pantalla de entrada");
   );
   check(
     "cupón perdido: tarjeta con lo apostado",
-    /is-lost/.test(lostCard) && /Cupón perdido/.test(lostCard) && /−L 50\.00/.test(lostCard),
+    /is-lost/.test(lostCard) && /Cupón Combinada A Perdido ❌/.test(lostCard) && /−L 50\.00/.test(lostCard),
     lostCard,
   );
   check("sin errores", !page.errors.length, page.errors.join(" | "));
@@ -10875,9 +10888,10 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   const r1 = V.detectar({}, base(), p, {});
   check(
     "antes del partido: avisa alineaciones confirmadas y que Nico Paz (tu mercado) empieza en el banco",
-    r1.eventos.map((e) => e.tipo).join() === "alineacion,ausente" &&
-      /Nico Paz empieza en el banco/.test(r1.eventos[1].titulo) &&
-      /Remates a puerta Nico Paz/.test(r1.eventos[1].texto) &&
+    // V120 · Un solo aviso «👥 Onces · BAR vs COM» con el estado de cada jugador tuyo.
+    r1.eventos.map((e) => e.tipo).join() === "alineacion" &&
+      r1.eventos[0].titulo === "👥 Onces · BAR vs COM" &&
+      /N\. Paz 🪑 banco/.test(r1.eventos[0].texto) &&
       r1.nuevo.alin === true,
     JSON.stringify(r1),
   );
@@ -10896,9 +10910,10 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
     check(
       "titular con dos apellidos en la casa y nombre corto en ESPN: no avisa en falso; un nombre que no aparece se marca «No encuentro» (no «no juega»)",
       titular.eventos.map((e) => e.tipo).join() === "alineacion" &&
-        apodo.eventos.map((e) => e.tipo).join() === "alineacion,ausente" &&
-        /No encuentro a Francisco Roman Alarcon/.test(apodo.eventos[1].titulo) &&
-        /revisa la alineación/.test(apodo.eventos[1].texto),
+        /✅ titular/.test(titular.eventos[0].texto) &&
+        !/banco|no aparece/.test(titular.eventos[0].texto) &&
+        apodo.eventos.map((e) => e.tipo).join() === "alineacion" &&
+        /F\. Roman Alarcon ❓ no aparece/.test(apodo.eventos[0].texto),
       JSON.stringify([titular.eventos, apodo.eventos]),
     );
   }
@@ -10913,11 +10928,11 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   const tipos2 = r2.eventos.map((e) => e.tipo + ":" + e.titulo).join(" | ");
   check(
     "en vivo: roja, líneas alcanzadas (goles, tarjetas con roja = 2, remates de un jugador) y apuesta en contra desde el 60'",
-    /roja:🟥 Roja para Como/.test(tipos2) &&
+    /roja:🟥 Roja · COM/.test(tipos2) &&
       r2.eventos.filter((e) => e.tipo === "linea").length === 3 &&
-      r2.eventos.some((e) => /Más de 2\.5 goles: van 3/.test(e.texto)) &&
-      r2.eventos.some((e) => /Como: Más de 1\.5 tarjetas: van 3/.test(e.texto)) &&
-      r2.eventos.some((e) => /Lamine Yamal: Más de 0\.5: van 2/.test(e.texto)) &&
+      r2.eventos.some((e) => /Más de 2\.5 goles: Cumplida \(3 goles\)/.test(e.texto)) &&
+      r2.eventos.some((e) => /Como: Más de 1\.5 tarjetas: Cumplida \(3 tarjetas\)/.test(e.texto)) &&
+      r2.eventos.some((e) => /Lamine Yamal: Más de 0\.5: Cumplida \(2/.test(e.texto)) &&
       /contra:📉/.test(tipos2) &&
       !/córners/.test(tipos2) &&
       !r2.eventos.some((e) => e.tipo === "alineacion"),
@@ -10948,13 +10963,13 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   const r5 = V.detectar({}, fin, p, {});
   check(
     "si la primera revisión ya es con el partido terminado, solo da el resultado oficial",
-    r5.eventos.map((e) => e.tipo).join() === "oficial" && /Barcelona 3-0 Como/.test(r5.eventos[0].texto),
+    r5.eventos.map((e) => e.tipo).join() === "oficial" && /BAR 3-0 COM/.test(r5.eventos[0].texto),
     JSON.stringify(r5.eventos),
   );
   const r6 = V.detectar(r2.nuevo, fin, p, {});
   check(
     "al terminar: «se pasó la línea» de córners y resultado oficial",
-    r6.eventos.some((e) => /Se pasó la línea/.test(e.titulo) && /terminó con 14/.test(e.texto)) &&
+    r6.eventos.some((e) => e.titulo === "❌ Línea perdida" && /Perdida \(14 córners\)/.test(e.texto)) &&
       r6.eventos.some((e) => e.tipo === "oficial"),
     JSON.stringify(r6.eventos),
   );
@@ -11063,7 +11078,7 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
     h1.resultados.length === 6 &&
       h1.resultados[0].disponible &&
       h1.resultados[0].marcador.join("-") === "1-0" &&
-      h1.resultados[0].eventos.some((e) => /Roja para Como/.test(e.titulo)) &&
+      h1.resultados[0].eventos.some((e) => /Roja · COM/.test(e.titulo)) &&
       h1.resultados[0].eventos.some((e) => e.tipo === "contra") &&
       llamadas.filter((u) => /summary/.test(u)).length === 1,
     JSON.stringify(h1).slice(0, 600) + " · " + llamadas.length,
@@ -11160,7 +11175,7 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   check(
     "🔔 abre Ajustes con los avisos durante el partido (cada tipo se puede apagar), el historial y la nota de cuotas",
     ui.tipos ===
-      14 /* V95: + 🔥 A punto · V103: + ✅ completados · V107: + ⚽ marcador · V108: + 💰 cash out · V110: + 🏆 ganado */ &&
+      15 /* V95: + 🔥 A punto · V103: + ✅ completados · V107: + ⚽ marcador · V108: + 💰 cash out · V110: + 🏆 ganado · V120: + ❌ perdido */ &&
       /Roja para Girona/.test(ui.txt) &&
       /Cambios de cuota: no hay una fuente gratis/.test(ui.txt) &&
       /Última revisión/.test(ui.txt) &&
@@ -12276,9 +12291,10 @@ section(
   check(
     "🔁 aviso al teléfono cuando sale tu jugador (dice quién entra y que cuenta para «incl. suplente») o entra uno tuyo; no se repite",
     cam.length === 2 &&
-      /Sale Troy Parrott \(61'\)/.test(cam[0].titulo) &&
-      /Entra Cucho Hernández: cuenta para tu «incl\. suplente»/.test(cam[0].texto) &&
-      /Entra Cucho Hernández/.test(cam[1].titulo) &&
+      cam[0].titulo === "🔁 Cambio de jugador" &&
+      /Sale T\. Parrott \(61'\)/.test(cam[0].texto) &&
+      /Entra C\. Hernández: cuenta para tu «incl\. suplente»/.test(cam[0].texto) &&
+      /Entra C\. Hernández \(61'\)/.test(cam[1].texto) &&
       !a2.eventos.some((e) => e.tipo === "cambio") &&
       V.TIPOS.includes("cambio"),
     JSON.stringify(a1.eventos),
@@ -12953,9 +12969,10 @@ section("76. V95 · Aviso 🔥 «A punto» cuando a tu «Más de» le falta 1");
   check(
     "en juego avisa 🔥 solo en los «Más de» a 1 (goles 2 de 2.5, remates de Mbappé 2 de 2.5); no córners (8 de 9.5), ni «Menos de», ni «marca»",
     punto.length === 2 &&
-      punto.some((e) => e.mercado === "g" && /Más de 2\.5 goles: van 2 \(71'\)/.test(e.texto)) &&
+      punto.some(
+        (e) => e.mercado === "g" && e.titulo === "🎯 Falta 1 · Más de 2.5 goles" && /· 71'$/.test(e.texto),
+      ) &&
       punto.some((e) => e.mercado === "m" && e.valor === 2) &&
-      /🔥 A punto · falta 1/.test(punto[0].titulo) &&
       !punto.some((e) => e.resultado),
     JSON.stringify(r1.eventos),
   );
@@ -12981,9 +12998,9 @@ section("76. V95 · Aviso 🔥 «A punto» cuando a tu «Más de» le falta 1");
   );
   const { ctx, page } = await open(baseDb());
   const ui = await page.evaluate(
-    () => AL_TIPOS.some(([k, t]) => k === "punto" && /A punto/.test(t)) && alTipos().punto === true,
+    () => AL_TIPOS.some(([k, t]) => k === "punto" && /Falta 1/.test(t)) && alTipos().punto === true,
   );
-  check("en Ajustes → 🔔 Avisos aparece «🔥 A punto» (encendido)", ui, String(ui));
+  check("en Ajustes → 🔔 Avisos aparece «🎯 Falta 1» (encendido)", ui, String(ui));
   check("sin errores", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }
@@ -13703,8 +13720,8 @@ section("84. V103 · Aviso «✅ Mercados completados» por cupón");
     "cuando todos los mercados del cupón se cumplen: «Barcelona vs Real Madrid · Cupón Domingo · Mercados completados ✅», una sola vez",
     !r1.eventos.some((e) => e.tipo === "completo") &&
       c2.length === 1 &&
-      c2[0].titulo === "Barcelona vs Real Madrid" &&
-      c2[0].texto === "Cupón Domingo · Mercados completados ✅" &&
+      c2[0].titulo === "🏆 Mercados cumplidos" &&
+      c2[0].texto === "BAR 2-1 RMA · Cupón Domingo ✅" &&
       c2[0].clave === "C1|x" &&
       !r3.eventos.some((e) => e.tipo === "completo") &&
       V.TIPOS.includes("completo"),
@@ -13793,8 +13810,8 @@ section("84. V103 · Aviso «✅ Mercados completados» por cupón");
     "en la app: al quedar ganado el último mercado del cupón sale el aviso (no antes) y no se repite al deshacer y volver a marcar",
     b.antes === 0 &&
       b.hist.length === 1 &&
-      b.hist[0].titulo === "Barcelona vs Real Madrid" &&
-      b.hist[0].texto === "Cupón Domingo · Mercados completados ✅",
+      b.hist[0].titulo === "🏆 Mercados cumplidos" &&
+      b.hist[0].texto === "Barcelona vs Real Madrid · Cupón Domingo ✅",
     JSON.stringify(b),
   );
   const c = await page.evaluate(async () => {
@@ -14012,9 +14029,9 @@ section("86. V105 · «Mercados completados» no repite avisos de partidos viejo
   check(
     "el partido de hoy sí avisa; si se completan 4 a la vez llega un solo aviso con todos, sin repetir",
     h1.length === 1 &&
-      /Equipo H1 vs Rival/.test(h1[0].titulo) &&
+      /Equipo H1 vs Rival/.test(h1[0].texto) &&
       h2.length === 2 &&
-      /4 cupones con mercados completados/.test(h2[0].titulo) &&
+      /4 cupones con mercados cumplidos/.test(h2[0].titulo) &&
       /Equipo H5 vs Rival/.test(h2[0].texto),
     JSON.stringify(h2.map((x) => x.titulo)),
   );
@@ -14220,16 +14237,18 @@ section("89. V107 · ⚽ Marcador en vivo por notificación (empezó, goles, des
   const m = (r) => r.eventos.filter((e) => e.marcador);
   check(
     "empezó → gol (con autor, ⭐ si es tu jugador) → descanso → gol de penal → final con tus mercados, cada uno una vez",
-    /Empezó · Barcelona vs Real Madrid/.test(m(r1)[0]?.titulo) &&
+    // V120 · Textos cortos con siglas.
+    m(r1)[0]?.titulo === "▶️ BAR vs RMA" &&
       m(r2).length === 1 &&
-      /GOL de Barcelona! 1-0$/.test(m(r2)[0].titulo) &&
-      /23' Anotó Robert Lewandowski ⭐ ¡es tu jugador!\nBarcelona 1-0 Real Madrid/.test(m(r2)[0].texto) &&
-      /Descanso · Barcelona 1-0 Real Madrid/.test(m(r3)[0]?.titulo) &&
+      m(r2)[0].titulo === "⚽ ¡Gol de Barcelona! 1-0" &&
+      m(r2)[0].texto === "23' Robert Lewandowski ⭐ tu jugador · BAR 1-0 RMA" &&
+      m(r3)[0]?.titulo === "☕ Descanso" &&
+      /^BAR 1-0 RMA/.test(m(r3)[0].texto) &&
       m(r4).length === 1 &&
-      /GOL de Real Madrid/.test(m(r4)[0].titulo) &&
+      /Gol de Real Madrid/.test(m(r4)[0].titulo) &&
       /\(penal\)/.test(m(r4)[0].texto) &&
-      /Resultado oficial/.test(m(r5)[0]?.titulo) &&
-      /Tus mercados: 1 ✅ · 0 ❌/.test(m(r5)[0].texto) &&
+      m(r5)[0]?.titulo === "📋 Resultado oficial" &&
+      m(r5)[0].texto === "BAR 1-1 RMA · 1 ✅ · 0 ❌" &&
       V.TIPOS.includes("marcador"),
     JSON.stringify([r1, r2, r3, r4, r5].map((r) => r.eventos.map((e) => e.titulo + " | " + e.texto))),
   );
@@ -14402,9 +14421,8 @@ section("91. V108 · Cupón en vivo, 💰 cash out sugerido, entrada sin animaci
     av.a === 1 &&
       av.b === 0 &&
       av.n === 1 &&
-      /Cupón Domingo/.test(av.h?.titulo || "") &&
-      /Falta 1 mercado/.test(av.h?.texto || "") &&
-      /300\.00/.test(av.h?.texto || ""),
+      av.h?.titulo === "💰 Cash Out · Cupón Domingo" &&
+      /^Si gana L ?300\.00 · /.test(av.h?.texto || ""),
     JSON.stringify(av),
   );
 
@@ -14471,9 +14489,8 @@ section("91. V108 · Cupón en vivo, 💰 cash out sugerido, entrada sin animaci
       p.grupos[0].ultimo === true &&
       cash(r1).length === 0 &&
       cash(r2).length === 1 &&
-      /Domingo/.test(cash(r2)[0].titulo) &&
-      /córners/.test(cash(r2)[0].texto) &&
-      /L 300\.00/.test(cash(r2)[0].texto) &&
+      cash(r2)[0].titulo === "💰 Cash Out · Cupón Domingo" &&
+      /^Si gana L 300 · CHE \d-\d LIV/.test(cash(r2)[0].texto) &&
       cash(r2)[0].clave === "cash|CV1" &&
       cash(r3).length === 0,
     JSON.stringify([cash(r1), cash(r2), cash(r3)]),
@@ -14575,7 +14592,7 @@ section(
       !e3.muerto &&
       r.enviados === 1 &&
       e3.ultimoEnvio?.r === "ok" &&
-      /Barcelona vs Real Madrid/.test(e3.ultimoEnvio.titulo),
+      /BAR vs RMA/.test(e3.ultimoEnvio.titulo),
     JSON.stringify([r, e3]),
   );
   const t0 = Date.parse("2026-12-15T20:00:00Z");
@@ -14804,7 +14821,8 @@ section("93. V110 · 🏆 Cuál ganaste y el bank al día (respetando tu ajuste 
     "aviso «🏆 ¡Cupón ganado! Cruzado · Cobras L 150.00 en DoradoBet · ya sumó al bank», una vez por cupón",
     av.n === 2 &&
       av.n2 === 0 &&
-      av.t.some((x) => /¡Cupón ganado! Cruzado \| Cobras L ?150\.00 en DoradoBet · ya sumó al bank/.test(x)),
+      // V120 · «Cupón Cruzado Ganado ✅» · «🪙 Ganancia neta +L 100.00» (cobra 150 − apostó 50).
+      av.t.some((x) => /^Cupón Cruzado Ganado ✅ \| 🪙 Ganancia neta \+L ?100\.00$/.test(x)),
     JSON.stringify(av),
   );
   const W = await page.evaluate(() => [
@@ -14843,19 +14861,20 @@ section("93. V110 · 🏆 Cuál ganaste y el bank al día (respetando tu ajuste 
   const r1 = V.detectar({ alin: true, inicio: true, golesVistos: [] }, d(0, []), p, {});
   const r2 = V.detectar(r1.nuevo, d(1, [{ min: "29'", jugador: "Lamine Yamal", lado: "home" }]), p, {});
   const gan = r2.eventos.find((e) => e.tipo === "ganado"),
-    gol = r2.eventos.find((e) => /GOL/.test(e.titulo));
+    gol = r2.eventos.find((e) => /¡Gol/.test(e.titulo));
   check(
     "servidor: «🏆 ¡Cupón ganado! Domingo · cobras L 300.00» cuando su último partido completa los mercados",
     V.TIPOS.includes("ganado") &&
       gan &&
-      /Domingo/.test(gan.titulo) &&
-      /L 300\.00/.test(gan.texto) &&
+      gan.titulo === "Cupón Domingo Ganado ✅" &&
+      /^🪙 Ganancia neta \+L 300$/.test(gan.texto) &&
       gan.clave === "gan|G1",
     JSON.stringify(r2.eventos),
   );
   check(
-    "en cada gol, cómo van tus mercados de ese partido",
-    gol && /\n📋 Tus mercados: 1 ganado ✅ · 1 en juego/.test(gol.texto),
+    // V120 · El usuario eligió el gol corto: quién y el marcador (sin el resumen de mercados).
+    "el gol es corto: minuto, autor y marcador con siglas",
+    gol && gol.texto === "29' Lamine Yamal · BAR 1-0 RMA",
     gol?.texto,
   );
   const t0 = Date.parse("2026-12-15T20:00:00Z");
@@ -16776,16 +16795,16 @@ section("101. V119 · ⚽ Aviso de gol claro (marcador al día, tus mercados apa
     p,
     {},
   );
-  const gol = r2.eventos.find((e) => /GOL/.test(e.titulo)),
+  const gol = r2.eventos.find((e) => /¡Gol/.test(e.titulo)),
     punto = r2.eventos.filter((e) => e.tipo === "punto");
   check(
     "el título dice el marcador real aunque ESPN tarde en actualizarlo («¡GOL de Brentford! 1-0»)",
-    gol?.titulo === "⚽ ¡GOL de Brentford! 1-0",
+    gol?.titulo === "⚽ ¡Gol de Brentford! 1-0",
     gol?.titulo,
   );
   check(
-    "quién anotó en una línea, el marcador en otra y tus mercados aparte, contados una vez y sin «0 ✅»",
-    gol?.texto === "4' Anotó Dango Ouattara\nBrentford 1-0 Newcastle\n📋 Tus mercados: 2 en juego",
+    "V120 · el gol corto: «4' Dango Ouattara · BRE 1-0 NEW»",
+    gol?.texto === "4' Dango Ouattara · BRE 1-0 NEW",
     JSON.stringify(gol?.texto),
   );
   check(
@@ -16800,6 +16819,264 @@ section("101. V119 · ⚽ Aviso de gol claro (marcador al día, tus mercados apa
     {},
   );
   check("no repite el «a punto» después", !r3.eventos.some((e) => e.tipo === "punto"));
+}
+
+section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón perdido, Aceptar / Revisar)");
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  check(
+    "siglas de 3 letras para los equipos",
+    V.sigla("Liverpool") === "LIV" &&
+      V.sigla("Manchester City") === "MCI" &&
+      V.sigla("Paris Saint-Germain") === "PSG" &&
+      V.sigla("FC Barcelona") === "BAR" &&
+      V.jugadorCorto("Alexander Isak") === "A. Isak",
+    [V.sigla("Manchester City"), V.sigla("Paris Saint-Germain"), V.sigla("FC Barcelona")].join(),
+  );
+  const J = (nombre, lado, titular, extra = {}) => ({ nombre, lado, titular, ...extra });
+  const p = {
+    id: "m",
+    home: "Liverpool",
+    away: "Tottenham",
+    apuesta: "home",
+    lineas: [
+      { id: "g", texto: "Más de 1.5 goles", cat: "goles", dir: "over", line: 1.5 },
+      { id: "u", texto: "Menos de 1.5 goles", cat: "goles", dir: "under", line: 1.5 },
+      {
+        id: "b",
+        texto: "Barcola: Más de 0.5",
+        cat: "remates",
+        dir: "over",
+        line: 0.5,
+        jugador: "Bradley Barcola",
+      },
+      {
+        id: "i",
+        texto: "Isak: Más de 0.5",
+        cat: "a puerta",
+        dir: "over",
+        line: 0.5,
+        jugador: "Alexander Isak",
+      },
+      { id: "x", texto: "Pérez: Más de 0.5", cat: "remates", dir: "over", line: 0.5, jugador: "Juan Pérez" },
+    ],
+    grupos: [{ id: "G|1", nombre: "XM56S", ids: ["g"], ultimo: true, cid: "cash|G", gana: 550, apuesta: 50 }],
+    perd: [{ cid: "per|P", nombre: "ZZ1", ids: ["u"], apuesta: 50 }],
+  };
+  const d = (o) => ({
+    estado: "in",
+    final: false,
+    detalle: "1'",
+    banco: ["Alexander Isak"],
+    goles: [],
+    eventos: [],
+    jugadores: [
+      ...Array.from({ length: 11 }, (_, i) => J("L" + i, "home", true)),
+      ...Array.from({ length: 11 }, (_, i) => J("T" + i, "away", true)),
+      J("Bradley Barcola", "home", true),
+    ],
+    local: { goles: 0, corners: 0, amarillas: 0, rojas: 0 },
+    visitante: { goles: 0, corners: 0, amarillas: 0, rojas: 0 },
+    ...o,
+  });
+  const r0 = V.detectar({}, d({ estado: "pre", detalle: "" }), p, {});
+  check(
+    "un solo aviso de onces con cada jugador tuyo (titular, banco, no aparece)",
+    r0.eventos.length === 1 &&
+      r0.eventos[0].titulo === "👥 Onces · LIV vs TOT" &&
+      r0.eventos[0].texto === "B. Barcola ✅ titular · A. Isak 🪑 banco · J. Pérez ❓ no aparece",
+    JSON.stringify(r0.eventos),
+  );
+  const r1 = V.detectar(r0.nuevo, d({ detalle: "2'" }), p, {});
+  check(
+    "«▶️ LIV vs TOT · Ya está en juego · 5 mercados activos»",
+    r1.eventos[0]?.titulo === "▶️ LIV vs TOT" &&
+      r1.eventos[0]?.texto === "Ya está en juego · 5 mercados activos",
+    JSON.stringify(r1.eventos),
+  );
+  const g1 = { min: "12'", jugador: "Bradley Barcola", lado: "home" };
+  const r2 = V.detectar(r1.nuevo, d({ detalle: "13'", goles: [g1], local: { goles: 1, rojas: 0 } }), p, {});
+  check(
+    "el gol llega primero y corto: «⚽ ¡Gol de Liverpool! 1-0» · «12' Bradley Barcola ⭐ tu jugador · LIV 1-0 TOT»",
+    r2.eventos[0]?.titulo === "⚽ ¡Gol de Liverpool! 1-0" &&
+      r2.eventos[0]?.texto === "12' Bradley Barcola ⭐ tu jugador · LIV 1-0 TOT",
+    JSON.stringify(r2.eventos),
+  );
+  check(
+    "después el «🎯 Falta 1» con el mercado en el título",
+    r2.eventos.findIndex((e) => e.titulo === "🎯 Falta 1 · Más de 1.5 goles") > 0 &&
+      r2.eventos.find((e) => e.tipo === "punto")?.texto === "LIV 1-0 TOT · 13'",
+    JSON.stringify(r2.eventos.map((e) => e.titulo)),
+  );
+  const g2 = { min: "30'", jugador: "Son", lado: "away" };
+  const r3 = V.detectar(
+    r2.nuevo,
+    d({
+      detalle: "31'",
+      goles: [g1, g2],
+      local: { goles: 1, rojas: 1 },
+      visitante: { goles: 1, rojas: 0 },
+      eventos: [{ t: "roja", min: "31'", lado: "home", jugador: "Virgil van Dijk" }],
+    }),
+    p,
+    {},
+  );
+  const tit = r3.eventos.map((e) => e.titulo);
+  check(
+    "orden: gol → roja con nombre → línea ganada/perdida → cupón",
+    tit[0] === "⚽ ¡Gol de Tottenham! 1-1" &&
+      tit.includes("🟥 Roja · V. van Dijk (LIV)") &&
+      tit.indexOf("✅ Línea ganada") > 0,
+    JSON.stringify(tit),
+  );
+  check(
+    "línea con el número: «Más de 1.5 goles: Cumplida (2 goles) · LIV vs TOT»",
+    r3.eventos.some((e) => e.texto === "Más de 1.5 goles: Cumplida (2 goles) · LIV vs TOT") &&
+      r3.eventos.some((e) => e.titulo === "❌ Línea perdida" && /Perdida \(2 goles\)/.test(e.texto)),
+    JSON.stringify(r3.eventos.map((e) => e.texto)),
+  );
+  check(
+    "«Cupón XM56S Ganado ✅» · «🪙 Ganancia neta +L 500» (cobro − apuesta)",
+    r3.eventos.some((e) => e.titulo === "Cupón XM56S Ganado ✅" && e.texto === "🪙 Ganancia neta +L 500"),
+    JSON.stringify(r3.eventos),
+  );
+  const per = r3.eventos.filter((e) => e.tipo === "perdido");
+  check(
+    "nuevo «Cupón ZZ1 Perdido ❌» · «📉 Pérdida neta -L 50», una sola vez",
+    per.length === 1 &&
+      per[0].titulo === "Cupón ZZ1 Perdido ❌" &&
+      per[0].texto === "📉 Pérdida neta -L 50" &&
+      per[0].clave === "per|P" &&
+      r3.nuevo.perd.includes("per|P"),
+    JSON.stringify(per),
+  );
+  const lp = V.limpiarPartido({
+    home: "Liverpool",
+    away: "Tottenham",
+    date: "2026-12-20",
+    kickoff: "2026-12-20T15:00:00Z",
+    lineas: [{ id: "u", texto: "x", cat: "goles", dir: "under", line: 1.5 }],
+    perd: [
+      { cid: "per|P", nombre: "ZZ1", ids: ["u", "otro"], apuesta: 50 },
+      { cid: "per|Q", nombre: "Q", ids: ["nada"] },
+    ],
+    grupos: [
+      { id: "G", nombre: "A", ids: ["u"], ultimo: true, cid: "cash|A", gana: 100, apuesta: 20, bono: true },
+    ],
+  });
+  check(
+    "el servidor guarda solo lo válido de los cupones (ids que existen, apuesta, bono)",
+    lp.perd.length === 1 &&
+      lp.perd[0].ids.join() === "u" &&
+      lp.grupos[0].apuesta === 20 &&
+      lp.grupos[0].bono === true,
+    JSON.stringify(lp),
+  );
+  const fin = V.detectar(
+    r3.nuevo,
+    d({
+      estado: "post",
+      final: true,
+      detalle: "FT",
+      goles: [g1, g2],
+      local: { goles: 1, rojas: 1 },
+      visitante: { goles: 1, rojas: 0 },
+    }),
+    p,
+    {},
+  );
+  check(
+    "«📋 Resultado oficial» · «LIV 1-1 TOT · 1 ✅ · 1 ❌»",
+    fin.eventos.some((e) => e.titulo === "📋 Resultado oficial" && e.texto === "LIV 1-1 TOT · 1 ✅ · 1 ❌"),
+    JSON.stringify(fin.eventos),
+  );
+
+  // Recordatorio y «Empezó» por la hora, en el servidor de avisos.
+  const AV = await import(path.join(ROOT, "cloudflare/avisos.mjs"));
+  const mem = new Map();
+  const store = {
+    get: async (k) => mem.get(k) ?? null,
+    put: async (k, v) => void mem.set(k, JSON.parse(JSON.stringify(v))),
+    delete: async (k) => void mem.delete(k),
+    list: async (pre) => [...mem.keys()].filter((k) => k.startsWith(pre)),
+  };
+  const t0 = Date.parse("2026-12-20T15:00:00Z");
+  mem.set("config/vapid", { publicKey: "x", privateKey: "y", subject: "mailto:a@b.c" });
+  mem.set("sub/1", {
+    subscription: { endpoint: "https://push.example/1", keys: { p256dh: "a", auth: "b" } },
+    lead: 30,
+    alStart: true,
+    matches: [
+      {
+        id: "m1",
+        title: "Brentford vs Newcastle · 09:00",
+        body: "🏆 Premier League · En 3 cupones · 11 mercados",
+        nm: 11,
+        kickoff: t0,
+      },
+    ],
+  });
+  const enviados = [];
+  const send = async (sub, payload) => (enviados.push(payload), "ok");
+  await AV.enviarAvisos(store, send, t0 - 30 * 60000, async () => new Response("{}"));
+  await AV.enviarAvisos(store, send, t0 + 60000, async () => new Response("{}"));
+  check(
+    "recordatorio «⏰ BRE vs NEW · 30 min» · «🏆 Premier League · En 3 cupones · 11 mercados»",
+    enviados[0]?.title === "⏰ BRE vs NEW · 30 min" &&
+      enviados[0]?.body === "🏆 Premier League · En 3 cupones · 11 mercados",
+    JSON.stringify(enviados[0]),
+  );
+  check(
+    "«▶️ BRE vs NEW» · «Ya está en juego · 11 mercados activos»",
+    enviados[1]?.title === "▶️ BRE vs NEW" && enviados[1]?.body === "Ya está en juego · 11 mercados activos",
+    JSON.stringify(enviados[1]),
+  );
+
+  // Tarjeta en pantalla con «Aceptar» y «Revisar».
+  const db0 = baseDb();
+  db0.coupons[0].name = "XM56S";
+  const { ctx, page } = await open(db0);
+  await page.evaluate(() => {
+    window.__rcKeep = true;
+    resultCard({ kind: "lost", nombre: "XM56S", monto: 50, couponId: db.coupons[0].id });
+  });
+  await page.waitForTimeout(3600);
+  const card = await page.evaluate(() => {
+    const w = document.querySelector(".result-card-wrap");
+    return w
+      ? {
+          t: w.querySelector(".result-title")?.textContent,
+          m: w.querySelector(".result-amount")?.textContent,
+          b: [...w.querySelectorAll(".result-btns button")].map((x) => x.textContent).join("|"),
+        }
+      : null;
+  });
+  check(
+    "la tarjeta «Cupón XM56S Perdido ❌» no se cierra sola y trae «Aceptar» y «Revisar»",
+    card?.t === "Cupón XM56S Perdido ❌" &&
+      /Pérdida neta −L/.test(card?.m || "") &&
+      card?.b === "Aceptar|Revisar",
+    JSON.stringify(card),
+  );
+  await page.click("[data-rc-ver]");
+  await page.waitForTimeout(700);
+  const tras = await page.evaluate(() => ({
+    abierta: !!document.querySelector(".result-card-wrap:not(.is-leaving)"),
+    vista: document.querySelector("#saved")?.classList.contains("active") ?? null,
+    tarjeta: !!document.querySelector(`[data-coupon-id="${db.coupons[0].id}"]`),
+  }));
+  check("«Revisar» la quita y te lleva al cupón", !tras.abierta && tras.tarjeta, JSON.stringify(tras));
+  await page.evaluate(() =>
+    resultCard({ kind: "won", nombre: "XM56S", monto: 500, couponId: db.coupons[0].id }),
+  );
+  await page.click("[data-rc-ok]");
+  await page.waitForTimeout(400);
+  check(
+    "«Aceptar» quita la tarjeta",
+    !(await page.evaluate(() => !!document.querySelector(".result-card-wrap"))),
+  );
+  check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------
@@ -17485,7 +17762,7 @@ section("16. Cloudflare: notificaciones, avisos y el servidor real (workerd)");
     matches: [{ id: "z", title: "Y", kickoff: new Date(now + 5 * 60000).toISOString() }],
   });
   let r = await enviarAvisos(store, fakeSend, now);
-  const pre = pushes.filter((p) => /Empieza en 10 min/.test(p.payload.body));
+  const pre = pushes.filter((p) => /^⏰ .+ · 10 min$/.test(p.payload.title));
   check(
     "avisos: 'Empieza en 10 min' con la clave y el contacto de la app; borra teléfonos que ya no existen",
     r.telefonos === 2 &&
@@ -17501,7 +17778,9 @@ section("16. Cloudflare: notificaciones, avisos y el servidor real (workerd)");
   await enviarAvisos(store, fakeSend, now + 11 * 60000);
   check(
     "avisos: 'Empezó' a la hora del partido",
-    pushes.length === 1 && /Empezó/.test(pushes[0].payload.title),
+    pushes.length === 1 &&
+      /^▶️ /.test(pushes[0].payload.title) &&
+      /Ya está en juego/.test(pushes[0].payload.body),
   );
   await enviarAvisos(store, fakeSend, now + 5 * 3600000);
   check(
@@ -17600,8 +17879,8 @@ section("16. Cloudflare: notificaciones, avisos y el servidor real (workerd)");
     check(
       "V74 · con KAL cerrada: la tarea programada revisa el partido en ESPN y manda los avisos que elegiste",
       rv.revisados === 1 &&
-        /Línea alcanzada/.test(titulos) &&
-        /va en contra de tu apuesta/.test(titulos) &&
+        /Línea ganada/.test(titulos) &&
+        /Va en contra/.test(titulos) &&
         !/Roja/.test(titulos) &&
         rec.matches[0].vivoEstado.espnId === "888" &&
         rec.vivoHist.length === 2,

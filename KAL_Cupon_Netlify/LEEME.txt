@@ -1371,3 +1371,16 @@ VERSIÓN 119 — AVISO DE GOL (servidor/vivo.mjs · detectar)
 - Gol: título «⚽ ¡GOL de <equipo>! 1-0»; cuerpo «<min> Anotó <jugador>[ ⭐ ¡es tu jugador!]\n<marcador>\n📋 Tus
   mercados: n ganados ✅ · n perdidos ❌ · n en juego» (sin ceros; cada mercado una vez: igual() = cat|lado|jugador|dir|línea).
 - «🔥 A punto»: las copias del mismo mercado de otros cupones quedan avisadas con la primera.
+
+VERSIÓN 120 — AVISOS REDISEÑADOS (servidor/vivo.mjs, cloudflare/avisos.mjs, site/js/14, 20, 62, 72, 75, 77)
+- Textos elegidos por el usuario. sigla(nombre) → 3 letras (LIV, MCI, PSG); jugadorCorto → «A. Isak».
+- Onces: un aviso «👥 Onces · LIV vs TOT» con el estado de cada jugador apostado (titular / banco / no aparece);
+  antes de empezar con el tipo «alineacion»; ya empezado solo si hay problema (tipo «ausente»).
+- Recordatorio «⏰ BRE vs NEW · 30 min» con cuerpo «🏆 Liga · En N cupones · M mercados» (la app manda nm);
+  «▶️ BRE vs NEW · Ya está en juego · N mercados activos» una sola vez (hora o ESPN).
+- Roja con el nombre (último evento «roja» de ese lado); «🎯 Falta 1 · <mercado>»; líneas «Cumplida/Perdida (n gol(es))».
+- Orden de los avisos de una vuelta: onces → empezó → gol → el resto → resultado oficial.
+- Grupos con apuesta/bono → «🪙 Ganancia neta». Nuevo tipo «perdido»: p.perd [{cid:"per|id", nombre, ids, apuesta}];
+  al pasarse una línea «Menos de» de un cupón abierto → «Cupón X Perdido ❌ · 📉 Pérdida neta -L n» (una vez).
+- App: ccRevisarPerdidos (clave kal_perdidos_avisos, la primera vez solo recuerda). resultCard ya no se cierra sola:
+  botones «Aceptar» y «Revisar» (rcRevisar: Mis cupones y, si se perdió, abre el partido con el mercado perdido).
