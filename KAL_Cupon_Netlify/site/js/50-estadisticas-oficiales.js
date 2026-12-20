@@ -409,6 +409,15 @@ function ofRecontarTarjetas() {
 }
 
 // Pide y aplica las estadísticas oficiales de un partido. auto=false: la persona tocó el botón.
+async function ofTsdbDirecto(f, iso) {
+  try {
+    const m = await import("./tsdb.mjs");
+    const t = await m.buscarTsdb(f.home, f.away, iso, fetch);
+    if (t?.final) return t;
+    if (t) return { disponible: false, pendiente: true, motivo: "El partido aún no termina." };
+  } catch {}
+  return null;
+}
 async function ofFetch(fk, f, { auto = true } = {}) {
   const iso = scheduleISO(f);
   if (!iso) return { ok: false, motivo: "El partido no tiene fecha." };
@@ -416,8 +425,11 @@ async function ofFetch(fk, f, { auto = true } = {}) {
     "/api/estadisticas?" + new URLSearchParams({ home: f.home, away: f.away, date: iso }),
     { cache: "no-store" },
   );
-  const o = await r.json().catch(() => ({}));
+  let o = await r.json().catch(() => ({}));
   if (!r.ok) throw Error(o.error || "No se pudieron leer las estadísticas.");
+  // V122 · ESPN no lo tiene y el servidor no pudo con TheSportsDB (su clave gratis se satura desde Cloudflare):
+  // el teléfono lo pregunta directo (permite CORS). Solo el marcador final; si no está, sigue como antes.
+  if (!o.disponible && !o.pendiente && o.respaldo) o = (await ofTsdbDirecto(f, iso)) || o;
   const tries = ofTries();
   if (!o.disponible) {
     const prev = tries[fk] || { n: 0 };

@@ -1397,3 +1397,6 @@ VERSIÓN 122 — SEGUNDA FUENTE: THESPORTSDB (servidor/respaldo.mjs, servidor/es
   remates y jugadores en null (ofKnown no cierra esos mercados). Finales guardados en el store («tsdbfin:…»).
 - Sin terminar → {disponible:false, pendiente:true}. Si falla o no lo tiene → el mensaje de siempre.
 - App: el aviso dice «TheSportsDB: solo el marcador (lo demás, a mano)» en vez de «no encontré a …».
+- Desde Cloudflare la clave gratis «123» responde 429 (compartida): la respuesta trae «respaldo» con el motivo y la
+  app (ofTsdbDirecto) pregunta directo desde el teléfono con site/js/tsdb.mjs (CORS abierto). servidor/respaldo.mjs
+  solo reexporta ese módulo, así hay una sola copia de la búsqueda.

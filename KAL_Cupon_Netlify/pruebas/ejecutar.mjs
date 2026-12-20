@@ -81,6 +81,7 @@ const seen = [];
 const TYPES = {
   ".html": "text/html",
   ".js": "text/javascript",
+  ".mjs": "text/javascript",
   ".css": "text/css",
   ".png": "image/png",
   ".webmanifest": "application/manifest+json",
@@ -326,6 +327,12 @@ const server = http.createServer((req, res) => {
       });
     }
     seen.push("estadisticas:" + h + "|" + url.searchParams.get("away") + "|" + url.searchParams.get("date"));
+    if (h === "Vaduz Test")
+      return sendJson({
+        disponible: false,
+        motivo: "ESPN no tiene este partido (o lo nombra distinto). Puedes anotar los datos a mano.",
+        respaldo: "TheSportsDB no respondió (TheSportsDB respondió 429).",
+      });
     if (h === "Cambio FC" && url.searchParams.get("vivo") === "1") {
       seen.push("vivo:" + h);
       return sendJson({
@@ -17197,6 +17204,58 @@ section("103. V122 · 🔁 Segunda fuente: TheSportsDB (solo el marcador, cuando
   check("el Worker pasa la clave opcional KAL_TSDB_KEY", /KAL_TSDB_KEY/.test(wk));
   const ui = fs.readFileSync(path.join(ROOT, "site/js/50-estadisticas-oficiales.js"), "utf8");
   check("el aviso de la app dice «solo el marcador» con esa fuente", /solo el marcador/.test(ui));
+
+  // En la app: el servidor recibió 429 de TheSportsDB → el teléfono lo pregunta directo y aplica el 2-2.
+  const { ctx, page } = await open(baseDb());
+  const fechaFx = await page.evaluate(() => db.coupons[0].fixtures[0].dateISO);
+  const tsdbPedidos = [];
+  await page.route("**://www.thesportsdb.com/**", (route) => {
+    tsdbPedidos.push(route.request().url());
+    const hit = /Vaduz_Test_vs_Lugano_Test/.test(route.request().url());
+    route.fulfill({
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({
+        event: hit
+          ? [
+              evento({
+                strHomeTeam: "Vaduz Test",
+                strAwayTeam: "Lugano Test",
+                dateEvent: "__FECHA__",
+              }),
+            ]
+          : null,
+      }).replace("__FECHA__", fechaFx),
+    });
+  });
+  const r = await page.evaluate(async () => {
+    const f = db.coupons[0].fixtures[0];
+    f.home = "Vaduz Test";
+    f.away = "Lugano Test";
+    const fk = fixtureKey(f);
+    const res = await ofFetch(fk, f, { auto: false });
+    const st = db.stats[fk];
+    return {
+      ok: res.ok,
+      fuente: st?.oficial?.fuente,
+      g: st?.oficial?.equipos?.home?.goles,
+      ga: st?.oficial?.equipos?.away?.goles,
+      corners: st?.oficial?.equipos?.home?.corners,
+      faltan: st?.oficial?.faltan,
+    };
+  });
+  check(
+    "app: si el servidor no pudo (429), el teléfono trae el 2-2 de TheSportsDB",
+    r.ok && r.fuente === "TheSportsDB" && r.g === 2 && r.ga === 2 && tsdbPedidos.length >= 1,
+    JSON.stringify(r) + " " + tsdbPedidos.join(" "),
+  );
+  check(
+    "app: los córners quedan sin dato (no se inventan)",
+    r.corners == null && (r.faltan || []).includes("corners"),
+    JSON.stringify(r),
+  );
+  check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------
