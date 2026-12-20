@@ -186,7 +186,7 @@ function cvTexto(c, f, m) {
   const r = calcCoupon(c),
     gana = Number(r.gross) > 0 ? "Si gana " + money(r.gross) + " · " : "";
   // V120 · Corto, como los demás avisos.
-  return `${gana}${f.home} vs ${f.away}`;
+  return `${gana}${vsCorto(f)}`;
 }
 function cvRevisar() {
   const st = cvLeer(),

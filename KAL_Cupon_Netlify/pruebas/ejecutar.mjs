@@ -741,7 +741,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "123");
+        localStorage.setItem("kal_version_vista", "124");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -10941,8 +10941,8 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
     /roja:🟥 Roja · COM/.test(tipos2) &&
       r2.eventos.filter((e) => e.tipo === "linea").length === 3 &&
       r2.eventos.some((e) => /Más de 2\.5 goles: Cumplida \(3 goles\)/.test(e.texto)) &&
-      r2.eventos.some((e) => /Como: Más de 1\.5 tarjetas: Cumplida \(3 tarjetas\)/.test(e.texto)) &&
-      r2.eventos.some((e) => /Lamine Yamal: Más de 0\.5: Cumplida \(2/.test(e.texto)) &&
+      r2.eventos.some((e) => /Como: Más de 1\.5 tarjetas · Cumplida \(3 tarjetas\)/.test(e.texto)) &&
+      r2.eventos.some((e) => /Lamine Yamal: Más de 0\.5 · Cumplida \(2/.test(e.texto)) &&
       /contra:📉/.test(tipos2) &&
       !/córners/.test(tipos2) &&
       !r2.eventos.some((e) => e.tipo === "alineacion"),
@@ -13821,7 +13821,8 @@ section("84. V103 · Aviso «✅ Mercados completados» por cupón");
     b.antes === 0 &&
       b.hist.length === 1 &&
       b.hist[0].titulo === "🏆 Mercados cumplidos" &&
-      b.hist[0].texto === "Barcelona vs Real Madrid · Cupón Domingo ✅",
+      b.hist[0].texto === "BAR vs RMA · Cupón Domingo ✅" &&
+      b.hist[0].partido === "Barcelona vs Real Madrid",
     JSON.stringify(b),
   );
   const c = await page.evaluate(async () => {
@@ -14039,10 +14040,10 @@ section("86. V105 · «Mercados completados» no repite avisos de partidos viejo
   check(
     "el partido de hoy sí avisa; si se completan 4 a la vez llega un solo aviso con todos, sin repetir",
     h1.length === 1 &&
-      /Equipo H1 vs Rival/.test(h1[0].texto) &&
+      /Equipo H1 vs Rival/.test(h1[0].partido) &&
       h2.length === 2 &&
       /4 cupones con mercados cumplidos/.test(h2[0].titulo) &&
-      /Equipo H5 vs Rival/.test(h2[0].texto),
+      /EH5 vs RIV/.test(h2[0].texto),
     JSON.stringify(h2.map((x) => x.titulo)),
   );
   await ctx.close();
@@ -17097,6 +17098,86 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
     return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".result-card");
   });
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
+  check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("105. V124 · Avisos más cortos (siglas en la app, «Córners Más de 5.5», cambios que ya no importan)");
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  check(
+    "siglas: Al Nassr → NAS, Club Brugge KV → BRU, Atlético Madrid → ATM (y las de siempre igual)",
+    ["Al Nassr FC", "Club Brugge KV", "Atlético Madrid", "Real Madrid", "Paris Saint-Germain", "Alavés"]
+      .map(V.sigla)
+      .join() === "NAS,BRU,ATM,RMA,PSG,ALA",
+  );
+  check(
+    "mercado corto: córners y goles totales; jugadores sin tocar",
+    V.mercadoCorto({ texto: "Total Tiros De Esquina Más de 5.5", cat: "córners" }) === "Córners Más de 5.5" &&
+      V.mercadoCorto({ texto: "Total Más de 1,5", cat: "goles" }) === "Goles Más de 1,5" &&
+      V.mercadoCorto({ texto: "Toni Martinez: Más de 1.5", cat: "remates", jugador: "Toni Martinez" }) ===
+        "Toni Martinez: Más de 1.5",
+  );
+  const d = {
+    estado: "in",
+    final: false,
+    detalle: "66'",
+    local: { goles: 1, corners: 6 },
+    visitante: { goles: 0, corners: 0 },
+    jugadores: [
+      { nombre: "Fer Nino", lado: "away", tiros: 1 },
+      { nombre: "Toni Martinez", lado: "home", tiros: 2 },
+    ],
+    banco: [],
+    eventos: [{ t: "cambio", min: "65'", lado: "away", jugador: "Otro", sale: "Fer Nino" }],
+  };
+  const p = {
+    home: "Alavés",
+    away: "Elche",
+    lineas: [
+      { id: "n", texto: "Fer Nino: Más de 0.5", cat: "remates", jugador: "Fer Nino", dir: "over", line: 0.5 },
+      {
+        id: "t",
+        texto: "Toni Martinez: Más de 1.5",
+        cat: "remates",
+        jugador: "Toni Martinez",
+        dir: "over",
+        line: 1.5,
+      },
+      { id: "c", texto: "Total Tiros De Esquina Más de 5.5", cat: "córners", dir: "over", line: 5.5 },
+    ],
+  };
+  const r1 = V.detectar({ alin: true, lin: { n: "ok" } }, d, p, {});
+  const textos = r1.eventos.map((e) => e.titulo + " · " + e.texto);
+  check(
+    "sale un jugador con su mercado ya cumplido → no hay aviso de cambio",
+    !r1.eventos.some((e) => e.tipo === "cambio"),
+    textos.join(" | "),
+  );
+  check(
+    "línea ganada: «Toni Martinez: Más de 1.5 · Cumplida (2 remates)» y «Córners Más de 5.5: Cumplida (6 córners)»",
+    textos.some((x) => /Toni Martinez: Más de 1\.5 · Cumplida \(2 remates\)/.test(x)) &&
+      textos.some((x) => /Córners Más de 5\.5: Cumplida \(6 córners\)/.test(x)),
+    textos.join(" | "),
+  );
+  const { ctx, page } = await open(baseDb());
+  const nombres = [
+    "Al Nassr FC",
+    "Al-Kholood",
+    "Union Saint-Gilloise",
+    "Club Brugge KV",
+    "Atlético Madrid",
+    "Manchester City",
+    "Deportivo Alavés",
+  ];
+  const cli = await page.evaluate((n) => n.map((x) => siglaTxt(x)).join(), nombres);
+  check("la app usa las mismas siglas que el servidor", cli === nombres.map(V.sigla).join(), cli);
+  const cv = await page.evaluate(() => {
+    const c = db.coupons[0],
+      f = { ...c.fixtures[0], home: "Al Nassr FC", away: "Al-Kholood" };
+    return cvTexto(c, f, null);
+  });
+  check("Cash Out en la app: «… · NAS vs KHO»", /NAS vs KHO$/.test(cv), cv);
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

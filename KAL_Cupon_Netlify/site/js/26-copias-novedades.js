@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "123";
+const APP_VERSION = "124";
 const NOVEDADES = [
+  {
+    v: "124",
+    titulo: "✂️ Avisos más cortos y claros",
+    items: [
+      "Siglas también en los avisos de la app: «Cash Out · Si gana L 131.40 · NAS vs KHO», «Mercados cumplidos · USG vs BRU · Cupón X ✅».",
+      "Mercados con nombre corto: «Córners Más de 5.5» en vez de «Total Tiros De Esquina Más de 5.5»; «Goles Más de 1.5».",
+      "«Toni Martinez: Más de 1.5 · Cumplida (2 remates)» (sin dos «:» seguidos).",
+      "Si sale un jugador cuyo mercado ya ganaste, ya no llega el aviso de cambio. Atlético Madrid = ATM.",
+    ],
+  },
   {
     v: "123",
     titulo: "🔔 Avisos sin repetir",

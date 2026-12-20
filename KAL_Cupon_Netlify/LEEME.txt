@@ -1408,3 +1408,10 @@ VERSIÓN 123 — AVISOS SIN REPETIR (cloudflare/avisos.mjs, cloudflare/worker.mj
   atómico (Almacen.reclamar → reclamarEn). Se olvida a las 12 h; se borra al enterrar la suscripción.
 - «Mercados cumplidos/ganado/perdido/Cash Out»: cupon(nombre) / cuponTxt(nombre) no repiten «Cupón».
 - /api/estadisticas usa la Secret THESPORTSDB_KEY (la de escudos) si existe y KAL_TSDB_KEY no.
+
+VERSIÓN 124 — AVISOS MÁS CORTOS (servidor/vivo.mjs, site/js/01-nucleo.js, 72-completos.js, 75-cupon-vivo.js)
+- sigla(): «al kv sv fk sk nk bk if» son relleno; «Atlético X» → ATX (ATM). siglaTxt() en la app es la misma regla
+  (prueba 105 compara las dos). vsCorto(f) en «Mercados cumplidos» y «Cash Out» de la app.
+- mercadoCorto(l): córners/goles totales → «Córners …» / «Goles …» (punto, línea ganada/perdida).
+- Línea con «:» en el texto → « · Cumplida». Cambio de un jugador con todos sus mercados decididos → sin aviso
+  (salvo «incl. suplente»).

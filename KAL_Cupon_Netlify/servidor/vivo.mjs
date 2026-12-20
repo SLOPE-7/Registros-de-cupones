@@ -105,7 +105,7 @@ function valorLinea(d, l) {
 }
 // V120 · Siglas de 3 letras para los avisos («Liverpool» → LIV, «Manchester City» → MCI, «Paris Saint-Germain» → PSG).
 const RELLENO = new Set(
-  "fc cf cd sd ud ad sc ca ac as ss afc club de del la el uniao união deportivo futbol fútbol calcio".split(
+  "fc cf cd sd ud ad sc ca ac as ss afc club de del la el uniao união deportivo futbol fútbol calcio al kv sv fk sk nk bk if".split(
     " ",
   ),
 );
@@ -124,6 +124,8 @@ export function sigla(nombre) {
   const util = ws.filter((w) => !RELLENO.has(w.toLowerCase()) && !/^\d+$/.test(w));
   const b = util.length ? util : ws;
   if (!b.length) return "?";
+  // V124 · «Atlético Madrid» → ATM (no AMA), como se conoce.
+  if (b.length === 2 && /^atletico$/i.test(b[0])) return ("AT" + b[1][0]).toUpperCase();
   const t =
     b.length >= 3
       ? b
@@ -134,6 +136,16 @@ export function sigla(nombre) {
         ? b[0][0] + b[1].slice(0, 2)
         : b[0].slice(0, 3);
   return t.toUpperCase();
+}
+// V124 · Mercado corto en los avisos: «Total Tiros De Esquina Más de 5.5» → «Córners Más de 5.5»,
+// «Total Más de 1,5» / «Total de goles Más de 1.5» → «Goles Más de 1,5». Lo de jugadores y equipos, igual.
+export function mercadoCorto(l) {
+  const t = String(l?.texto || "").trim();
+  if (l?.jugador || l?.lado) return t;
+  if (l?.cat === "córners")
+    return t.replace(/^total( de)?( tiros de esquina| c[oó]rners)?\b\s*/i, "Córners ");
+  if (l?.cat === "goles") return t.replace(/^total( de goles)?\b\s*/i, "Goles ");
+  return t;
 }
 // V120 · Nombre corto de un jugador: «Alexander Isak» → «A. Isak».
 export function jugadorCorto(n) {
@@ -295,6 +307,10 @@ export function detectar(previo, d0, p, tipos = {}) {
         clave = (sale ? "s:" : "e:") + l.jugador;
       if (nuevo.cambios.includes(clave)) continue;
       nuevo.cambios.push(clave);
+      // V124 · Si todos sus mercados ya se decidieron (p. ej. «Más de 0.5» ya cumplido), el cambio no cambia nada:
+      // no se avisa (salvo «incl. suplente», que pasa al que entra).
+      const suyas = (p.lineas || []).filter((x) => x.jugador === l.jugador);
+      if (suyas.every((x) => nuevo.lin[x.id]) && !suyas.some((x) => /suplente/i.test(x.texto))) continue;
       // V120 · «🔁 Cambio de jugador» · «Entra A. Isak (60') · Remates (0.5+)».
       if (sale)
         avisar(
@@ -329,7 +345,7 @@ export function detectar(previo, d0, p, tipos = {}) {
       gemelas.forEach((x) => nuevo.punto.includes(x.id) || nuevo.punto.push(x.id));
       if (gemelas.some((x) => (ant.punto || []).includes(x.id))) continue;
       // V120 · El mercado en el título: «🎯 Falta 1 · Más de 1.5 goles» · «LIV 1-0 TOT · 34'».
-      avisar("punto", `🎯 Falta 1 · ${l.texto}`, conMin(abMarc), { mercado: l.id, valor: v });
+      avisar("punto", `🎯 Falta 1 · ${mercadoCorto(l)}`, conMin(abMarc), { mercado: l.id, valor: v });
     }
   // Líneas de tus mercados.
   if (jugando)
@@ -341,9 +357,12 @@ export function detectar(previo, d0, p, tipos = {}) {
       const cuenta = `(${unidad(l.cat, v)}) · ${ab}`;
       // V75 · Con «mercado» y «resultado» la app marca sola tu mercado (una línea alcanzada ya no se deshace).
       const extra = { mercado: l.id, resultado: l.dir === "over" ? "won" : "lost", valor: v };
-      if (l.dir === "over") avisar("linea", "✅ Línea ganada", `${l.texto}: Cumplida ${cuenta}`, extra);
+      // V124 · «Toni Martinez: Más de 1.5 · Cumplida» (sin dos «:» seguidos).
+      const sep = l.texto.includes(":") ? " · " : ": ";
+      if (l.dir === "over")
+        avisar("linea", "✅ Línea ganada", `${mercadoCorto(l)}${sep}Cumplida ${cuenta}`, extra);
       else {
-        avisar("linea", "❌ Línea perdida", `${l.texto}: Perdida ${cuenta}`, extra);
+        avisar("linea", "❌ Línea perdida", `${mercadoCorto(l)}${sep}Perdida ${cuenta}`, extra);
         // V120 · ❌ Cupón perdido: esta línea era de un cupón abierto (una vez por cupón).
         for (const c of p.perd || []) {
           if (!c.ids.includes(l.id) || nuevo.perd.includes(c.cid)) continue;

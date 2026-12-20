@@ -197,3 +197,34 @@ function cuponTxt(nombre) {
   const n = String(nombre || "").trim() || "sin nombre";
   return /^cup[oó]n\b/i.test(n) ? n : "Cupón " + n;
 }
+
+// V124 · Siglas en los avisos de la app, con la misma regla que el servidor (servidor/vivo.mjs → sigla):
+// «Union Saint-Gilloise» → USG, «Club Brugge KV» → BRU, «Al Nassr FC» → NAS, «Atlético Madrid» → ATM.
+const SIGLA_RELLENO = new Set(
+  "fc cf cd sd ud ad sc ca ac as ss afc club de del la el uniao união deportivo futbol fútbol calcio al kv sv fk sk nk bk if".split(
+    " ",
+  ),
+);
+function siglaTxt(nombre) {
+  const ws = String(nombre || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9 ]+/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const util = ws.filter((w) => !SIGLA_RELLENO.has(w.toLowerCase()) && !/^\d+$/.test(w));
+  const b = util.length ? util : ws;
+  if (!b.length) return "?";
+  if (b.length === 2 && /^atletico$/i.test(b[0])) return ("AT" + b[1][0]).toUpperCase();
+  const t =
+    b.length >= 3
+      ? b
+          .slice(0, 3)
+          .map((w) => w[0])
+          .join("")
+      : b.length === 2
+        ? b[0][0] + b[1].slice(0, 2)
+        : b[0].slice(0, 3);
+  return t.toUpperCase();
+}
+const vsCorto = (f) => `${siglaTxt(f.home)} vs ${siglaTxt(f.away)}`;
