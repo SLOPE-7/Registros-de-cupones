@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "120");
+        localStorage.setItem("kal_version_vista", "121");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -1786,6 +1786,8 @@ section("12. Animaciones y pantalla de entrada");
     "mercado ganado: confeti, sin tarjeta de cupón",
     (await page.$("canvas.confetti")) !== null && (await page.$(".result-card")) === null,
   );
+  // V121 · La tarjeta se queda hasta «Aceptar»: aquí no se quita sola (ver open()).
+  await page.evaluate(() => (window.__rcKeep = true));
   // Ganar el resto → cupón B ganado: tarjeta con la ganancia (210 − 70 = 140).
   await page.evaluate((k) => setMarketStatus(k, "won"), await key(1, 1, 0));
   await page.evaluate((k) => setMarketStatus(k, "won"), await key(1, 1, 1));
@@ -1824,6 +1826,7 @@ section("12. Animaciones y pantalla de entrada");
   // Con "reducir movimiento" no hay confeti, pero la tarjeta sí aparece.
   const calm = await open(baseDb(), { ctxOpts: { reducedMotion: "reduce" } });
   await calm.page.evaluate(() => {
+    window.__rcKeep = true;
     const f = db.coupons[1].fixtures;
     f.forEach((x) => x.markets.forEach((m) => setMarketStatus(marketKey(x, m), "won")));
   });
@@ -17075,6 +17078,18 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
     "«Aceptar» quita la tarjeta",
     !(await page.evaluate(() => !!document.querySelector(".result-card-wrap"))),
   );
+  // V121 · Con la ficha del partido abierta, la tarjeta sale encima (antes quedaba detrás y no se veía).
+  await page.evaluate(() => openMatchDetails({ couponId: db.coupons[0].id, fixtureIndex: 0 }));
+  await page.waitForTimeout(500);
+  await page.evaluate(() =>
+    resultCard({ kind: "won", nombre: "XM56S", monto: 500, couponId: db.coupons[0].id }),
+  );
+  await page.waitForTimeout(700);
+  const encima = await page.evaluate(() => {
+    const b = document.querySelector("[data-rc-ok]").getBoundingClientRect();
+    return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".result-card");
+  });
+  check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

@@ -98,7 +98,7 @@ function resultCard({ kind, nombre = "", n = 1, monto = 0, couponId = "", fija =
     rcRevisar(kind, n > 1 ? "" : couponId);
   });
   setTimeout(() => wrap.querySelector("[data-rc-ok]")?.focus(), 60);
-  // Al marcar tú el resultado (ya lo estás viendo) se cierra sola como antes; lo que llegó solo se queda.
+  // V121 · Siempre se queda hasta tocar «Aceptar» o «Revisar» (fija: false la cierra sola, ya no se usa).
   if (!fija) setTimeout(() => wrap.isConnected && close(), won ? 3200 : 2400);
 }
 // «Revisar»: el cupón en Mis cupones y, si se perdió, el partido donde falló un mercado.
@@ -159,7 +159,6 @@ function announceResult(marketStatus, before) {
         n: won.length,
         monto: net > 0 ? net : 0,
         couponId: won[0].c.id,
-        fija: false,
       });
       confetti({ count: 130, duration: 2200, originY: 0.6 });
       try {
@@ -173,7 +172,6 @@ function announceResult(marketStatus, before) {
         n: lost.length,
         monto: stake,
         couponId: lost[0].c.id,
-        fija: false,
       });
       shakeScreen();
       try {

@@ -1384,3 +1384,8 @@ VERSIÓN 120 — AVISOS REDISEÑADOS (servidor/vivo.mjs, cloudflare/avisos.mjs, 
   al pasarse una línea «Menos de» de un cupón abierto → «Cupón X Perdido ❌ · 📉 Pérdida neta -L n» (una vez).
 - App: ccRevisarPerdidos (clave kal_perdidos_avisos, la primera vez solo recuerda). resultCard ya no se cierra sola:
   botones «Aceptar» y «Revisar» (rcRevisar: Mis cupones y, si se perdió, abre el partido con el mercado perdido).
+
+VERSIÓN 121 — TARJETA DE CUPÓN VISIBLE (site/css/15-animaciones.css, site/js/20-animaciones.js)
+- .result-card-wrap z-index 85 → 300 y confeti 90 → 310: la ficha del partido (.match-modal, 100) la tapaba al cerrar
+  un cupón desde ahí (marcador anotado a mano → ofSettle → setMarketStatus → announceResult).
+- announceResult ya no pasa fija:false: la tarjeta siempre espera «Aceptar» / «Revisar».

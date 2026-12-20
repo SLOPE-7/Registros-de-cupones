@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "120";
+const APP_VERSION = "121";
 const NOVEDADES = [
+  {
+    v: "121",
+    titulo: "🎟️ La tarjeta de cupón ganado o perdido ya se ve",
+    items: [
+      "Arreglo: al cerrar un cupón desde la ficha del partido (por ejemplo, anotando el marcador a mano), la tarjeta «Cupón X Ganado ✅» salía detrás de la ficha y no se veía. Ahora sale encima, con el confeti.",
+      "La tarjeta se queda siempre hasta que tocas «Aceptar» o «Revisar».",
+    ],
+  },
   {
     v: "120",
     titulo: "🔔 Avisos rediseñados a tu gusto",

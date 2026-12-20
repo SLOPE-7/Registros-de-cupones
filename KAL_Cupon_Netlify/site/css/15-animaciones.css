@@ -70,7 +70,8 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 90;
+  /* V121 · Encima de la ficha del partido (z-index 100), donde antes quedaba tapado. */
+  z-index: 310;
   pointer-events: none;
 }
 
@@ -78,7 +79,8 @@
 .result-card-wrap {
   position: fixed;
   inset: 0;
-  z-index: 85;
+  /* V121 · Antes 85: con la ficha del partido abierta (100) la tarjeta salía detrás y no se veía. */
+  z-index: 300;
   display: grid;
   place-items: center;
   padding: 24px;
