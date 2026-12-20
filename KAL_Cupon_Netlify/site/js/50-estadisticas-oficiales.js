@@ -443,7 +443,12 @@ async function ofFetch(fk, f, { auto = true } = {}) {
     "📊 Estadísticas oficiales: " +
       score +
       (n ? " · " + n + " mercado(s) cerrados" : "") +
-      (missing.length ? " · no encontré a " + missing.slice(0, 2).join(", ") : ""),
+      // V122 · TheSportsDB solo trae el marcador: los demás mercados quedan para anotarlos a mano.
+      (o.soloMarcador
+        ? " · " + (o.fuente || "otra fuente") + ": solo el marcador (lo demás, a mano)"
+        : missing.length
+          ? " · no encontré a " + missing.slice(0, 2).join(", ")
+          : ""),
   );
   return { ok: true, n, missing, auto };
 }

@@ -734,7 +734,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "121");
+        localStorage.setItem("kal_version_vista", "122");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17092,6 +17092,111 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
+}
+
+section("103. V122 · 🔁 Segunda fuente: TheSportsDB (solo el marcador, cuando ESPN no tiene el partido)");
+{
+  const E = await import(path.join(ROOT, "servidor/estadisticas.mjs"));
+  const R = await import(path.join(ROOT, "servidor/respaldo.mjs"));
+  const evento = (o = {}) => ({
+    idEvent: "2493429",
+    strSport: "Soccer",
+    strLeague: "Swiss Super League",
+    strHomeTeam: "Vaduz",
+    strAwayTeam: "Lugano",
+    intHomeScore: "2",
+    intAwayScore: "2",
+    strStatus: "FT",
+    dateEvent: "2026-12-20",
+    strTimestamp: "2026-12-20T13:00:00",
+    ...o,
+  });
+  const pedidos = [];
+  const falso = (ev) => async (url) => {
+    url = String(url);
+    pedidos.push(url);
+    const json = (x) => new Response(JSON.stringify(x), { headers: { "content-type": "application/json" } });
+    if (url.includes("espn.com")) return json({ events: [] });
+    if (url.includes("thesportsdb.com")) {
+      if (/searchevents\.php\?e=Vaduz_vs_Lugano/.test(url)) return json({ event: ev ? [ev] : null });
+      return json({ event: null });
+    }
+    return new Response("no", { status: 404 });
+  };
+  const pedir = async (h, a, d, ev, extra = {}) => {
+    globalThis.__kalTsdb?.clear();
+    const r = await E.estadisticas(
+      new Request(
+        "http://x/api/estadisticas?home=" +
+          encodeURIComponent(h) +
+          "&away=" +
+          encodeURIComponent(a) +
+          "&date=" +
+          d,
+      ),
+      { fetchImpl: falso(ev), ...extra },
+    );
+    return r.json();
+  };
+  const o = await pedir("FC Vaduz", "Lugano", "2026-12-20", evento());
+  check(
+    "ESPN no lo tiene → TheSportsDB da el 2-2 final de «FC Vaduz» vs Lugano",
+    o.disponible && o.fuente === "TheSportsDB" && o.final && o.local.goles === 2 && o.visitante.goles === 2,
+    JSON.stringify(o).slice(0, 300),
+  );
+  check(
+    "no inventa: córners, tiros y jugadores quedan vacíos (solo el marcador)",
+    o.soloMarcador && o.local.corners == null && o.local.tiros == null && !o.jugadores.length,
+  );
+  const inv = await pedir("Lugano", "FC Vaduz", "2026-12-20", evento());
+  check(
+    "con los equipos al revés, el marcador se da vuelta bien",
+    inv.local?.nombre === "Lugano" && inv.local.goles === 2 && inv.visitante.nombre === "Vaduz",
+    JSON.stringify(inv).slice(0, 200),
+  );
+  const lejos = await pedir("FC Vaduz", "Lugano", "2026-12-25", evento());
+  check("un partido de otro día (más de 1 día) no se usa", !lejos.disponible, JSON.stringify(lejos));
+  const enJuego = await pedir("FC Vaduz", "Lugano", "2026-12-20", evento({ strStatus: "2H" }));
+  check("si aún se juega, queda pendiente (no cierra nada)", !enJuego.disponible && enJuego.pendiente);
+  const nada = await pedir("FC Vaduz", "Lugano", "2026-12-20", null);
+  check(
+    "si tampoco lo tiene, sigue el mensaje de siempre",
+    !nada.disponible && /ESPN no tiene/.test(nada.motivo),
+  );
+  pedidos.length = 0;
+  await pedir("FC Vaduz", "Lugano", "2026-12-20", null);
+  check(
+    "pocas consultas a TheSportsDB (máximo 4 por partido)",
+    pedidos.filter((u) => u.includes("thesportsdb")).length <= 4,
+    pedidos.join("\n"),
+  );
+  const roto = await E.estadisticas(
+    new Request("http://x/api/estadisticas?home=Grasshopper&away=Servette&date=2026-12-20"),
+    {
+      fetchImpl: async (u) => {
+        if (String(u).includes("thesportsdb")) throw new Error("caído");
+        return new Response(JSON.stringify({ events: [] }));
+      },
+    },
+  );
+  check("si TheSportsDB falla, la respuesta no se rompe", roto.status === 200);
+  const guardado = new Map();
+  const store = { get: async (k) => guardado.get(k) ?? null, put: async (k, v) => guardado.set(k, v) };
+  await pedir("FC Vaduz", "Lugano", "2026-12-20", evento(), { store });
+  pedidos.length = 0;
+  const otra = await pedir("FC Vaduz", "Lugano", "2026-12-20", null, { store });
+  check(
+    "el final se guarda: la segunda vez no vuelve a preguntar",
+    otra.final && !pedidos.some((u) => u.includes("thesportsdb")),
+  );
+  check(
+    "variantes de nombre quitan «FC» y similares",
+    R.variantes("FC Vaduz").includes("Vaduz") && R.parecido("FC Vaduz", "Vaduz"),
+  );
+  const wk = fs.readFileSync(path.join(ROOT, "cloudflare/worker.mjs"), "utf8");
+  check("el Worker pasa la clave opcional KAL_TSDB_KEY", /KAL_TSDB_KEY/.test(wk));
+  const ui = fs.readFileSync(path.join(ROOT, "site/js/50-estadisticas-oficiales.js"), "utf8");
+  check("el aviso de la app dice «solo el marcador» con esa fuente", /solo el marcador/.test(ui));
 }
 
 // ---------- 8. Funciones del servidor (con API simulada) ----------

@@ -6,6 +6,21 @@
 // "local" y "visitante" siguen el orden que mandó la app (si ESPN los tiene al revés, se voltean).
 // Un partido terminado no cambia: se guarda para siempre en el almacén (si hay) y no se vuelve a pedir.
 import { findMatch, nameScore } from "../cloudflare/datos-partido.mjs";
+import { buscarTsdb } from "./respaldo.mjs";
+
+// V122 · TheSportsDB, guardado para siempre si terminó. Un error de esa fuente nunca rompe la respuesta.
+async function respaldoTsdb(home, away, date, fetchImpl, clave, store) {
+  const k = "tsdbfin:" + [home, away, date].join("|").toLowerCase().slice(0, 200);
+  try {
+    const guardado = store ? await store.get(k).catch(() => null) : null;
+    if (guardado) return guardado;
+    const t = await buscarTsdb(home, away, date, fetchImpl, clave);
+    if (t?.final && store) await store.put(k, t).catch(() => {});
+    return t;
+  } catch {
+    return null;
+  }
+}
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/";
 const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -276,7 +291,7 @@ export async function listaDelDia(home, away, date, fetchImpl = fetch) {
     .slice(0, 400);
 }
 
-export async function estadisticas(request, { store, fetchImpl = fetch } = {}) {
+export async function estadisticas(request, { store, fetchImpl = fetch, tsdbKey = "123" } = {}) {
   if (request.method !== "GET") return reply(405, { error: "Usa GET." });
   const p = new URL(request.url).searchParams,
     home = (p.get("home") || "").slice(0, 80),
@@ -290,11 +305,24 @@ export async function estadisticas(request, { store, fetchImpl = fetch } = {}) {
       return reply(200, { partidos: await listaDelDia(home, away, date, fetchImpl) });
     // La fecha de la app es la hora de Honduras; ESPN agrupa por día de EE. UU.: se mira el día y sus vecinos.
     const mejor = await buscarEspn(home, away, date, fetchImpl);
-    if (!mejor)
+    if (!mejor) {
+      // V122 · Segunda fuente (TheSportsDB): solo el marcador final. Si falla o tampoco lo tiene, como antes.
+      if (tsdbKey) {
+        const t = await respaldoTsdb(home, away, date, fetchImpl, tsdbKey, store);
+        if (t?.final) return reply(200, t);
+        if (t && !vivo)
+          return reply(200, {
+            disponible: false,
+            pendiente: true,
+            estado: t.estado,
+            motivo: t.estado === "in" ? "El partido todavía se está jugando." : "El partido aún no termina.",
+          });
+      }
       return reply(200, {
         disponible: false,
         motivo: "ESPN no tiene este partido (o lo nombra distinto). Puedes anotar los datos a mano.",
       });
+    }
     const ev = mejor.m;
     // V83 · Mientras se juega (botón «Actualizar con ESPN»): el resumen del momento, guardado 45 s en memoria para
     // no pedirle a ESPN lo mismo varias veces. No se guarda en el almacén: todavía puede cambiar.

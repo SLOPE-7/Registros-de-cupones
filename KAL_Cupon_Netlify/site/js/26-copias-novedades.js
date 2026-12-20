@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "121";
+const APP_VERSION = "122";
 const NOVEDADES = [
+  {
+    v: "122",
+    titulo: "🔁 Segunda fuente de resultados: TheSportsDB",
+    items: [
+      "Si ESPN no tiene el partido (por ejemplo, la liga suiza: Vaduz vs Lugano), la app busca el marcador final en TheSportsDB, gratis.",
+      "Esa fuente trae solo el marcador: cierra mercados de goles y resultado. Córners, tarjetas, remates y jugadores siguen siendo a mano (no se inventa nada).",
+    ],
+  },
   {
     v: "121",
     titulo: "🎟️ La tarjeta de cupón ganado o perdido ya se ve",

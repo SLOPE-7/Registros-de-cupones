@@ -191,7 +191,9 @@ async function api(nombre, request, env) {
     return proximosPartidos(request, { token: env.FOOTBALL_DATA_KEY, store: almacen(env) });
   if (nombre === "datos-partido")
     return datosPartido(request, { token: env.FOOTBALL_DATA_KEY, store: almacen(env) });
-  if (nombre === "estadisticas") return estadisticas(request, { store: almacen(env) });
+  if (nombre === "estadisticas")
+    // V122 · KAL_TSDB_KEY (opcional): clave de TheSportsDB si algún día se paga; sin ella, la pública de prueba.
+    return estadisticas(request, { store: almacen(env), tsdbKey: env.KAL_TSDB_KEY || "123" });
   if (nombre === "alineaciones") return alineaciones(request, { store: almacen(env) });
   if (nombre === "vivo") return vivo(request, { store: almacen(env) });
   if (nombre === "historico") return historico(request, { store: almacen(env) });
