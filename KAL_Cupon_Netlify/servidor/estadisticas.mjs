@@ -17,8 +17,8 @@ async function respaldoTsdb(home, away, date, fetchImpl, clave, store) {
     const t = await buscarTsdb(home, away, date, fetchImpl, clave);
     if (t?.final && store) await store.put(k, t).catch(() => {});
     return t;
-  } catch {
-    return null;
+  } catch (e) {
+    return { error: String(e?.message || e).slice(0, 120) };
   }
 }
 
@@ -307,10 +307,12 @@ export async function estadisticas(request, { store, fetchImpl = fetch, tsdbKey 
     const mejor = await buscarEspn(home, away, date, fetchImpl);
     if (!mejor) {
       // V122 · Segunda fuente (TheSportsDB): solo el marcador final. Si falla o tampoco lo tiene, como antes.
+      let tsdbNota = "";
       if (tsdbKey) {
         const t = await respaldoTsdb(home, away, date, fetchImpl, tsdbKey, store);
         if (t?.final) return reply(200, t);
-        if (t && !vivo)
+        if (t?.error) tsdbNota = "TheSportsDB no respondió (" + t.error + ").";
+        else if (t && !vivo)
           return reply(200, {
             disponible: false,
             pendiente: true,
@@ -321,6 +323,7 @@ export async function estadisticas(request, { store, fetchImpl = fetch, tsdbKey 
       return reply(200, {
         disponible: false,
         motivo: "ESPN no tiene este partido (o lo nombra distinto). Puedes anotar los datos a mano.",
+        ...(tsdbNota ? { respaldo: tsdbNota } : {}),
       });
     }
     const ev = mejor.m;
