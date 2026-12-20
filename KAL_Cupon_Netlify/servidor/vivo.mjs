@@ -109,6 +109,11 @@ const RELLENO = new Set(
     " ",
   ),
 );
+// V123 · «Cupón 20/12/2026» ya dice «Cupón»: no se repite («Cupón Cupón 20/12/2026»).
+export function cupon(nombre) {
+  const n = String(nombre || "").trim() || "sin nombre";
+  return /^cup[oó]n\b/i.test(n) ? n : "Cupón " + n;
+}
 export function sigla(nombre) {
   const ws = String(nombre || "")
     .normalize("NFD")
@@ -345,7 +350,7 @@ export function detectar(previo, d0, p, tipos = {}) {
           nuevo.perd.push(c.cid);
           avisar(
             "perdido",
-            `Cupón ${c.nombre} Perdido ❌`,
+            `${cupon(c.nombre)} Perdido ❌`,
             c.apuesta ? `📉 Pérdida neta -${lempiras(c.apuesta)}` : `📉 ${l.texto} · ${ab}`,
             { clave: c.cid },
           );
@@ -372,7 +377,7 @@ export function detectar(previo, d0, p, tipos = {}) {
       avisar(
         "completo",
         d.final ? "🏆 Partido finalizado" : "🏆 Mercados cumplidos",
-        `${abMarc} · Cupón ${g.nombre} ✅`,
+        `${abMarc} · ${cupon(g.nombre)} ✅`,
         { clave: g.id },
       );
       // V110 · 🏆 Si era lo último del cupón (los demás partidos ya ganados), el cupón está ganado.
@@ -380,7 +385,7 @@ export function detectar(previo, d0, p, tipos = {}) {
         // V120 · Como tu ejemplo: «Cupón XM56S Ganado ✅» · «🪙 Ganancia neta +L 500».
         avisar(
           "ganado",
-          `Cupón ${g.nombre} Ganado ✅`,
+          `${cupon(g.nombre)} Ganado ✅`,
           g.gana
             ? `🪙 Ganancia neta +${lempiras(g.bono ? g.gana : Math.max(0, g.gana - (g.apuesta || 0)))}`
             : `🪙 Se cumplieron todos sus mercados · ${ab}`,
@@ -398,7 +403,7 @@ export function detectar(previo, d0, p, tipos = {}) {
       // V120 · «💰 Cash Out · Cupón XM56S» · «Si gana L 412.50 · LIV 1-1 TOT · 80'».
       avisar(
         "cashout",
-        `💰 Cash Out · Cupón ${g.nombre}`,
+        `💰 Cash Out · ${cupon(g.nombre)}`,
         conMin(`${g.gana ? `Si gana ${lempiras(g.gana)} · ` : ""}${abMarc}`),
         { clave: g.cid },
       );

@@ -1400,3 +1400,11 @@ VERSIÓN 122 — SEGUNDA FUENTE: THESPORTSDB (servidor/respaldo.mjs, servidor/es
 - Desde Cloudflare la clave gratis «123» responde 429 (compartida): la respuesta trae «respaldo» con el motivo y la
   app (ofTsdbDirecto) pregunta directo desde el teléfono con site/js/tsdb.mjs (CORS abierto). servidor/respaldo.mjs
   solo reexporta ese módulo, así hay una sola copia de la búsqueda.
+
+VERSIÓN 123 — AVISOS SIN REPETIR (cloudflare/avisos.mjs, cloudflare/worker.mjs, servidor/vivo.mjs, site/js)
+- Causa de los dobles: la app guarda (accion «guardar») con el vivoEstado leído antes de que la vuelta guardara el
+  suyo, o dos vueltas (cada 15 s) se cruzan → el mismo gol / línea / completo se detectaba otra vez.
+- Ahora cada envío se reclama antes: huella(partido|tipo|título|texto) en «env/<sub>»; el Durable Object lo hace
+  atómico (Almacen.reclamar → reclamarEn). Se olvida a las 12 h; se borra al enterrar la suscripción.
+- «Mercados cumplidos/ganado/perdido/Cash Out»: cupon(nombre) / cuponTxt(nombre) no repiten «Cupón».
+- /api/estadisticas usa la Secret THESPORTSDB_KEY (la de escudos) si existe y KAL_TSDB_KEY no.

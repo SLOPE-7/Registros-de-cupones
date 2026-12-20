@@ -384,6 +384,29 @@ function vivoPorRevisar(matches, now, max = VIVO_POR_VUELTA) {
   );
 }
 export { vivoPorRevisar };
+// V123 · Un mismo aviso nunca llega dos veces: cada envío se «reclama» antes con su huella (partido + texto).
+// Dos vueltas que se cruzan, o la app guardando justo en medio, ya no repiten el gol ni la línea ganada.
+// En el Worker es atómico (método del Durable Object); en otro almacén, con get/put.
+const DOCE_HORAS = 12 * 3600000;
+export function huella(txt) {
+  let h = 5381;
+  for (const ch of String(txt)) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0;
+  return h.toString(36);
+}
+export async function reclamarEn(st, clave, marca, ahora) {
+  const o = (await st.get(clave)) || {};
+  for (const k of Object.keys(o)) if (!(o[k] > ahora - DOCE_HORAS)) delete o[k];
+  if (o[marca]) return false;
+  o[marca] = ahora;
+  await st.put(clave, o);
+  return true;
+}
+const reclamar = (store, key, txt, ahora) =>
+  (store.claim
+    ? store.claim("env/" + key.slice(4), huella(txt), ahora)
+    : reclamarEn(store, "env/" + key.slice(4), huella(txt), ahora)
+  ).catch(() => true);
+
 export async function enviarAvisos(
   store,
   send = sendWebPush,
@@ -404,6 +427,7 @@ export async function enviarAvisos(
   };
   const enterrar = async (key) => {
     await store.delete(key);
+    await store.delete("env/" + key.slice(4)).catch(() => {});
     await store.put("muerto/" + key.slice(4), now).catch(() => {});
   };
   for (const key of keys) {
@@ -449,6 +473,11 @@ export async function enviarAvisos(
           },
         ]);
       for (const [flag, payload] of due) {
+        if (!(await reclamar(store, key, [m.id, m.kickoff, flag].join("|"), now))) {
+          m[flag] = true;
+          changed = true;
+          continue;
+        }
         opts = opts || (await pushOptions(store));
         const r = await send(rec.subscription, payload, opts);
         if (r === "gone") {
@@ -497,6 +526,7 @@ export async function enviarAvisos(
         for (const [i, ev] of r.eventos.entries()) {
           // V107 · Si ya llegó «🔴 Empezó» por la hora, no se repite con el de ESPN.
           if (ev.inicio && m.startSent) continue;
+          if (!(await reclamar(store, key, [m.id, ev.tipo, ev.titulo, ev.texto].join("|"), now))) continue;
           opts = opts || (await pushOptions(store));
           const res = await send(
             rec.subscription,

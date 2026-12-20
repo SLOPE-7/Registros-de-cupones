@@ -191,3 +191,9 @@ function resolveImage(url) {
   const u = String(url || "");
   return u.startsWith("kalimg:") ? localImages()[u.slice(7)] || "" : u;
 }
+
+// V123 · «Cupón 20/12/2026» ya dice «Cupón»: no se repite en avisos y tarjetas.
+function cuponTxt(nombre) {
+  const n = String(nombre || "").trim() || "sin nombre";
+  return /^cup[oó]n\b/i.test(n) ? n : "Cupón " + n;
+}

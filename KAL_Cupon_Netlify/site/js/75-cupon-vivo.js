@@ -205,7 +205,7 @@ function cvRevisar() {
   alAvisar(
     nuevos.slice(0, 3).map(({ c, f, m }) => ({
       tipo: "cashout",
-      titulo: `💰 Cash Out · Cupón ${c.name || "sin nombre"}`,
+      titulo: `💰 Cash Out · ${cuponTxt(c.name)}`,
       texto: cvTexto(c, f, m),
       partido: `${f.home} vs ${f.away}`,
       clave: cvClave(c),

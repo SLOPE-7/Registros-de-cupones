@@ -97,7 +97,7 @@ function cpRevisar() {
           tipo: "completo",
           // V120 · «🏆 Mercados cumplidos» · «Liverpool vs Tottenham · Cupón X ✅».
           titulo: "🏆 Mercados cumplidos",
-          texto: `${f.home} vs ${f.away} · Cupón ${c.name || "sin nombre"} ✅`,
+          texto: `${f.home} vs ${f.away} · ${cuponTxt(c.name)} ✅`,
           partido: `${f.home} vs ${f.away}`,
           clave,
         }));

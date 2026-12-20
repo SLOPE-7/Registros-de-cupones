@@ -82,7 +82,7 @@ function resultCard({ kind, nombre = "", n = 1, monto = 0, couponId = "", fija =
   const titulo =
     n > 1
       ? `${n} cupones <em>${won ? "ganados" : "perdidos"}</em> ${won ? "✅" : "❌"}`
-      : `Cupón ${esc(nombre || "sin nombre")} <em>${won ? "Ganado" : "Perdido"}</em> ${won ? "✅" : "❌"}`;
+      : `${esc(cuponTxt(nombre))} <em>${won ? "Ganado" : "Perdido"}</em> ${won ? "✅" : "❌"}`;
   const chip = monto
     ? `<strong class="result-amount">${won ? "🪙 Ganancia neta +" : "📉 Pérdida neta −"}${esc(money(Math.abs(monto)))}</strong>`
     : "";

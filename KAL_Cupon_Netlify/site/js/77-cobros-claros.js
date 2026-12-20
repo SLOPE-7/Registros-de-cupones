@@ -267,7 +267,7 @@ function ccRevisarGanados() {
         ]
       : nuevos.map((e) => ({
           tipo: "ganado",
-          titulo: `Cupón ${e.c.name || "sin nombre"} Ganado ✅`,
+          titulo: `${cuponTxt(e.c.name)} Ganado ✅`,
           texto: `🪙 Ganancia neta +${money(ccNeta(e))}${
             e.tipo === "falta" ? " · ⚠️ no sumó al bank" : e.tipo === "sincasa" ? " · ⚠️ sin casa" : ""
           }`,
@@ -334,7 +334,7 @@ function ccRevisarPerdidos() {
         ]
       : nuevos.map((c) => ({
           tipo: "perdido",
-          titulo: `Cupón ${c.name || "sin nombre"} Perdido ❌`,
+          titulo: `${cuponTxt(c.name)} Perdido ❌`,
           texto: ccPerdida(c)
             ? `📉 Pérdida neta -${money(ccPerdida(c))}`
             : "📉 Era de bono: no pierdes dinero",

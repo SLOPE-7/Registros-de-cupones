@@ -17,7 +17,7 @@ import reserva from "../servidor/reserva.mjs";
 import catalogo from "../servidor/catalogo.mjs";
 import imagenes from "../servidor/imagenes.mjs";
 import { manejar as analista, ejecutar as ejecutarAnalisis } from "../servidor/analista.mjs";
-import { avisosHandler, enviarAvisos, widgetHandler } from "./avisos.mjs";
+import { avisosHandler, enviarAvisos, widgetHandler, reclamarEn } from "./avisos.mjs";
 import { syncHandler, syncLeer, syncSubir } from "./sincronizar.mjs";
 const VUELTAS_PAGO = 4;
 import { datosPartido, proximosPartidos } from "./datos-partido.mjs";
@@ -41,6 +41,10 @@ export class Almacen extends DurableObject {
   }
   async listar(prefijo) {
     return [...(await this.ctx.storage.list({ prefix: prefijo })).keys()];
+  }
+  // V123 · Reclamar un aviso antes de enviarlo (atómico: dos vueltas a la vez no lo mandan doble).
+  async reclamar(clave, marca, ahora) {
+    return reclamarEn(this.ctx.storage, clave, marca, ahora);
   }
 
   // ---- V113 · Sincronización (un objeto por espacio "sync:<id>"; solo guarda datos cifrados por la app) ----
@@ -162,6 +166,7 @@ function almacen(env) {
     put: (k, v) => stub.guardar(k, v),
     delete: (k) => stub.borrar(k),
     list: (p) => stub.listar(p),
+    claim: (k, h, t) => stub.reclamar(k, h, t),
   };
 }
 
@@ -193,7 +198,12 @@ async function api(nombre, request, env) {
     return datosPartido(request, { token: env.FOOTBALL_DATA_KEY, store: almacen(env) });
   if (nombre === "estadisticas")
     // V122 · KAL_TSDB_KEY (opcional): clave de TheSportsDB si algún día se paga; sin ella, la pública de prueba.
-    return estadisticas(request, { store: almacen(env), tsdbKey: env.KAL_TSDB_KEY || "123" });
+    return estadisticas(request, {
+      store: almacen(env),
+      tsdbKey:
+        env.KAL_TSDB_KEY ||
+        (/^[A-Za-z0-9]{1,40}$/.test(env.THESPORTSDB_KEY || "") ? env.THESPORTSDB_KEY : "123"),
+    });
   if (nombre === "alineaciones") return alineaciones(request, { store: almacen(env) });
   if (nombre === "vivo") return vivo(request, { store: almacen(env) });
   if (nombre === "historico") return historico(request, { store: almacen(env) });

@@ -741,7 +741,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "122");
+        localStorage.setItem("kal_version_vista", "123");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17101,6 +17101,37 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
   await ctx.close();
 }
 
+section("104. V123 · Avisos sin repetir y «Cupón» una sola vez");
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  const AV = await import(path.join(ROOT, "cloudflare/avisos.mjs"));
+  check(
+    "«Cupón 20/12/2026» no se vuelve «Cupón Cupón 20/12/2026»",
+    V.cupon("Cupón 20/12/2026") === "Cupón 20/12/2026" &&
+      V.cupon("cupon 3") === "cupon 3" &&
+      V.cupon("XM56S") === "Cupón XM56S" &&
+      V.cupon("") === "Cupón sin nombre",
+  );
+  const mem = new Map(),
+    st = { get: async (k) => mem.get(k), put: async (k, v) => mem.set(k, v) };
+  const t = Date.now();
+  const a1 = await AV.reclamarEn(st, "env/x", "h1", t),
+    a2 = await AV.reclamarEn(st, "env/x", "h1", t + 1000),
+    a3 = await AV.reclamarEn(st, "env/x", "h2", t + 1000),
+    a4 = await AV.reclamarEn(st, "env/x", "h1", t + 13 * 3600000);
+  check("un aviso se reclama una vez; otro distinto sí pasa; tras 12 h se olvida", a1 && !a2 && a3 && a4);
+  check("la huella cambia con el texto", AV.huella("gol 1-0") !== AV.huella("gol 2-0"));
+  const wk = fs.readFileSync(path.join(ROOT, "cloudflare/worker.mjs"), "utf8");
+  check(
+    "en el Worker la reclamación es atómica (método del Durable Object)",
+    /async reclamar\(/.test(wk) && /claim:/.test(wk),
+  );
+  const js = ["72-completos.js", "75-cupon-vivo.js", "77-cobros-claros.js", "20-animaciones.js"]
+    .map((f) => fs.readFileSync(path.join(ROOT, "site/js", f), "utf8"))
+    .join("\n");
+  check("la app usa cuponTxt en avisos y tarjetas", (js.match(/cuponTxt\(/g) || []).length >= 5);
+}
+
 section("103. V122 · 🔁 Segunda fuente: TheSportsDB (solo el marcador, cuando ESPN no tiene el partido)");
 {
   const E = await import(path.join(ROOT, "servidor/estadisticas.mjs"));
@@ -18073,6 +18104,26 @@ section("16. Cloudflare: notificaciones, avisos y el servidor real (workerd)");
       !pushes.length && espnLlamadas.filter((u) => /scoreboard/.test(u)).length === antes,
       JSON.stringify(pushes),
     );
+    // V123 · Carrera: la app guarda en medio de una vuelta y el estado vuelve atrás (o dos vueltas se cruzan).
+    // Antes llegaban el gol y la línea ganada dos veces; ahora cada aviso se reclama una sola vez.
+    {
+      const k0 = (await store.list("sub/"))[0],
+        copia = structuredClone(await store.get(k0)),
+        atras = structuredClone(copia);
+      atras.matches[0].vivoEstado = {};
+      await store.put(k0, atras);
+      pushes.length = 0;
+      await Promise.all([
+        enviarAvisos(store, fakeSend, Date.now() + 90000, espnFalso),
+        enviarAvisos(store, fakeSend, Date.now() + 90000, espnFalso),
+      ]);
+      check(
+        "V123 · con el estado vuelto atrás y dos vueltas a la vez, ningún aviso llega doble",
+        !pushes.length,
+        pushes.map((x) => x.payload.title).join(" | "),
+      );
+      await store.put(k0, copia);
+    }
     await call({
       accion: "guardar",
       subscription: sub,

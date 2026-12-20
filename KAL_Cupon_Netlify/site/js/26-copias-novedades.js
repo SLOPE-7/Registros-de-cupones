@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "122";
+const APP_VERSION = "123";
 const NOVEDADES = [
+  {
+    v: "123",
+    titulo: "🔔 Avisos sin repetir",
+    items: [
+      "Arreglo: el gol, la línea ganada y «Mercados cumplidos» a veces llegaban dos veces. Ahora cada aviso se manda una sola vez, aunque la app guarde justo en ese momento.",
+      "«Cupón Cupón 20/12/2026» → «Cupón 20/12/2026»: si el nombre ya dice «Cupón», no se repite.",
+    ],
+  },
   {
     v: "122",
     titulo: "🔁 Segunda fuente de resultados: TheSportsDB",
