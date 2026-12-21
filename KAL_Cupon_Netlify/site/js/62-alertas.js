@@ -64,6 +64,8 @@ function alArmar(g, open) {
           line: li.line,
           lado: lado === "home" || lado === "away" ? lado : null,
           jugador: li.player?.name || null,
+          // V129 · «… y suplente / Incl. suplente»: el texto corto no lo trae, así que viaja aparte.
+          ...(li.incl ? { supl: true } : {}),
         });
     } else if (bet) lineas.push({ id, texto, cat: "jugador", dir: "over", line: 0, jugador: bet.name });
     else if (!/mitad|tiempo|half/.test(t) && typeof outcomeSpec === "function") {
@@ -189,9 +191,9 @@ async function alSincHistorial() {
     if (!sub) return 0;
     const d = await postAlerts({ accion: "historial", endpoint: sub.endpoint });
     const hist = alLeer(AL_HIST_KEY, []) || [],
-      ya = new Set(hist.map((x) => x.at + "|" + x.titulo));
+      ya = new Set(hist.map((x) => x.at + "|" + x.titulo + (x.gemela ? "|" + x.mercado : "")));
     const nuevos = (d.historial || [])
-      .filter((x) => !ya.has(x.at + "|" + x.titulo))
+      .filter((x) => !ya.has(x.at + "|" + x.titulo + (x.gemela ? "|" + x.mercado : "")))
       .map((x) => ({ ...x, visto: false, telefono: true }));
     if (!nuevos.length) return 0;
     alMarcarMercados(nuevos);
@@ -247,7 +249,9 @@ async function alRevisar(forzar = false) {
     alGuardar("kal_alertas_ultima", alUltima);
     if (nuevos.length) {
       alMarcarMercados(nuevos);
-      alAvisar(nuevos);
+      // V129 · La copia del mismo mercado en otro cupón se marca, pero no se avisa dos veces.
+      const visibles = nuevos.filter((e) => !e.gemela);
+      if (visibles.length) alAvisar(visibles);
     }
     return { n: ps.length, eventos: nuevos.length };
   } catch (e) {
@@ -259,6 +263,47 @@ async function alRevisar(forzar = false) {
 
 // V75 · Línea alcanzada (Más de) → ganado; línea pasada (Menos de) → perdido. Solo si el mercado sigue pendiente,
 // con setMarketStatus (queda en el historial y se puede deshacer). La barra de progreso toma el número de ESPN.
+const alConSuplente = (m) =>
+  /incl\.?\s*suplente|y suplente|incl\.?\s*sub/i.test((m?.market || "") + " " + (m?.pick || ""));
+// V129 · Una vez: lo que la V128 marcó «perdido» por un cambio en un mercado «y suplente» vuelve a pendiente.
+// Solo lo que marcó sola la app (ESPN) y cuyo aviso decía «sustituido en el»; lo marcado a mano no se toca.
+function alReparaSuplentes() {
+  const hist = (alLeer(AL_HIST_KEY, []) || []).filter(
+    (x) => x.tipo === "linea" && /sustituido en el/.test(x.texto || ""),
+  );
+  if (!hist.length || !db?.coupons) return 0;
+  const claves = new Set(),
+    cupones = new Set();
+  for (const c of db.coupons)
+    for (const f of c.fixtures)
+      for (const m of f.markets) {
+        const key = marketKey(f, m),
+          p = db.progress?.[key];
+        if (m.settlement !== "lost" || p?.auto !== "lost" || p?.fuente !== "ESPN" || !alConSuplente(m))
+          continue;
+        if (!hist.some((x) => x.mercado === key.slice(0, 160))) continue;
+        claves.add(key);
+        cupones.add("per|" + c.id);
+      }
+  if (!claves.size) return 0;
+  for (const key of claves) delete db.progress[key].auto;
+  setMarketStatus([...claves].join("||"), "pending");
+  // Si después se pierde de verdad, se vuelve a avisar.
+  const per = alLeer("kal_perdidos_avisos", null);
+  if (Array.isArray(per))
+    alGuardar(
+      "kal_perdidos_avisos",
+      per.filter((k) => !cupones.has(k)),
+    );
+  toast("Corregido: " + claves.size + " mercado(s) «y suplente» volvieron a pendiente.");
+  return claves.size;
+}
+setTimeout(() => {
+  try {
+    alReparaSuplentes();
+  } catch {}
+}, 2500);
+
 function alMarcarMercados(eventos) {
   if (!alTipos().marcar) return 0;
   let n = 0;
@@ -271,6 +316,8 @@ function alMarcarMercados(eventos) {
         for (const x of f.markets)
           if (!key && marketKey(f, x).slice(0, 160) === ev.mercado) ((key = marketKey(f, x)), (m = x));
     if (!key || (m.settlement && m.settlement !== "pending")) continue;
+    // V129 · Error de la V128: «sustituido» no pierde un «y suplente» (avisos viejos que aún llegan).
+    if (ev.resultado === "lost" && /sustituido en el/.test(ev.texto || "") && alConSuplente(m)) continue;
     const valor = Number(ev.valor);
     if (Number.isFinite(valor)) {
       db.progress = db.progress || {};

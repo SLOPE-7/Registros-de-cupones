@@ -1442,3 +1442,11 @@ VERSIÓN 128 — JUGADOR FUERA = MERCADO PERDIDO (servidor/vivo.mjs)
   aún no alcanzadas: 3 min después de la salida (o descanso/final), si ESPN da su número y no pasó la línea →
   nuevo.lin = «pasada», «❌ Línea perdida · expulsado/sustituido en el N'» (mercado/resultado lost: la app lo marca)
   y «Cupón X Perdido ❌» (una vez por cupón). Sin «🎯 Falta 1» para jugadores fuera.
+
+VERSIÓN 129 — «Y SUPLENTE» (servidor/vivo.mjs, cloudflare/avisos.mjs, site/js/62-alertas.js)
+- Causa: la V128 buscaba «suplente» en el texto corto del mercado, que no lo trae. La app manda supl:true (li.incl).
+- valorLinea suma a quien entró por el jugador (cadena de cambios); sin su dato y sin alcanzar → null.
+- salioDe: roja siempre; cambio solo si no es «y suplente». Solo categorías remates y «a puerta».
+- El servidor borra el «pasada» de líneas «y suplente» sin roja; la app (alReparaSuplentes) devuelve a pendiente lo
+  que ella marcó sola con «sustituido en el», y ignora esos avisos viejos.
+- Mismo mercado en dos cupones: «gemela» (se marca, no se envía).

@@ -741,7 +741,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "128");
+        localStorage.setItem("kal_version_vista", "129");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17099,6 +17099,146 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
     return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".result-card");
   });
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
+  check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("110. V129 · «Remates … y suplente»: el cambio no lo pierde (la roja sí) y suma lo del que entra");
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  // Como llega de la app: el texto corto ya no dice «suplente»; lo dice «supl».
+  const cruda = (id, texto, supl) => ({
+    id,
+    texto,
+    cat: "remates",
+    dir: "over",
+    line: 1.5,
+    jugador: "Cucho Hernández",
+    ...(supl ? { supl: true } : {}),
+  });
+  const p = V.limpiarPartido({
+    id: "x",
+    kickoff: new Date().toISOString(),
+    home: "Athletic Bilbao",
+    away: "Real Betis",
+    date: "2026-12-21",
+    lineas: [
+      cruda("s1", "Cucho Hernández: Más de 1.5", true),
+      cruda("s2", "Cucho Hernández: Más de 1,5", true),
+      cruda("solo", "Cucho Hernández: Más de 1.5", false),
+    ],
+    perd: [
+      { cid: "per|A", nombre: "WH6N8", ids: ["s1"] },
+      { cid: "per|B", nombre: "SOLO", ids: ["solo"] },
+    ],
+  });
+  check("el servidor conserva la marca «y suplente»", p.lineas.filter((l) => l.supl).length === 2);
+  const d = (det, tiros, entra, eventos, final) => ({
+    estado: final ? "post" : "in",
+    final: !!final,
+    detalle: det,
+    local: { goles: 2 },
+    visitante: { goles: 1 },
+    banco: [],
+    jugadores: [
+      { nombre: "Cucho Hernández", lado: "away", tiros },
+      ...(entra == null ? [] : [{ nombre: "Chimy Ávila", lado: "away", tiros: entra }]),
+    ],
+    eventos,
+  });
+  const cambio = { t: "cambio", min: "72'", lado: "away", jugador: "Chimy Ávila", sale: "Cucho Hernández" };
+  let r = V.detectar({ alin: true }, d("78'", 1, 0, [cambio]), p, {});
+  check(
+    "sustituido: «y suplente» sigue en juego; la apuesta solo de él se pierde",
+    !r.nuevo.lin.s1 && !r.nuevo.lin.s2 && r.nuevo.lin.solo === "pasada" && r.nuevo.perd.join() === "per|B",
+    JSON.stringify(r),
+  );
+  r = V.detectar(r.nuevo, d("85'", 1, 1, [cambio]), p, {});
+  const lin = r.eventos.filter((e) => e.tipo === "linea" && e.resultado === "won");
+  check(
+    "el remate del que entra suma (1 + 1): línea ganada en los dos cupones con un solo aviso",
+    r.nuevo.lin.s1 === "ok" &&
+      r.nuevo.lin.s2 === "ok" &&
+      lin.length === 2 &&
+      lin.filter((e) => !e.gemela).length === 1,
+    JSON.stringify(r.eventos),
+  );
+  const roja = { t: "roja", min: "30'", lado: "away", jugador: "Cucho Hernández" };
+  r = V.detectar({ alin: true }, d("40'", 1, null, [roja]), p, {});
+  check(
+    "expulsado: se pierden las dos clases («y suplente» también)",
+    ["s1", "s2", "solo"].every((id) => r.nuevo.lin[id] === "pasada"),
+    JSON.stringify(r.eventos),
+  );
+  r = V.detectar({ alin: true, lin: { s1: "pasada" }, perd: ["per|A"] }, d("85'", 1, 0, [cambio]), p, {});
+  check(
+    "lo que la V128 dio por perdido se deshace en el servidor",
+    !r.nuevo.lin.s1 && !r.nuevo.perd.includes("per|A"),
+    JSON.stringify(r.nuevo),
+  );
+  r = V.detectar({ alin: true }, d("FT", 1, 1, [cambio], true), p, {});
+  check("al final cuenta la suma (no «Incompleto»)", r.nuevo.lin.s1 === "ok", JSON.stringify(r.eventos));
+  const otra = V.limpiarPartido({
+    id: "y",
+    kickoff: new Date().toISOString(),
+    home: "Athletic Bilbao",
+    away: "Real Betis",
+    date: "2026-12-21",
+    lineas: [{ ...cruda("g", "Cucho Hernández: Más de 1.5", false), cat: "goles" }],
+  });
+  r = V.detectar(
+    { alin: true },
+    { ...d("80'", 0, 0, [cambio]), jugadores: [{ nombre: "Cucho Hernández", lado: "away", goles: 0 }] },
+    otra,
+    {},
+  );
+  check("la regla es solo para remates y remates a puerta", !r.nuevo.lin.g, JSON.stringify(r.eventos));
+
+  // En la app: manda la marca y repara lo marcado por error.
+  const { ctx, page } = await open(baseDb());
+  const a = await page.evaluate(() => {
+    const c = db.coupons[0],
+      f = c.fixtures[0];
+    const m = {
+      market: "Remates (Cucho Hernández (BET)) y suplente",
+      pick: "Más de 1.5",
+      odd: "1.5",
+      settlement: "pending",
+    };
+    const solo = { market: "Remates (Isco (BET))", pick: "Más de 1.5", odd: "1.5", settlement: "pending" };
+    f.markets.push(m, solo);
+    const g = {
+      f,
+      start: new Date(),
+      markets: f.markets.map((x) => ({ m: x, f, coupons: new Set([c.id]) })),
+      items: [{ f, c }],
+    };
+    const ls = alArmar(g, new Set([c.id])).lineas;
+    const supl = ls.find((l) => /Cucho/.test(l.texto))?.supl === true,
+      noSupl = !ls.find((l) => /Isco/.test(l.texto))?.supl;
+    const key = marketKey(f, m),
+      ev = {
+        tipo: "linea",
+        titulo: "❌ Línea perdida",
+        texto: "Cucho Hernández: Más de 1.5 · sustituido en el 72' con 1 remate",
+        mercado: key.slice(0, 160),
+        resultado: "lost",
+        valor: 1,
+        at: Date.now(),
+      };
+    const ignorado = alMarcarMercados([ev]) === 0 && m.settlement === "pending";
+    // Como quedó con la V128: marcado solo por ESPN.
+    db.progress[key] = { count: 1, auto: "lost", fuente: "ESPN" };
+    m.settlement = "lost";
+    alGuardar("kal_alertas_hist", [ev]);
+    const n = alReparaSuplentes();
+    return { supl, noSupl, ignorado, n, despues: m.settlement, otra: alReparaSuplentes() };
+  });
+  check(
+    "app: manda «supl», ignora el aviso viejo y devuelve a pendiente lo marcado por error (una vez)",
+    a.supl && a.noSupl && a.ignorado && a.n === 1 && a.despues === "pending" && a.otra === 0,
+    JSON.stringify(a),
+  );
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

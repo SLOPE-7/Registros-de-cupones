@@ -534,24 +534,27 @@ export async function enviarAvisos(
         for (const [i, ev] of r.eventos.entries()) {
           // V107 · Si ya llegó «🔴 Empezó» por la hora, no se repite con el de ESPN.
           if (ev.inicio && m.startSent) continue;
-          if (!(await reclamar(store, key, [m.id, ev.tipo, ev.titulo, ev.texto].join("|"), now))) continue;
-          opts = opts || (await pushOptions(store));
-          const res = await send(
-            rec.subscription,
-            {
-              title: ev.titulo,
-              body: ev.texto,
-              // V107 · El marcador (empezó, goles, descanso, final) usa una etiqueta por partido: se reemplaza.
-              tag: ev.marcador ? `kal-marcador-${m.id}` : `kal-vivo-${m.id}-${ev.tipo}-${now}-${i}`,
-              url: "/?vista=calendar",
-            },
-            opts,
-          );
-          if (res === "gone") {
-            gone = true;
-            break;
+          // V129 · La copia de otro cupón no se envía, pero queda en el historial para que la app la marque.
+          if (!ev.gemela) {
+            if (!(await reclamar(store, key, [m.id, ev.tipo, ev.titulo, ev.texto].join("|"), now))) continue;
+            opts = opts || (await pushOptions(store));
+            const res = await send(
+              rec.subscription,
+              {
+                title: ev.titulo,
+                body: ev.texto,
+                // V107 · El marcador (empezó, goles, descanso, final) usa una etiqueta por partido: se reemplaza.
+                tag: ev.marcador ? `kal-marcador-${m.id}` : `kal-vivo-${m.id}-${ev.tipo}-${now}-${i}`,
+                url: "/?vista=calendar",
+              },
+              opts,
+            );
+            if (res === "gone") {
+              gone = true;
+              break;
+            }
+            anotar(rec, res, ev.titulo);
           }
-          anotar(rec, res, ev.titulo);
           rec.vivoHist = [
             {
               tipo: ev.tipo,
@@ -560,6 +563,7 @@ export async function enviarAvisos(
               at: now + i,
               ...(ev.mercado ? { mercado: ev.mercado, resultado: ev.resultado, valor: ev.valor } : {}),
               ...(ev.clave ? { clave: ev.clave } : {}),
+              ...(ev.gemela ? { gemela: true } : {}),
             },
             ...(rec.vivoHist || []),
           ].slice(0, 30);

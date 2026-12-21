@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "128";
+const APP_VERSION = "129";
 const NOVEDADES = [
+  {
+    v: "129",
+    titulo: "🔁 «Remates y suplente»: el cambio ya no lo pierde",
+    items: [
+      "Arreglo: Cucho Hernández «y suplente» salió como perdido al ser sustituido. Ahora un cambio NO lo pierde y los remates del que entra suman.",
+      "Se pierde solo así: expulsión (con o sin suplente), o cambio cuando la apuesta es solo de él, y sin haber hecho los remates. Aplica a remates y remates a puerta.",
+      "Lo que se marcó perdido por error vuelve solo a «pendiente» al abrir la app.",
+      "El mismo mercado en dos cupones avisa una sola vez.",
+    ],
+  },
   {
     v: "128",
     titulo: "🟥 Jugador expulsado o sustituido = mercado perdido",

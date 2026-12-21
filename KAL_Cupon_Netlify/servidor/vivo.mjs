@@ -74,15 +74,26 @@ function valorLinea(d, l) {
   if (l.jugador) {
     const j = d.jugadores.find((x) => mismoJugador(l.jugador, x.nombre));
     if (!j) return null;
-    const v = {
-      goles: j.goles,
-      remates: j.tiros,
-      "a puerta": j.aPuerta,
-      faltas: j.faltas,
-      paradas: j.paradas,
-      tarjetas: tarjetas(j),
-    }[l.cat];
-    return v == null ? null : v;
+    const de = (x) =>
+      ({
+        goles: x.goles,
+        remates: x.tiros,
+        "a puerta": x.aPuerta,
+        faltas: x.faltas,
+        paradas: x.paradas,
+        tarjetas: tarjetas(x),
+      })[l.cat] ?? null;
+    let v = de(j);
+    if (v == null) return null;
+    // V129 · «y suplente»: suma lo del que entró. Si ESPN no trae su dato y no alcanza, no se sabe (null).
+    let falta = false;
+    for (const nombre of relevos(d, l)) {
+      const s = d.jugadores.find((x) => mismoJugador(nombre, x.nombre)),
+        w = s ? de(s) : null;
+      if (w == null) falta = true;
+      else v += w;
+    }
+    return falta && !(v > l.line) ? null : v;
   }
   const campo = (x) =>
     l.cat === "goles"
@@ -241,12 +252,26 @@ export function resumenFinal(d, p, nuevo, otroEstado) {
   if (!filas.length) return "";
   return filas.length === 1 ? filas[0].t : filas.map((f) => `${cupon(f.nombre)}: ${f.t}`).join("\n");
 }
-// V128 · ¿El jugador de la línea salió del partido? (roja, o cambio si no es «incl. suplente»)
+const conSuplente = (l) => l.supl === true || /suplente/i.test(l.texto || "");
+// V129 · El jugador apostado y, en «y suplente», quien entró por él (y por ese, si también salió).
+function relevos(d, l) {
+  const out = [];
+  let quien = l.jugador;
+  for (let i = 0; i < 3 && conSuplente(l); i++) {
+    const ev = (d.eventos || []).find((e) => e.t === "cambio" && mismoJugador(quien, e.sale));
+    if (!ev?.jugador || out.includes(ev.jugador)) break;
+    out.push((quien = ev.jugador));
+  }
+  return out;
+}
+// V128 · ¿Ya no puede sumar? Roja (siempre), o cambio si la apuesta es solo de él (sin «suplente»).
 function salioDe(d, l) {
-  const roja = (d.eventos || []).find((e) => e.t === "roja" && mismoJugador(l.jugador, e.jugador));
+  const roja = (d.eventos || []).find(
+    (e) => e.t === "roja" && [l.jugador, ...relevos(d, l)].some((n) => mismoJugador(n, e.jugador)),
+  );
   if (roja) return { ev: roja, roja: true };
   const sale = (d.eventos || []).find((e) => e.t === "cambio" && mismoJugador(l.jugador, e.sale));
-  return sale && !/suplente/i.test(l.texto) ? { ev: sale, roja: false } : null;
+  return sale && !conSuplente(l) ? { ev: sale, roja: false } : null;
 }
 export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
   // V119 · El marcador de ESPN a veces llega después que el gol en la lista: se usa el mayor de los dos para todo
@@ -293,9 +318,16 @@ export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
   const conMin = (x) => x + (minuto(d.detalle) ? ` · ${minuto(d.detalle)}'` : "");
   // V119 · El mismo mercado escrito distinto en dos cupones («Total Más de 1,5» y «Total de goles Más de 1.5»)
   // cuenta una vez en los resúmenes y avisa una sola vez «a punto».
-  const igual = (l) => [l.cat, l.lado || "", l.jugador || "", l.dir, l.line].join("|");
+  const igual = (l) => [l.cat, l.lado || "", l.jugador || "", l.dir, l.line, l.supl ? "s" : ""].join("|");
   const jugando = d.estado === "in" || d.final;
   const fuera = (l) => (l.jugador ? salioDe(d, l) : null);
+  // V129 · Repara lo que la V128 dio por perdido: un «y suplente» sin roja no se pierde por el cambio.
+  for (const l of p.lineas || [])
+    if (l.supl && l.dir === "over" && nuevo.lin[l.id] === "pasada" && !fuera(l)) {
+      delete nuevo.lin[l.id];
+      const cids = (p.perd || []).filter((c) => c.ids.includes(l.id)).map((c) => c.cid);
+      nuevo.perd = nuevo.perd.filter((x) => !cids.includes(x));
+    }
   const unicas = () => {
     const u = new Map();
     for (const l of p.lineas || []) if (!u.has(igual(l))) u.set(igual(l), l);
@@ -368,14 +400,14 @@ export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
       // V124 · Si todos sus mercados ya se decidieron (p. ej. «Más de 0.5» ya cumplido), el cambio no cambia nada:
       // no se avisa (salvo «incl. suplente», que pasa al que entra).
       const suyas = (p.lineas || []).filter((x) => x.jugador === l.jugador);
-      if (suyas.every((x) => nuevo.lin[x.id]) && !suyas.some((x) => /suplente/i.test(x.texto))) continue;
+      if (suyas.every((x) => nuevo.lin[x.id])) continue;
       // V120 · «🔁 Cambio de jugador» · «Entra A. Isak (60') · Remates (0.5+)».
       if (sale)
         avisar(
           "cambio",
           "🔁 Cambio de jugador",
           `Sale ${jugadorCorto(l.jugador)} (${ev.min}) · ${l.texto}${
-            /suplente/i.test(l.texto) && ev.jugador
+            conSuplente(l) && ev.jugador
               ? ` · Entra ${jugadorCorto(ev.jugador)}: cuenta para tu «incl. suplente»`
               : ""
           }`,
@@ -443,7 +475,9 @@ export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
     const cur = minuto(d.detalle),
       descanso = /^(HT|Half ?time|Descanso|Medio tiempo)/i.test(String(d.detalle || ""));
     for (const l of p.lineas || []) {
-      if (!l.jugador || l.dir !== "over" || nuevo.lin[l.id]) continue;
+      // Solo remates y remates a puerta (lo que pediste).
+      if (!l.jugador || l.dir !== "over" || !["remates", "a puerta"].includes(l.cat) || nuevo.lin[l.id])
+        continue;
       const f = fuera(l);
       if (!f) continue;
       const { ev, roja } = f;
@@ -654,6 +688,16 @@ export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
             ? 4
             : 3;
   eventos.sort((a, b) => orden(a) - orden(b));
+  // V129 · El mismo mercado en dos cupones («1.5» y «1,5»): se marcan los dos, se avisa uno.
+  const vistos = new Set();
+  for (const e of eventos) {
+    if (e.tipo !== "linea") continue;
+    const l = (p.lineas || []).find((x) => x.id === e.mercado);
+    if (!l) continue;
+    const k = igual(l) + "|" + e.resultado;
+    if (vistos.has(k)) e.gemela = true;
+    else vistos.add(k);
+  }
   return { eventos, nuevo };
 }
 
@@ -700,6 +744,7 @@ export function limpiarPartido(p) {
         line: Number(l?.line),
         lado: l?.lado === "home" || l?.lado === "away" ? l.lado : null,
         jugador: l?.jugador ? texto(l.jugador, 60) : null,
+        ...(l?.supl === true && l?.jugador ? { supl: true } : {}),
         // V126 · Mercado de resultado: tabla de 100 letras (marcador local 0-9 × visitante 0-9).
         ...(l?.cat === "resultado" && /^[wlv]{100}$/.test(String(l?.tabla || "")) ? { tabla: l.tabla } : {}),
       }))
