@@ -1423,3 +1423,11 @@ VERSIÓN 125 — AVISO DEL FINAL POR CUPÓN (servidor/vivo.mjs, cloudflare/aviso
 - La app manda en cada perd: otros [{id, e: won|lost|pend, ids}] (demás partidos del cupón) y, si aquí ya está todo
   decidido en la app, e sin ids. El servidor actualiza los otros con su vivoEstado (otroEstado en revisarPartido).
 - Al final ya no se manda «🏆 Partido finalizado» (completo) si hay cupones para el resumen; sí «Cupón X Ganado».
+
+VERSIÓN 126 — MERCADOS DE RESULTADO EN EL SERVIDOR (site/js/62-alertas.js, 77-cobros-claros.js, servidor/vivo.mjs)
+- Causa: alArmar solo mandaba líneas (goles, córners…) y jugadores; «Doble oportunidad · 1 o empate» no viajaba y
+  perd.ids lo filtraba → el resumen del final veía solo lo ganado y decía «Completo ✅».
+- Ahora los de resultado (outcomeSpec) van como cat «resultado» con tabla de 100 letras (w/l/v por marcador 0-9 × 0-9,
+  calculada con outcomeResult de la app). Al final: resultadoTabla; perdido → «Cupón X Perdido ❌»; cuentan en
+  «Completo» (grupos) y en resumenFinal. Durante el partido no se deciden.
+- perd.n = pendientes del cupón en este partido; si n > ids revisables → «Por confirmar ⏳», nunca «Completo».

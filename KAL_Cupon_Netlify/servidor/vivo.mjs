@@ -194,8 +194,21 @@ function conGolesAlDia(d) {
 // V125 · Aviso al terminar el partido, por cupón (como lo pediste):
 //   «Completo ✅ · Pendiente 2 partidos»  ·  «Incompleto ❌ · 1 partido perdido»
 // Una línea de este partido: ganada, perdida o sin dato (ESPN no trae ese número → «Por confirmar ⏳»).
+function resultadoTabla(d, l) {
+  const gh = d?.local?.goles,
+    ga = d?.visitante?.goles;
+  if (!l?.tabla || !Number.isInteger(gh) || !Number.isInteger(ga)) return null;
+  const c = l.tabla[Math.min(gh, 9) * 10 + Math.min(ga, 9)];
+  // Con 10 o más goles de un lado la tabla no alcanza: no se afirma nada.
+  if (gh > 9 || ga > 9) return null;
+  return c === "w" ? "won" : c === "l" ? "lost" : c === "v" ? "void" : null;
+}
 function estadoFinal(d, nuevo, l) {
   if (!l) return null;
+  if (l.cat === "resultado") {
+    const r = resultadoTabla(d, l);
+    return r === "void" ? "won" : r;
+  }
   const v = valorLinea(d, l);
   if (l.dir === "over") return nuevo.lin[l.id] === "ok" ? "won" : v != null ? "lost" : null;
   return nuevo.lin[l.id] === "pasada" ? "lost" : v != null && v <= l.line ? "won" : null;
@@ -204,13 +217,15 @@ export function resumenFinal(d, p, nuevo, otroEstado) {
   const lin = new Map((p.lineas || []).map((l) => [l.id, l]));
   const filas = (p.perd || []).map((c) => {
     const est = c.ids.map((id) => estadoFinal(d, nuevo, lin.get(id)));
-    const aqui = !c.ids.length
-      ? c.e || null
-      : est.includes("lost")
-        ? "lost"
-        : est.every((e) => e === "won")
-          ? "won"
-          : null;
+    const sinRevisar = (c.n || 0) > c.ids.length;
+    const aqui =
+      !c.ids.length && !sinRevisar
+        ? c.e || null
+        : est.includes("lost")
+          ? "lost"
+          : !sinRevisar && est.every((e) => e === "won")
+            ? "won"
+            : null;
     const otros = (c.otros || []).map((o) => (otroEstado ? otroEstado(o) : null) || o.e);
     const pend = otros.filter((e) => e === "pend").length,
       perdidos = otros.filter((e) => e === "lost").length + (aqui === "lost" ? 1 : 0);
@@ -411,6 +426,26 @@ export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
         }
       }
     }
+  // V126 · Mercados de resultado (1X2, doble oportunidad…): al final, con su tabla y el marcador. Sin aviso propio
+  // (lo dice el aviso del final), pero si era de un cupón abierto y se perdió, llega «Cupón X Perdido ❌».
+  if (d.final)
+    for (const l of p.lineas || []) {
+      if (l.cat !== "resultado" || nuevo.lin[l.id]) continue;
+      const r = resultadoTabla(d, l);
+      if (!r) continue;
+      nuevo.lin[l.id] = r === "lost" ? "pasada" : "ok";
+      if (r !== "lost") continue;
+      for (const c of p.perd || []) {
+        if (!c.ids.includes(l.id) || nuevo.perd.includes(c.cid)) continue;
+        nuevo.perd.push(c.cid);
+        avisar(
+          "perdido",
+          `${cupon(c.nombre)} Perdido ❌`,
+          c.apuesta ? `📉 Pérdida neta -${lempiras(c.apuesta)}` : `📉 ${l.texto} · ${ab}`,
+          { clave: c.cid },
+        );
+      }
+    }
   // V103 · ✅ Mercados completados: todos los mercados pendientes de un cupón en este partido ya se ganaron.
   // La app solo manda el grupo si todos sus mercados pendientes se pueden seguir con ESPN y ninguno está perdido o nulo.
   // «Más de»: línea alcanzada. «Menos de»: solo al final, si ESPN trae el número y no pasó la línea.
@@ -420,6 +455,7 @@ export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
       const ok = g.ids.every((id) => {
         const l = (p.lineas || []).find((x) => x.id === id);
         if (!l) return false;
+        if (l.cat === "resultado") return d.final && estadoFinal(d, nuevo, l) === "won";
         if (l.dir === "over") return nuevo.lin[id] === "ok";
         if (!d.final || nuevo.lin[id]) return false;
         const v = valorLinea(d, l);
@@ -619,7 +655,10 @@ export function limpiarPartido(p) {
         line: Number(l?.line),
         lado: l?.lado === "home" || l?.lado === "away" ? l.lado : null,
         jugador: l?.jugador ? texto(l.jugador, 60) : null,
+        // V126 · Mercado de resultado: tabla de 100 letras (marcador local 0-9 × visitante 0-9).
+        ...(l?.cat === "resultado" && /^[wlv]{100}$/.test(String(l?.tabla || "")) ? { tabla: l.tabla } : {}),
       }))
+      .filter((l) => l.cat !== "resultado" || l.tabla)
       .filter((l) => l.id && Number.isFinite(l.line)),
   };
   // V103 · Grupos por cupón (para «Mercados completados»): solo con ids que estén en las líneas.
@@ -656,6 +695,7 @@ export function limpiarPartido(p) {
       nombre: texto(c?.nombre, 60) || "sin nombre",
       ids: ci,
       ...(ci.length ? {} : { e: eApp }),
+      ...(Number.isInteger(c?.n) && c.n >= ci.length && c.n < 100 ? { n: c.n } : {}),
       // V125 · Los otros partidos del cupón: su id, cómo iban en la app y sus mercados pendientes.
       otros: (Array.isArray(c?.otros) ? c.otros : []).slice(0, 25).map((o) => ({
         id: texto(o?.id, 120),

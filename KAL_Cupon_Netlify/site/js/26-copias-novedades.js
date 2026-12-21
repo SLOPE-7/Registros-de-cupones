@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "125";
+const APP_VERSION = "126";
 const NOVEDADES = [
+  {
+    v: "126",
+    titulo: "🛠️ El aviso del final ya cuenta la doble oportunidad",
+    items: [
+      "Arreglo: en Trabzonspor vs Kocaelispor el aviso dijo «Completo ✅» aunque la doble oportunidad «1 o empate» se perdió. El servidor no revisaba los mercados de resultado.",
+      "Ahora 1X2, doble oportunidad, ambos marcan, apuesta sin empate y hándicap se revisan con el marcador final: «Incompleto ❌» y «Cupón X Perdido ❌» cuando toca.",
+      "Si algún mercado del partido no se puede revisar desde el servidor (p. ej. de una mitad), dice «Por confirmar ⏳» en vez de «Completo».",
+    ],
+  },
   {
     v: "125",
     titulo: "🏁 Nuevo aviso al terminar el partido",

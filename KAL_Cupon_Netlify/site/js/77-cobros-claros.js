@@ -380,10 +380,10 @@ if (typeof alArmar === "function") {
     const perd = [];
     for (const { f, c } of g.items || []) {
       if (open && !open.has(c.id)) continue;
-      const mis = (f.markets || [])
+      const misTodos = (f.markets || [])
         .filter((m) => (m.settlement || "pending") === "pending")
-        .map((m) => marketKey(f, m).slice(0, 160))
-        .filter((k) => ids.has(k));
+        .map((m) => marketKey(f, m).slice(0, 160));
+      const mis = misTodos.filter((k) => ids.has(k));
       // V125 · También si en la app ya está todo decidido en este partido (para el aviso del final).
       const aquiApp = fixtureStatus(f);
       if ((!mis.length && aquiApp === "pending") || perd.some((x) => x.cid === ccPerClave(c))) continue;
@@ -406,6 +406,8 @@ if (typeof alArmar === "function") {
         cid: ccPerClave(c),
         nombre: String(c.name || "sin nombre").slice(0, 60),
         ids: mis,
+        // V126 · Cuántos pendientes tiene aquí (si el servidor no puede revisar alguno, no dice «Completo»).
+        n: misTodos.length,
         ...(mis.length ? {} : { e: aquiApp === "lost" ? "lost" : "won" }),
         otros,
         ...(ccPerdida(c) ? { apuesta: ccPerdida(c) } : {}),

@@ -741,7 +741,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "125");
+        localStorage.setItem("kal_version_vista", "126");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -13793,8 +13793,9 @@ section("84. V103 · Aviso «✅ Mercados completados» por cupón");
     };
   });
   check(
-    "la app manda al servidor solo los cupones que ESPN puede comprobar enteros (no el del hándicap); el cupón ya ganado de antes no avisa",
-    a.grupos.join() === "Domingo:2" && !a.hist.length && a.tipo,
+    "la app manda al servidor los cupones que ESPN puede comprobar enteros (V126: también el del hándicap, con el marcador final); el cupón ya ganado de antes no avisa",
+    // V126 · El del hándicap ahora también va: el servidor lo revisa con el marcador final (tabla del resultado).
+    a.grupos.join() === "Domingo:2,Hándicap:2" && !a.hist.length && a.tipo,
     JSON.stringify(a),
   );
   const b = await page.evaluate(async () => {
@@ -17098,6 +17099,105 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
     return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".result-card");
   });
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
+  check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section(
+  "107. V126 · Doble oportunidad y otros de resultado en el aviso del final (ya no «Completo» si se perdió)",
+);
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  let tabla = "";
+  for (let h = 0; h < 10; h++) for (let a = 0; a < 10; a++) tabla += h >= a ? "w" : "l";
+  const p = V.limpiarPartido({
+    id: "x",
+    kickoff: new Date().toISOString(),
+    home: "Trabzonspor",
+    away: "Kocaelispor",
+    date: "2026-12-21",
+    lineas: [
+      { id: "g", texto: "Total Más de 1.5", cat: "goles", dir: "over", line: 1.5 },
+      { id: "r", texto: "Doble oportunidad · 1 o empate", cat: "resultado", dir: "over", line: 0, tabla },
+      { id: "z", texto: "Raro", cat: "resultado", dir: "over", line: 0, tabla: "xyz" },
+    ],
+    perd: [{ cid: "per|A", nombre: "ABC12", ids: ["g", "r"], n: 2, apuesta: 50, otros: [] }],
+    grupos: [{ id: "k", nombre: "ABC12", ids: ["g", "r"] }],
+  });
+  check(
+    "el servidor guarda la tabla del mercado de resultado y descarta una tabla inválida",
+    p.lineas.length === 2 && p.lineas[1].tabla === tabla && p.perd[0].n === 2,
+    JSON.stringify(p.lineas.map((l) => l.id)),
+  );
+  const d = (gh, ga) => ({
+    estado: "post",
+    final: true,
+    detalle: "FT",
+    local: { goles: gh },
+    visitante: { goles: ga },
+    jugadores: [],
+    banco: [],
+    eventos: [],
+  });
+  const per = V.detectar({ alin: true }, d(1, 2), p, {}).eventos;
+  const fin = per.find((e) => e.tipo === "oficial");
+  check(
+    "captura: «1 o empate» con 1-2 → «Incompleto ❌» y «Cupón ABC12 Perdido ❌» (antes decía Completo ✅)",
+    fin?.texto === "Incompleto ❌ · 1 partido perdido" &&
+      per.some((e) => e.tipo === "perdido" && /ABC12 Perdido/.test(e.titulo)) &&
+      !per.some((e) => e.tipo === "completo"),
+    JSON.stringify(per),
+  );
+  const gan = V.detectar({ alin: true }, d(2, 1), p, {}).eventos;
+  check(
+    "con 2-1 → «Completo ✅» y sin «Cupón perdido»",
+    gan.find((e) => e.tipo === "oficial")?.texto === "Completo ✅ · Sin partidos pendientes" &&
+      !gan.some((e) => e.tipo === "perdido"),
+    JSON.stringify(gan),
+  );
+  const enJuego = V.detectar(
+    { alin: true },
+    { ...d(0, 2), estado: "in", final: false, detalle: "50'" },
+    p,
+    {},
+  );
+  check(
+    "durante el partido no se da por perdido un mercado de resultado",
+    !enJuego.eventos.some((e) => e.tipo === "perdido") && !enJuego.nuevo.lin.r,
+    JSON.stringify(enJuego.eventos),
+  );
+  const q = { ...p, perd: [{ ...p.perd[0], ids: ["g"], n: 2 }] };
+  check(
+    "si hay un mercado que el servidor no puede revisar, no dice «Completo»: «Por confirmar ⏳»",
+    /^Por confirmar ⏳/.test(
+      V.detectar({ alin: true }, d(2, 1), q, {}).eventos.find((e) => e.tipo === "oficial")?.texto || "",
+    ),
+  );
+  // En la app: la doble oportunidad viaja con su tabla.
+  const { ctx, page } = await open(baseDb());
+  const r = await page.evaluate(() => {
+    const c = db.coupons[0],
+      f = c.fixtures[0];
+    f.markets.push({ market: "Doble oportunidad", pick: "1 o empate", odd: "1.30", settlement: "pending" });
+    const g = {
+      f,
+      start: new Date(),
+      markets: f.markets.map((m) => ({ m, f, coupons: new Set([c.id]) })),
+      items: [{ f, c }],
+    };
+    const out = alArmar(g, new Set([c.id]));
+    const l = out.lineas.find((x) => x.cat === "resultado" && /doble oportunidad/.test(x.id));
+    return { tabla: l?.tabla, perd: out.perd?.[0] };
+  });
+  check(
+    "app: «1 o empate» va con su tabla (1-0 y 1-1 ganan, 0-1 pierde) y el cupón dice cuántos mercados tiene",
+    r.tabla?.length === 100 &&
+      r.tabla[10] === "w" &&
+      r.tabla[11] === "w" &&
+      r.tabla[1] === "l" &&
+      r.perd?.n >= 1,
+    JSON.stringify(r).slice(0, 300),
+  );
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }
