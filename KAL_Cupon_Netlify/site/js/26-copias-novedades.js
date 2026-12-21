@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "129";
+const APP_VERSION = "130";
 const NOVEDADES = [
+  {
+    v: "130",
+    titulo: "🛡️ Ante la duda, no se da por perdido",
+    items: [
+      "Arreglo: Nicolas Jackson (incl. suplente) llegó como perdido porque el partido estaba guardado con el formato anterior. Ahora un cambio solo pierde el mercado cuando está confirmado que es «solo él».",
+      "Abre la app para que tus partidos se actualicen y vuelva a «pendiente» lo marcado por error.",
+    ],
+  },
   {
     v: "129",
     titulo: "🔁 «Remates y suplente»: el cambio ya no lo pierde",

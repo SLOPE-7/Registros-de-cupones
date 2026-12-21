@@ -741,7 +741,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "129");
+        localStorage.setItem("kal_version_vista", "130");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17114,7 +17114,7 @@ section("110. V129 · «Remates … y suplente»: el cambio no lo pierde (la roj
     dir: "over",
     line: 1.5,
     jugador: "Cucho Hernández",
-    ...(supl ? { supl: true } : {}),
+    supl: !!supl,
   });
   const p = V.limpiarPartido({
     id: "x",
@@ -17194,6 +17194,49 @@ section("110. V129 · «Remates … y suplente»: el cambio no lo pierde (la roj
   );
   check("la regla es solo para remates y remates a puerta", !r.nuevo.lin.g, JSON.stringify(r.eventos));
 
+  // V130 · Captura: app vieja guardó «Jackson» sin decir si es «incl. suplente».
+  const vieja = V.limpiarPartido({
+    id: "z",
+    kickoff: new Date().toISOString(),
+    home: "Chelsea",
+    away: "Aston Villa",
+    date: "2026-12-21",
+    lineas: [
+      {
+        id: "j",
+        texto: "Nicolas Jackson: Más de 0.5",
+        cat: "a puerta",
+        dir: "over",
+        line: 0.5,
+        jugador: "Nicolas Jackson",
+      },
+    ],
+    perd: [{ cid: "per|A", nombre: "LEPIF", ids: ["j"] }],
+  });
+  const dj = (final) => ({
+    ...d(
+      final ? "FT" : "92'",
+      0,
+      null,
+      [{ t: "cambio", min: "88'", lado: "home", jugador: "Otro", sale: "Nicolas Jackson" }],
+      final,
+    ),
+    jugadores: [{ nombre: "Nicolas Jackson", lado: "away", aPuerta: 0 }],
+  });
+  r = V.detectar({ alin: true }, dj(false), vieja, {});
+  check(
+    "sin saber si es «y suplente», el cambio no pierde nada",
+    !r.nuevo.lin.j && !r.eventos.some((e) => e.tipo === "linea" || e.tipo === "perdido"),
+    JSON.stringify(r.eventos),
+  );
+  r = V.detectar({ alin: true }, dj(true), vieja, {});
+  check(
+    "y al final tampoco dice «Incompleto»: «Por confirmar»",
+    /^Por confirmar/.test(r.eventos.find((e) => e.tipo === "oficial")?.texto || "") &&
+      !r.eventos.some((e) => e.tipo === "perdido"),
+    JSON.stringify(r.eventos),
+  );
+
   // En la app: manda la marca y repara lo marcado por error.
   const { ctx, page } = await open(baseDb());
   const a = await page.evaluate(() => {
@@ -17215,7 +17258,8 @@ section("110. V129 · «Remates … y suplente»: el cambio no lo pierde (la roj
     };
     const ls = alArmar(g, new Set([c.id])).lineas;
     const supl = ls.find((l) => /Cucho/.test(l.texto))?.supl === true,
-      noSupl = !ls.find((l) => /Isco/.test(l.texto))?.supl;
+      noSupl = !ls.find((l) => /Isco/.test(l.texto))?.supl,
+      explicito = ls.find((l) => /Isco/.test(l.texto))?.supl === false;
     const key = marketKey(f, m),
       ev = {
         tipo: "linea",
@@ -17232,13 +17276,14 @@ section("110. V129 · «Remates … y suplente»: el cambio no lo pierde (la roj
     m.settlement = "lost";
     alGuardar("kal_alertas_hist", [ev]);
     const n = alReparaSuplentes();
-    return { supl, noSupl, ignorado, n, despues: m.settlement, otra: alReparaSuplentes() };
+    return { explicito, supl, noSupl, ignorado, n, despues: m.settlement, otra: alReparaSuplentes() };
   });
   check(
     "app: manda «supl», ignora el aviso viejo y devuelve a pendiente lo marcado por error (una vez)",
     a.supl && a.noSupl && a.ignorado && a.n === 1 && a.despues === "pending" && a.otra === 0,
     JSON.stringify(a),
   );
+  check("app: en «solo él» dice supl false (no se omite)", a.explicito, JSON.stringify(a));
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }
@@ -17254,15 +17299,25 @@ section("109. V128 · Jugador expulsado o sustituido sin sus remates → mercado
         id: "a",
         texto: "Toni Martinez: Más de 1.5",
         cat: "remates",
+        supl: false,
         jugador: "Toni Martinez",
         dir: "over",
         line: 1.5,
       },
-      { id: "b", texto: "Fer Nino: Más de 0.5", cat: "remates", jugador: "Fer Nino", dir: "over", line: 0.5 },
+      {
+        id: "b",
+        texto: "Fer Nino: Más de 0.5",
+        cat: "remates",
+        supl: false,
+        jugador: "Fer Nino",
+        dir: "over",
+        line: 0.5,
+      },
       {
         id: "c",
         texto: "Remates (Lucas Boyé) - Incl. suplente: Más de 0.5",
         cat: "remates",
+        supl: false,
         jugador: "Lucas Boyé",
         dir: "over",
         line: 0.5,
@@ -17271,6 +17326,7 @@ section("109. V128 · Jugador expulsado o sustituido sin sus remates → mercado
         id: "d",
         texto: "Kike García: Más de 0.5",
         cat: "remates",
+        supl: false,
         jugador: "Kike García",
         dir: "over",
         line: 0.5,

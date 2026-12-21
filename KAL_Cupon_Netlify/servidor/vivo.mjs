@@ -85,6 +85,16 @@ function valorLinea(d, l) {
       })[l.cat] ?? null;
     let v = de(j);
     if (v == null) return null;
+    // V130 · Partido guardado por una app vieja (no dice si es «y suplente»): si salió de cambio y no alcanzó,
+    // no se sabe; no se da por perdido ni al final.
+    if (
+      l.supl === undefined &&
+      !conSuplente(l) &&
+      l.dir === "over" &&
+      !(v > l.line) &&
+      (d.eventos || []).some((e) => e.t === "cambio" && mismoJugador(l.jugador, e.sale))
+    )
+      return null;
     // V129 · «y suplente»: suma lo del que entró. Si ESPN no trae su dato y no alcanza, no se sabe (null).
     let falta = false;
     for (const nombre of relevos(d, l)) {
@@ -271,7 +281,8 @@ function salioDe(d, l) {
   );
   if (roja) return { ev: roja, roja: true };
   const sale = (d.eventos || []).find((e) => e.t === "cambio" && mismoJugador(l.jugador, e.sale));
-  return sale && !conSuplente(l) ? { ev: sale, roja: false } : null;
+  // V130 · Solo se pierde si la app confirmó que es «solo él» (supl false).
+  return sale && l.supl === false && !conSuplente(l) ? { ev: sale, roja: false } : null;
 }
 export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
   // V119 · El marcador de ESPN a veces llega después que el gol en la lista: se usa el mayor de los dos para todo
@@ -323,7 +334,7 @@ export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
   const fuera = (l) => (l.jugador ? salioDe(d, l) : null);
   // V129 · Repara lo que la V128 dio por perdido: un «y suplente» sin roja no se pierde por el cambio.
   for (const l of p.lineas || [])
-    if (l.supl && l.dir === "over" && nuevo.lin[l.id] === "pasada" && !fuera(l)) {
+    if (l.jugador && l.dir === "over" && nuevo.lin[l.id] === "pasada" && !fuera(l)) {
       delete nuevo.lin[l.id];
       const cids = (p.perd || []).filter((c) => c.ids.includes(l.id)).map((c) => c.cid);
       nuevo.perd = nuevo.perd.filter((x) => !cids.includes(x));
@@ -744,7 +755,7 @@ export function limpiarPartido(p) {
         line: Number(l?.line),
         lado: l?.lado === "home" || l?.lado === "away" ? l.lado : null,
         jugador: l?.jugador ? texto(l.jugador, 60) : null,
-        ...(l?.supl === true && l?.jugador ? { supl: true } : {}),
+        ...(typeof l?.supl === "boolean" && l?.jugador ? { supl: l.supl } : {}),
         // V126 · Mercado de resultado: tabla de 100 letras (marcador local 0-9 × visitante 0-9).
         ...(l?.cat === "resultado" && /^[wlv]{100}$/.test(String(l?.tabla || "")) ? { tabla: l.tabla } : {}),
       }))

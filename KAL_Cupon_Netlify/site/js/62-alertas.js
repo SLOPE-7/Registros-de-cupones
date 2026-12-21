@@ -65,7 +65,8 @@ function alArmar(g, open) {
           lado: lado === "home" || lado === "away" ? lado : null,
           jugador: li.player?.name || null,
           // V129 · «… y suplente / Incl. suplente»: el texto corto no lo trae, así que viaja aparte.
-          ...(li.incl ? { supl: true } : {}),
+          // V130 · Siempre se dice sí o no: sin este dato el servidor no da por perdido un cambio.
+          ...(li.player ? { supl: !!li.incl } : {}),
         });
     } else if (bet) lineas.push({ id, texto, cat: "jugador", dir: "over", line: 0, jugador: bet.name });
     else if (!/mitad|tiempo|half/.test(t) && typeof outcomeSpec === "function") {

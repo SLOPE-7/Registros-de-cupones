@@ -1450,3 +1450,7 @@ VERSIÓN 129 — «Y SUPLENTE» (servidor/vivo.mjs, cloudflare/avisos.mjs, site/
 - El servidor borra el «pasada» de líneas «y suplente» sin roja; la app (alReparaSuplentes) devuelve a pendiente lo
   que ella marcó sola con «sustituido en el», y ignora esos avisos viejos.
 - Mismo mercado en dos cupones: «gemela» (se marca, no se envía).
+
+VERSIÓN 130 — SUPL EXPLÍCITO (servidor/vivo.mjs, site/js/62-alertas.js)
+- La app manda supl true/false en líneas de jugador. Sin el dato (partido guardado por app vieja): el cambio no
+  pierde la línea, ni durante el partido ni al final («Por confirmar ⏳»). Solo supl:false pierde por cambio.
