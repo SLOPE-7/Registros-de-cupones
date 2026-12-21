@@ -741,7 +741,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "126");
+        localStorage.setItem("kal_version_vista", "127");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17099,6 +17099,40 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
     return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".result-card");
   });
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
+  check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("108. V127 · 🔎 Google también para escudos de clubes y logos de ligas y copas");
+{
+  const { ctx, page } = await open(baseDb());
+  await view(page, "logos");
+  await page.evaluate(() =>
+    document.querySelectorAll("#view-logos .fold").forEach((f) => toggleFold(f, true)),
+  );
+  const r = await page.evaluate(() => {
+    const club = [...document.querySelectorAll("[data-team-google]")].map((a) => a.getAttribute("href"));
+    const liga = [...document.querySelectorAll("[data-league-google]")].map((a) => a.getAttribute("href"));
+    return {
+      club,
+      liga,
+      n: logoManagerTeams.length,
+      blank: document.querySelector("[data-team-google]")?.target,
+    };
+  });
+  check(
+    "cada club tiene «🔎 Google» con «<nombre> escudo» en Google Imágenes (abre aparte)",
+    r.club.length === r.n &&
+      r.club.every((h) => h.startsWith("https://www.google.com/search?tbm=isch&q=")) &&
+      r.club.some((h) => /Fenerbahce%20escudo/.test(h)) &&
+      r.blank === "_blank",
+    JSON.stringify(r.club.slice(0, 3)),
+  );
+  check(
+    "cada liga o copa tiene «🔎 Google» con «<nombre> … logo»",
+    r.liga.length > 0 && r.liga.every((h) => /tbm=isch&q=.+logo$/.test(h)),
+    JSON.stringify(r.liga.slice(0, 3)),
+  );
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

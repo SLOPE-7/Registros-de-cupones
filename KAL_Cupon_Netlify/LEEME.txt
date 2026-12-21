@@ -1431,3 +1431,8 @@ VERSIÓN 126 — MERCADOS DE RESULTADO EN EL SERVIDOR (site/js/62-alertas.js, 77
   calculada con outcomeResult de la app). Al final: resultadoTabla; perdido → «Cupón X Perdido ❌»; cuentan en
   «Completo» (grupos) y en resumenFinal. Durante el partido no se deciden.
 - perd.n = pendientes del cupón en este partido; si n > ids revisables → «Por confirmar ⏳», nunca «Completo».
+
+VERSIÓN 127 — GOOGLE PARA ESCUDOS Y LIGAS (site/js/07-logos-jugadores.js)
+- googleImgLink(q, attr, title): enlace a Google Imágenes (solo un enlace; sin API ni cuota).
+  teamGoogleLink (data-team-google, «<club> escudo») en teamCard y en el panel de «Buscar escudo»;
+  leagueGoogleLink (data-league-google, «<liga> <país> logo») en leagueCard y cuando no hay coincidencias.

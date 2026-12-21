@@ -1064,6 +1064,7 @@ function teamCard(x) {
       (has ? lgBtn("", 'data-logo-lookup="' + i + '"', "↻ Actualizar") : "") +
       lgBtn("", 'data-logo-id="' + i + '"', "Por ID") +
       lgBtn("", 'data-logo-upload="' + i + '" title="Subir imagen del teléfono"', "📷 Subir imagen") +
+      teamGoogleLink(t) +
       (has ? lgBtn("", 'data-team-logo-remove="' + esc(t.key) + '"', "Quitar") : "") +
       lgBtn("danger", 'data-logo-hide="' + esc(t.key) + '"', "🗑 Ocultar"),
     options: '<div class="logo-options" id="logo-options-' + i + '"></div>',
@@ -1085,11 +1086,35 @@ function leagueCard(x, index) {
         'data-league-upload="' + esc(x.key) + '" title="Subir imagen del teléfono"',
         "📷 Subir imagen",
       ) +
+      leagueGoogleLink(x) +
       (has ? lgBtn("", 'data-league-remove="' + esc(x.key) + '"', "Quitar") : "") +
       lgBtn("danger", 'data-league-hide="' + esc(x.key) + '"', "🗑 Ocultar"),
     options: '<div class="logo-options" id="league-options-' + index + '"></div>',
   });
 }
+// V127 · Lo mismo para escudos de clubes y logos de ligas y copas: Google Imágenes con el nombre ya escrito
+// (luego «Guardar en Fotos» y «📷 Subir imagen»). Es solo un enlace: no gasta cuota ni manda datos.
+function googleImgLink(q, attr, title) {
+  return (
+    '<a class="btn sm" ' +
+    attr +
+    ' target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?tbm=isch&q=' +
+    esc(encodeURIComponent(String(q || "").trim())) +
+    '" title="' +
+    esc(title) +
+    '">🔎 Google</a>'
+  );
+}
+const teamGoogleLink = (t) =>
+  googleImgLink([t.name, "escudo"].join(" "), "data-team-google", "Buscar escudo en Google Imágenes");
+const leagueGoogleLink = (x) =>
+  googleImgLink(
+    [x.name, x.country && !/no especificado/i.test(x.country) ? x.country : "", "logo"]
+      .filter(Boolean)
+      .join(" "),
+    "data-league-google",
+    "Buscar logo en Google Imágenes",
+  );
 // V49 · Abre Google Imágenes con el nombre (y club) ya escrito; luego «Guardar en Fotos» y «📷 Subir foto».
 function playerPhotoSearchLink(item) {
   const club = /^Equipo \(/.test(item.club || "") ? "" : item.club || "";
@@ -1366,7 +1391,13 @@ async function lookupSavedLeagueLogo(i) {
       ...(af.status === "fulfilled" ? af.value : []),
     ];
     if (!opts.length) {
-      box.textContent = "Sin coincidencias. Prueba Buscar por ID.";
+      // V127 · Sin coincidencias: Google Imágenes con el nombre ya escrito y subir la imagen.
+      box.innerHTML =
+        '<span class="marketmeta">Sin coincidencias. Busca el logo en Google, guárdalo y súbelo.</span>' +
+        '<div class="logo-tools">' +
+        leagueGoogleLink(x) +
+        lgBtn("", 'data-league-upload="' + esc(x.key) + '"', "📷 Subir imagen") +
+        "</div>";
       return;
     }
     leagueLookupOptions[x.key] = opts;
@@ -1498,7 +1529,9 @@ async function lookupSavedTeamLogo(index, query = "") {
     index +
     '">Buscar</button><button type="button" class="btn sm" data-logo-upload="' +
     index +
-    '">📷 Subir imagen</button></div>';
+    '">📷 Subir imagen</button>' +
+    teamGoogleLink(team) +
+    "</div>";
   if (location.protocol === "file:") {
     box.innerHTML =
       '<span class="marketmeta">La búsqueda automática está disponible al publicar la app en Cloudflare.</span>' +

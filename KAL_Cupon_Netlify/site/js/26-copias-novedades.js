@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "126";
+const APP_VERSION = "127";
 const NOVEDADES = [
+  {
+    v: "127",
+    titulo: "🔎 Google para escudos, ligas y copas",
+    items: [
+      "Como en los jugadores: cada club tiene «🔎 Google» (busca «<club> escudo») y cada liga o copa también (busca su logo).",
+      "Abre Google Imágenes con el nombre ya escrito: guardas la imagen en Fotos y la subes con «📷 Subir imagen».",
+      "También aparece cuando la búsqueda automática no encuentra nada (p. ej. «Castanet US»).",
+    ],
+  },
   {
     v: "126",
     titulo: "🛠️ El aviso del final ya cuenta la doble oportunidad",
