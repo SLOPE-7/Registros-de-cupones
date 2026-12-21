@@ -741,7 +741,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "130");
+        localStorage.setItem("kal_version_vista", "131");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17099,6 +17099,77 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
     return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".result-card");
   });
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
+  check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("111. V131 · Mercados combinados: cuándo se ganan y cuándo se pierden");
+{
+  const { ctx, page } = await open({ coupons: [] });
+  // [local, visita, mercado, selección, marcadores ganadores, marcadores perdedores]
+  const casos = [
+    ["Aston Villa", "Leeds", "Ambos equipos marcan o Total 1.5", "Más de 1.5 o Sí", "2-0 1-1", "0-0 1-0 0-1"],
+    [
+      "Newcastle",
+      "Manchester City",
+      "Ambos equipos marcan o Total 2.5",
+      "Más de 2.5 o Sí",
+      "1-1 3-0",
+      "2-0 0-2 1-0 0-0",
+    ],
+    ["Fulham", "Brighton", "Brighton o ambos equipos marcan", "Sí", "0-1 1-1", "1-0 0-0 2-0"],
+    ["Hull", "Leeds", "Leeds o más de 2.5 o ambos equipos marcan", "Sí", "0-1 3-0 1-1", "1-0 2-0 0-0"],
+    [
+      "Celtic",
+      "Motherwell",
+      "Celtic o más de 3.5 o ambos equipos marcan",
+      "Sí",
+      "1-0 0-4 1-1",
+      "0-1 0-3 0-0",
+    ],
+    [
+      "Hull",
+      "Liverpool",
+      "Doble oportunidad y total 1.5 de goles",
+      "Empate/Liverpool y más de 1.5",
+      "0-2 1-1",
+      "0-1 0-0 2-0",
+    ],
+    [
+      "Club Brugge KV",
+      "Royal Charleroi",
+      "Doble oportunidad y total 1.5 de goles",
+      "Club Brugge KV/empate y más de 1.5",
+      "2-0 1-1",
+      "1-0 0-2",
+    ],
+    ["Espanyol", "Barcelona", "1x2 y total", "Barcelona y más de 2.5", "0-3 1-2", "0-2 2-2 2-1"],
+    ["Coventry", "Chelsea", "Coventry Portería a cero", "No", "0-1 2-1", "0-0 1-0"],
+    ["Manchester United", "Nottingham Forest", "Nottingham Forest multigoles", "0-3", "5-0 1-3", "0-4"],
+    ["Oporto", "Nacional Madeira", "Doble oportunidad", "Oporto o empate", "1-0 0-0", "0-1"],
+  ];
+  const r = await page.evaluate(
+    (casos) =>
+      casos.map(([home, away, market, pick, gana, pierde]) => {
+        const spec = outcomeSpec({ market, pick }, { home, away });
+        if (!spec) return market + " (sin regla)";
+        const res = (s) => outcomeResult(spec, ...s.split("-").map(Number));
+        const mal = [
+          ...gana.split(" ").filter((s) => res(s) !== "won"),
+          ...pierde.split(" ").filter((s) => res(s) !== "lost"),
+        ];
+        return mal.length ? market + " mal en " + mal.join(",") : "";
+      }),
+    casos,
+  );
+  casos.forEach((c, i) => check(c[2] + " · " + c[3], !r[i], r[i]));
+  const raro = await page.evaluate(() =>
+    outcomeSpec(
+      { market: "Ambos equipos marcan y gana Fulham", pick: "Sí" },
+      { home: "Fulham", away: "Brighton" },
+    ),
+  );
+  check("un combinado desconocido no se lee como «ambos marcan»", raro === null, JSON.stringify(raro));
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

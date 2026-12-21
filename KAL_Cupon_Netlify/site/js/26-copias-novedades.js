@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "130";
+const APP_VERSION = "131";
 const NOVEDADES = [
+  {
+    v: "131",
+    titulo: "🔀 Mercados combinados",
+    items: [
+      "KAL ya liquida solo: «Ambos marcan o Total», «Equipo o ambos marcan», «Doble oportunidad y total», «1x2 y total», «Portería a cero» y «Multigoles».",
+      "Arreglo: «Brighton o ambos marcan» se leía como solo «ambos marcan».",
+    ],
+  },
   {
     v: "130",
     titulo: "🛡️ Ante la duda, no se da por perdido",

@@ -57,6 +57,8 @@ function outcomeSpec(m, f) {
     /mitad|tiempo|half|corner|esquina|tarjeta|handicap|remate|tiro|exacto|marcador|minuto|cualquier/.test(all)
   )
     return null;
+  const combo = comboSpec(m, tok);
+  if (combo !== undefined) return combo;
   const yesNo = /^(si|yes)$/.test(pick) ? true : /^no$/.test(pick) ? false : null;
   if (/ambos( equipos)? (marcan|anotan)|both teams/.test(market))
     return yesNo === null ? null : { t: "btts", yes: yesNo };
@@ -90,6 +92,57 @@ function outcomeSpec(m, f) {
   }
   return null;
 }
+// V131 · Mercados combinados de resultado. undefined = no es combinado; null = lo es pero no se entiende
+// (queda para marcar a mano: nunca se lee como si fuera solo una de sus partes).
+// parts: ["res",[1/X/2]] · ["over"|"under",línea] · ["btts"] · ["cero",lado] · ["rango",lado|null,min,max].
+function comboSpec(m, tok) {
+  const txt = (s) =>
+    String(s || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/,/g, ".")
+      .replace(/\s+/g, " ")
+      .trim();
+  const market = txt(m.market),
+    pick = txt(m.pick),
+    team = (s) => tok(crestNorm(s)),
+    lado = (s) => ({ 1: "home", 2: "away" })[team(s)] || null,
+    combo = (op, parts, neg) => ({ t: "combo", op, parts, ...(neg ? { neg: true } : {}) }),
+    siNo = /^(si|yes|no)$/.test(pick);
+  let x;
+  // «Ambos equipos marcan o Total 2.5» · «Más de 2.5 o Sí»
+  if ((x = market.match(/^ambos equipos (?:marcan|anotan) o total (\d+\.5)$/)))
+    return pick === "mas de " + x[1] + " o si" ? combo("o", [["over", Number(x[1])], ["btts"]]) : null;
+  // «Brighton o ambos equipos marcan» · «Celtic o más de 3.5 o ambos equipos marcan»
+  if ((x = market.match(/^(.+?) o (?:mas de (\d+\.5) o )?ambos equipos (?:marcan|anotan)$/))) {
+    const t = team(x[1]);
+    if (!t || !siNo) return null;
+    const parts = [["res", [t]], ...(x[2] ? [["over", Number(x[2])]] : []), ["btts"]];
+    return combo("o", parts, pick === "no");
+  }
+  // «Doble oportunidad y total…» «Empate/Arsenal y más de 1.5» · «1x2 y total» «Barcelona y más de 2.5»
+  if ((x = market.match(/^(doble oportunidad|1x2) y total/))) {
+    const p = pick.match(/^(.+?) y (mas|menos) de (\d+\.5)$/),
+      picks = p ? p[1].split("/").map(team) : [];
+    if (!p || !picks.every(Boolean) || new Set(picks).size !== (x[1] === "1x2" ? 1 : 2)) return null;
+    return combo("y", [
+      ["res", [...picks].sort()],
+      [p[2] === "mas" ? "over" : "under", Number(p[3])],
+    ]);
+  }
+  if ((x = market.match(/^(.+?) (?:porteria a cero|porteria imbatida)$/))) {
+    const s = lado(x[1]);
+    return s && siNo ? combo("y", [["cero", s]], pick === "no") : null;
+  }
+  if ((x = market.match(/^(?:(.+?) )?multigoles$/))) {
+    const p = pick.match(/^(\d+) ?- ?(\d+)$/),
+      s = x[1] ? lado(x[1]) : null;
+    return p && (!x[1] || s) ? combo("y", [["rango", s, Number(p[1]), Number(p[2])]]) : null;
+  }
+  // Cualquier otra mezcla con «ambos marcan» no se resuelve sola.
+  return /(marcan|anotan)/.test(market) && / [oy] /.test(market) ? null : undefined;
+}
 // «2 (0:2)» (hándicap europeo, 3 resultados) o «PSV (+1,5)» / «Liverpool (-1)» (asiático; entero empatado = nulo).
 // Líneas de cuarto (±0.25, ±0.75) pagan a medias: no se resuelven solas.
 function handicapSpec(m, tok) {
@@ -115,6 +168,19 @@ function outcomeResult(spec, gh, ga) {
     return d > 0 ? "won" : d < 0 ? "lost" : "void";
   }
   const r = gh > ga ? "1" : gh < ga ? "2" : "X";
+  if (spec.t === "combo") {
+    const hit = ([k, a, min, max]) => {
+      if (k === "res") return a.includes(r);
+      if (k === "over") return gh + ga > a;
+      if (k === "under") return gh + ga < a;
+      if (k === "btts") return gh > 0 && ga > 0;
+      if (k === "cero") return (a === "home" ? ga : gh) === 0;
+      const g = a === "home" ? gh : a === "away" ? ga : gh + ga;
+      return g >= min && g <= max;
+    };
+    const ok = spec.op === "o" ? spec.parts.some(hit) : spec.parts.every(hit);
+    return ok !== !!spec.neg ? "won" : "lost";
+  }
   if (spec.t === "btts") return (gh > 0 && ga > 0) === spec.yes ? "won" : "lost";
   if (spec.t === "tts") return (spec.side === "home" ? gh : ga) > 0 === spec.yes ? "won" : "lost";
   if (spec.t === "dnb") return r === "X" ? "void" : spec.picks.includes(r) ? "won" : "lost";
@@ -131,7 +197,8 @@ const outcomeKey = (spec) =>
       (spec.side || "") +
       "|" +
       (spec.yes ?? "") +
-      (spec.line != null ? "|" + spec.line : spec.adj ? "|" + spec.adj.join(":") : "")
+      (spec.line != null ? "|" + spec.line : spec.adj ? "|" + spec.adj.join(":") : "") +
+      (spec.parts ? "|" + JSON.stringify([spec.op, !!spec.neg, spec.parts]) : "")
     : "";
 
 // ---------- Marcador ----------

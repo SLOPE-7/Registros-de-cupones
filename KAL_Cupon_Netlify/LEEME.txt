@@ -1454,3 +1454,7 @@ VERSIÓN 129 — «Y SUPLENTE» (servidor/vivo.mjs, cloudflare/avisos.mjs, site/
 VERSIÓN 130 — SUPL EXPLÍCITO (servidor/vivo.mjs, site/js/62-alertas.js)
 - La app manda supl true/false en líneas de jugador. Sin el dato (partido guardado por app vieja): el cambio no
   pierde la línea, ni durante el partido ni al final («Por confirmar ⏳»). Solo supl:false pierde por cambio.
+
+VERSIÓN 131 — MERCADOS COMBINADOS (site/js/30-partido-en-vivo.js, comboSpec)
+- «o»: basta una parte; «y»: todas. El servidor los recibe como tabla de resultado (sin cambios).
+- Combinado que no se entiende → sin regla (se marca a mano).
