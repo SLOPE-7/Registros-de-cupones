@@ -384,11 +384,30 @@ if (typeof alArmar === "function") {
         .filter((m) => (m.settlement || "pending") === "pending")
         .map((m) => marketKey(f, m).slice(0, 160))
         .filter((k) => ids.has(k));
-      if (!mis.length || perd.some((x) => x.cid === ccPerClave(c))) continue;
+      // V125 · También si en la app ya está todo decidido en este partido (para el aviso del final).
+      const aquiApp = fixtureStatus(f);
+      if ((!mis.length && aquiApp === "pending") || perd.some((x) => x.cid === ccPerClave(c))) continue;
+      // V125 · Los demás partidos del cupón (para «Completo ✅ · Pendiente 2 partidos» al terminar este).
+      const otros = (c.fixtures || [])
+        .filter((f2) => f2 !== f && fixtureKey(f2) !== fixtureKey(f))
+        .slice(0, 25)
+        .map((f2) => {
+          const st = fixtureStatus(f2);
+          return {
+            id: fixtureKey(f2).slice(0, 120),
+            e: st === "lost" ? "lost" : st === "pending" ? "pend" : "won",
+            ids: (f2.markets || [])
+              .filter((m) => (m.settlement || "pending") === "pending")
+              .slice(0, 20)
+              .map((m) => marketKey(f2, m).slice(0, 160)),
+          };
+        });
       perd.push({
         cid: ccPerClave(c),
         nombre: String(c.name || "sin nombre").slice(0, 60),
         ids: mis,
+        ...(mis.length ? {} : { e: aquiApp === "lost" ? "lost" : "won" }),
+        otros,
         ...(ccPerdida(c) ? { apuesta: ccPerdida(c) } : {}),
       });
     }

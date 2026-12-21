@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "124";
+const APP_VERSION = "125";
 const NOVEDADES = [
+  {
+    v: "125",
+    titulo: "🏁 Nuevo aviso al terminar el partido",
+    items: [
+      "En vez de «📋 Resultado oficial», ahora llega con los rivales y cómo quedó tu cupón: «RIY 0-4 HIL · Completo ✅ · Pendiente 2 partidos» o «Incompleto ❌ · 1 partido perdido».",
+      "Si el partido está en dos cupones, una línea por cupón. Si ESPN no trae el dato (p. ej. tarjetas), dice «Por confirmar ⏳» (no se inventa).",
+      "Ya no llega aparte «🏆 Partido finalizado»: este aviso lo reemplaza.",
+    ],
+  },
   {
     v: "124",
     titulo: "✂️ Avisos más cortos y claros",

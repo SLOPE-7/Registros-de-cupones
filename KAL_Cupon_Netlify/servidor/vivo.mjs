@@ -191,7 +191,42 @@ function conGolesAlDia(d) {
   return { ...d, local: fix(d.local, "home"), visitante: fix(d.visitante, "away") };
 }
 // Compara lo de ahora con lo que ya se avisó. Devuelve los avisos nuevos y el estado a guardar.
-export function detectar(previo, d0, p, tipos = {}) {
+// V125 · Aviso al terminar el partido, por cupón (como lo pediste):
+//   «Completo ✅ · Pendiente 2 partidos»  ·  «Incompleto ❌ · 1 partido perdido»
+// Una línea de este partido: ganada, perdida o sin dato (ESPN no trae ese número → «Por confirmar ⏳»).
+function estadoFinal(d, nuevo, l) {
+  if (!l) return null;
+  const v = valorLinea(d, l);
+  if (l.dir === "over") return nuevo.lin[l.id] === "ok" ? "won" : v != null ? "lost" : null;
+  return nuevo.lin[l.id] === "pasada" ? "lost" : v != null && v <= l.line ? "won" : null;
+}
+export function resumenFinal(d, p, nuevo, otroEstado) {
+  const lin = new Map((p.lineas || []).map((l) => [l.id, l]));
+  const filas = (p.perd || []).map((c) => {
+    const est = c.ids.map((id) => estadoFinal(d, nuevo, lin.get(id)));
+    const aqui = !c.ids.length
+      ? c.e || null
+      : est.includes("lost")
+        ? "lost"
+        : est.every((e) => e === "won")
+          ? "won"
+          : null;
+    const otros = (c.otros || []).map((o) => (otroEstado ? otroEstado(o) : null) || o.e);
+    const pend = otros.filter((e) => e === "pend").length,
+      perdidos = otros.filter((e) => e === "lost").length + (aqui === "lost" ? 1 : 0);
+    const partidos = (n) => `${n} partido${n === 1 ? "" : "s"}`;
+    const t =
+      aqui === "won"
+        ? `Completo ✅ · ${pend ? `Pendiente ${partidos(pend)}` : "Sin partidos pendientes"}`
+        : aqui === "lost"
+          ? `Incompleto ❌ · ${partidos(perdidos)} perdido${perdidos === 1 ? "" : "s"}`
+          : `Por confirmar ⏳ · ${pend ? `Pendiente ${partidos(pend)}` : "falta anotar datos"}`;
+    return { nombre: c.nombre, t };
+  });
+  if (!filas.length) return "";
+  return filas.length === 1 ? filas[0].t : filas.map((f) => `${cupon(f.nombre)}: ${f.t}`).join("\n");
+}
+export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
   // V119 · El marcador de ESPN a veces llega después que el gol en la lista: se usa el mayor de los dos para todo
   // (líneas, «a punto», títulos).
   const d = d0 ? conGolesAlDia(d0) : d0;
@@ -392,13 +427,16 @@ export function detectar(previo, d0, p, tipos = {}) {
       });
       if (!ok) continue;
       nuevo.completos.push(g.id);
+      // V125 · Al final, el aviso del resultado ya dice «Completo ✅» por cupón: no se manda otro igual.
+      const yaEnFinal = d.final && !nuevo.fin && quiere("oficial") && (p.perd || []).length > 0;
       // V120 · «🏆 Partido finalizado» (o «Mercados cumplidos» si aún se juega) · «LIV 1-2 TOT · Cupón X ✅».
-      avisar(
-        "completo",
-        d.final ? "🏆 Partido finalizado" : "🏆 Mercados cumplidos",
-        `${abMarc} · ${cupon(g.nombre)} ✅`,
-        { clave: g.id },
-      );
+      if (!yaEnFinal)
+        avisar(
+          "completo",
+          d.final ? "🏆 Partido finalizado" : "🏆 Mercados cumplidos",
+          `${abMarc} · ${cupon(g.nombre)} ✅`,
+          { clave: g.id },
+        );
       // V110 · 🏆 Si era lo último del cupón (los demás partidos ya ganados), el cupón está ganado.
       if (g.ultimo && g.cid)
         // V120 · Como tu ejemplo: «Cupón XM56S Ganado ✅» · «🪙 Ganancia neta +L 500».
@@ -511,11 +549,16 @@ export function detectar(previo, d0, p, tipos = {}) {
   // Resultado oficial, con el resumen de tus mercados que ESPN pudo comprobar.
   if (d.final && !nuevo.fin) {
     nuevo.fin = true;
-    const lin = p.lineas || [];
-    const ok = lin.filter((l) => nuevo.lin[l.id] === "ok").length,
-      mal = lin.filter((l) => nuevo.lin[l.id] === "pasada").length;
-    const resumen = lin.length && (ok || mal) ? ` · ${ok} ✅ · ${mal} ❌` : "";
-    avisar("oficial", "📋 Resultado oficial", abMarc + resumen, { marcador: true });
+    const r = resumenFinal(d, p, nuevo, otroEstado);
+    if (r) avisar("oficial", abMarc, r, { marcador: true });
+    else {
+      const lin = p.lineas || [];
+      const ok = lin.filter((l) => nuevo.lin[l.id] === "ok").length,
+        mal = lin.filter((l) => nuevo.lin[l.id] === "pasada").length;
+      avisar("oficial", abMarc, lin.length && (ok || mal) ? `Final · ${ok} ✅ · ${mal} ❌` : "Final", {
+        marcador: true,
+      });
+    }
   }
   // V120 · Primero lo que pasó en la cancha (onces, empezó, gol) y después lo que causó (a punto, línea, cash out,
   // cupón): antes el «a punto» o el «cash out» llegaban antes que el gol que los provocó.
@@ -604,12 +647,21 @@ export function limpiarPartido(p) {
   out.perd = [];
   for (const c of (Array.isArray(p.perd) ? p.perd : []).slice(0, 10)) {
     const ci = (Array.isArray(c?.ids) ? c.ids : []).map((x) => texto(x, 160)).filter((x) => ids.has(x));
-    if (!texto(c?.cid, 120) || !ci.length) continue;
+    // V125 · Sin mercados pendientes aquí, solo vale con su estado en la app (para el aviso del final).
+    const eApp = ["won", "lost"].includes(c?.e) ? c.e : null;
+    if (!texto(c?.cid, 120) || (!ci.length && !eApp)) continue;
     const ap = Number(c.apuesta);
     out.perd.push({
       cid: texto(c.cid, 120),
       nombre: texto(c?.nombre, 60) || "sin nombre",
       ids: ci,
+      ...(ci.length ? {} : { e: eApp }),
+      // V125 · Los otros partidos del cupón: su id, cómo iban en la app y sus mercados pendientes.
+      otros: (Array.isArray(c?.otros) ? c.otros : []).slice(0, 25).map((o) => ({
+        id: texto(o?.id, 120),
+        e: ["won", "lost", "pend"].includes(o?.e) ? o.e : "pend",
+        ids: (Array.isArray(o?.ids) ? o.ids : []).slice(0, 20).map((x) => texto(x, 160)),
+      })),
       ...(Number.isFinite(ap) && ap > 0 && ap < 1e8 ? { apuesta: ap } : {}),
     });
   }
@@ -621,7 +673,7 @@ export async function revisarPartido(
   p,
   previo,
   tipos,
-  { store, fetchImpl = fetch, ahora = Date.now() } = {},
+  { store, fetchImpl = fetch, ahora = Date.now(), otroEstado } = {},
 ) {
   if (ahora < p.kickoff - ANTES || ahora > p.kickoff + DESPUES)
     return { id: p.id, disponible: false, motivo: "fuera de horario", eventos: [], nuevo: previo || {} };
@@ -638,7 +690,7 @@ export async function revisarPartido(
       nuevo: previo || {},
     };
   const d = orientar(await resumenVivo(m.m.id, { store, fetchImpl }), m.swapped);
-  const { eventos, nuevo } = detectar(previo, d, p, tipos);
+  const { eventos, nuevo } = detectar(previo, d, p, tipos, { otroEstado });
   nuevo.espnId = String(m.m.id);
   nuevo.espnSwap = !!m.swapped;
   const g = (x) => (x?.goles == null ? null : x.goles);

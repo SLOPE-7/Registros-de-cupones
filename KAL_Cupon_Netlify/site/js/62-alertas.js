@@ -20,7 +20,7 @@ const AL_TIPOS = [
   ["linea", "✅ Línea ganada / ❌ línea perdida", "goles, córners, tarjetas, remates…"],
   ["marcador", "⚽ Marcador en vivo: empezó, cada gol y descanso", "uno por partido que se va actualizando"],
   ["contra", "📉 Va en contra de tu apuesta", "desde el minuto 60"],
-  ["oficial", "📋 Resultado oficial", ""],
+  ["oficial", "🏁 Final del partido", "Completo ✅ o Incompleto ❌"],
 ];
 const AL_CADA = 120000;
 const alLeer = (k, def) => {

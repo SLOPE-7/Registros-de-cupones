@@ -1415,3 +1415,11 @@ VERSIÓN 124 — AVISOS MÁS CORTOS (servidor/vivo.mjs, site/js/01-nucleo.js, 72
 - mercadoCorto(l): córners/goles totales → «Córners …» / «Goles …» (punto, línea ganada/perdida).
 - Línea con «:» en el texto → « · Cumplida». Cambio de un jugador con todos sus mercados decididos → sin aviso
   (salvo «incl. suplente»).
+
+VERSIÓN 125 — AVISO DEL FINAL POR CUPÓN (servidor/vivo.mjs, cloudflare/avisos.mjs, site/js/77-cobros-claros.js)
+- «📋 Resultado oficial» → título = rivales con marcador («RIY 0-4 HIL»); texto por cupón (resumenFinal):
+  «Completo ✅ · Pendiente N partidos» / «Sin partidos pendientes», «Incompleto ❌ · N partidos perdidos»
+  (este + los otros perdidos del cupón), «Por confirmar ⏳» si ESPN no trae el número.
+- La app manda en cada perd: otros [{id, e: won|lost|pend, ids}] (demás partidos del cupón) y, si aquí ya está todo
+  decidido en la app, e sin ids. El servidor actualiza los otros con su vivoEstado (otroEstado en revisarPartido).
+- Al final ya no se manda «🏆 Partido finalizado» (completo) si hay cupones para el resumen; sí «Cupón X Ganado».

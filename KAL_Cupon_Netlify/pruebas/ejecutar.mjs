@@ -741,7 +741,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "124");
+        localStorage.setItem("kal_version_vista", "125");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -10973,7 +10973,7 @@ section("60. V73 · Avisos durante el partido (ESPN en vivo, configurables)");
   const r5 = V.detectar({}, fin, p, {});
   check(
     "si la primera revisión ya es con el partido terminado, solo da el resultado oficial",
-    r5.eventos.map((e) => e.tipo).join() === "oficial" && /BAR 3-0 COM/.test(r5.eventos[0].texto),
+    r5.eventos.map((e) => e.tipo).join() === "oficial" && r5.eventos[0].titulo === "BAR 3-0 COM",
     JSON.stringify(r5.eventos),
   );
   const r6 = V.detectar(r2.nuevo, fin, p, {});
@@ -14258,8 +14258,8 @@ section("89. V107 · ⚽ Marcador en vivo por notificación (empezó, goles, des
       m(r4).length === 1 &&
       /Gol de Real Madrid/.test(m(r4)[0].titulo) &&
       /\(penal\)/.test(m(r4)[0].texto) &&
-      m(r5)[0]?.titulo === "📋 Resultado oficial" &&
-      m(r5)[0].texto === "BAR 1-1 RMA · 1 ✅ · 0 ❌" &&
+      m(r5)[0]?.titulo === "BAR 1-1 RMA" &&
+      /^(Final · 1 ✅ · 0 ❌|Completo ✅|Incompleto ❌|Por confirmar ⏳)/.test(m(r5)[0].texto) &&
       V.TIPOS.includes("marcador"),
     JSON.stringify([r1, r2, r3, r4, r5].map((r) => r.eventos.map((e) => e.titulo + " | " + e.texto))),
   );
@@ -16997,8 +16997,8 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
     {},
   );
   check(
-    "«📋 Resultado oficial» · «LIV 1-1 TOT · 1 ✅ · 1 ❌»",
-    fin.eventos.some((e) => e.titulo === "📋 Resultado oficial" && e.texto === "LIV 1-1 TOT · 1 ✅ · 1 ❌"),
+    "V125 · final: «LIV 1-1 TOT» · «Incompleto ❌ · 1 partido perdido» (antes «📋 Resultado oficial»)",
+    fin.eventos.some((e) => e.titulo === "LIV 1-1 TOT" && e.texto === "Incompleto ❌ · 1 partido perdido"),
     JSON.stringify(fin.eventos),
   );
 
@@ -17100,6 +17100,109 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
+}
+
+section(
+  "106. V125 · 🏁 Final del partido por cupón: «Completo ✅ · Pendiente N» / «Incompleto ❌ · N perdidos»",
+);
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  const d = {
+    estado: "post",
+    final: true,
+    detalle: "FT",
+    local: { goles: 0, corners: 3 },
+    visitante: { goles: 4, corners: 5 },
+    jugadores: [],
+    banco: [],
+    eventos: [],
+  };
+  const lineas = [
+    { id: "g", texto: "Total Más de 2.5", cat: "goles", dir: "over", line: 2.5 },
+    { id: "c", texto: "Total Tiros De Esquina Más de 9.5", cat: "córners", dir: "over", line: 9.5 },
+    { id: "u", texto: "Total Tiros De Esquina Menos de 10.5", cat: "córners", dir: "under", line: 10.5 },
+    { id: "t", texto: "Tarjetas Más de 3.5", cat: "tarjetas", dir: "over", line: 3.5 },
+  ];
+  const fin = (perd) =>
+    V.detectar({ alin: true }, d, { home: "Al Riyadh", away: "Al Hilal", lineas, perd }, {}).eventos.find(
+      (e) => e.tipo === "oficial",
+    );
+  const a = fin([
+    {
+      cid: "per|A",
+      nombre: "XM56S",
+      ids: ["g", "u"],
+      otros: [
+        { id: "o1", e: "pend", ids: [] },
+        { id: "o2", e: "pend", ids: [] },
+        { id: "o3", e: "won", ids: [] },
+      ],
+    },
+  ]);
+  check(
+    "ganado: título con los rivales y «Completo ✅ · Pendiente 2 partidos»",
+    a?.titulo === "RIY 0-4 HIL" && a.texto === "Completo ✅ · Pendiente 2 partidos",
+    JSON.stringify(a),
+  );
+  const b = fin([
+    { cid: "per|A", nombre: "XM56S", ids: ["g", "c"], otros: [{ id: "o1", e: "lost", ids: [] }] },
+  ]);
+  check(
+    "perdido: «Incompleto ❌ · 2 partidos perdidos» (este y otro del mismo cupón)",
+    b?.texto === "Incompleto ❌ · 2 partidos perdidos",
+    JSON.stringify(b),
+  );
+  const c = fin([
+    { cid: "per|A", nombre: "XM56S", ids: ["g"], otros: [] },
+    { cid: "per|B", nombre: "Cupón 21/12", ids: ["c"], otros: [{ id: "o1", e: "pend", ids: [] }] },
+  ]);
+  check(
+    "en dos cupones: una línea por cupón",
+    c?.texto ===
+      "Cupón XM56S: Completo ✅ · Sin partidos pendientes\nCupón 21/12: Incompleto ❌ · 1 partido perdido",
+    JSON.stringify(c),
+  );
+  const s = fin([{ cid: "per|A", nombre: "XM56S", ids: ["t"], otros: [{ id: "o1", e: "pend", ids: [] }] }]);
+  check(
+    "sin el dato en ESPN (tarjetas) no se inventa: «Por confirmar ⏳»",
+    /^Por confirmar ⏳ · Pendiente 1 partido$/.test(s?.texto || ""),
+    JSON.stringify(s),
+  );
+  const v = V.detectar(
+    { alin: true },
+    d,
+    {
+      home: "Al Riyadh",
+      away: "Al Hilal",
+      lineas,
+      perd: [{ cid: "per|A", nombre: "X", ids: ["g"], otros: [{ id: "o1", e: "pend", ids: ["k"] }] }],
+    },
+    {},
+    { otroEstado: (o) => (o.id === "o1" ? "won" : null) },
+  ).eventos.find((e) => e.tipo === "oficial");
+  check(
+    "los otros partidos se ven con lo último de ESPN (el pendiente ya se ganó en vivo)",
+    v?.texto === "Completo ✅ · Sin partidos pendientes",
+    JSON.stringify(v),
+  );
+  const lp = V.limpiarPartido({
+    id: "x",
+    kickoff: new Date().toISOString(),
+    home: "Al Riyadh",
+    away: "Al Hilal",
+    date: "2026-12-21",
+    lineas: [lineas[0]],
+    perd: [
+      { cid: "per|A", nombre: "X", ids: ["g"], otros: [{ id: "o1", e: "raro", ids: ["k"] }] },
+      { cid: "per|B", nombre: "Y", ids: [], e: "won", otros: [] },
+      { cid: "per|C", nombre: "Z", ids: [], otros: [] },
+    ],
+  });
+  check(
+    "el servidor limpia lo que manda la app (estado raro → pendiente; sin mercados solo con su estado)",
+    lp?.perd?.length === 2 && lp.perd[0].otros[0].e === "pend" && lp.perd[1].e === "won",
+    JSON.stringify(lp?.perd),
+  );
 }
 
 section("105. V124 · Avisos más cortos (siglas en la app, «Córners Más de 5.5», cambios que ya no importan)");

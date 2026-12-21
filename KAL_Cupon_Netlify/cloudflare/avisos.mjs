@@ -504,6 +504,14 @@ export async function enviarAvisos(
               store,
               fetchImpl,
               ahora: now,
+              // V125 · Cómo va otro partido del mismo cupón con lo que ya se vio en ESPN (si no, lo que dijo la app).
+              otroEstado: (o) => {
+                const lin = (rec.matches || []).find((x) => x.id === o.id)?.vivoEstado?.lin;
+                if (!lin || !o.ids?.length) return null;
+                if (o.ids.some((id) => lin[id] === "pasada")) return "lost";
+                if (o.e === "pend" && o.ids.every((id) => lin[id] === "ok")) return "won";
+                return null;
+              },
             },
           );
         } catch {
