@@ -1436,3 +1436,9 @@ VERSIÓN 127 — GOOGLE PARA ESCUDOS Y LIGAS (site/js/07-logos-jugadores.js)
 - googleImgLink(q, attr, title): enlace a Google Imágenes (solo un enlace; sin API ni cuota).
   teamGoogleLink (data-team-google, «<club> escudo») en teamCard y en el panel de «Buscar escudo»;
   leagueGoogleLink (data-league-google, «<liga> <país> logo») en leagueCard y cuando no hay coincidencias.
+
+VERSIÓN 128 — JUGADOR FUERA = MERCADO PERDIDO (servidor/vivo.mjs)
+- salioDe(d, l): roja del jugador, o cambio en que sale (si no es «incl. suplente»). Para líneas de jugador «Más de»
+  aún no alcanzadas: 3 min después de la salida (o descanso/final), si ESPN da su número y no pasó la línea →
+  nuevo.lin = «pasada», «❌ Línea perdida · expulsado/sustituido en el N'» (mercado/resultado lost: la app lo marca)
+  y «Cupón X Perdido ❌» (una vez por cupón). Sin «🎯 Falta 1» para jugadores fuera.

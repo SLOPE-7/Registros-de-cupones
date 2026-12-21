@@ -241,6 +241,13 @@ export function resumenFinal(d, p, nuevo, otroEstado) {
   if (!filas.length) return "";
   return filas.length === 1 ? filas[0].t : filas.map((f) => `${cupon(f.nombre)}: ${f.t}`).join("\n");
 }
+// V128 · ¿El jugador de la línea salió del partido? (roja, o cambio si no es «incl. suplente»)
+function salioDe(d, l) {
+  const roja = (d.eventos || []).find((e) => e.t === "roja" && mismoJugador(l.jugador, e.jugador));
+  if (roja) return { ev: roja, roja: true };
+  const sale = (d.eventos || []).find((e) => e.t === "cambio" && mismoJugador(l.jugador, e.sale));
+  return sale && !/suplente/i.test(l.texto) ? { ev: sale, roja: false } : null;
+}
 export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
   // V119 · El marcador de ESPN a veces llega después que el gol en la lista: se usa el mayor de los dos para todo
   // (líneas, «a punto», títulos).
@@ -288,6 +295,7 @@ export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
   // cuenta una vez en los resúmenes y avisa una sola vez «a punto».
   const igual = (l) => [l.cat, l.lado || "", l.jugador || "", l.dir, l.line].join("|");
   const jugando = d.estado === "in" || d.final;
+  const fuera = (l) => (l.jugador ? salioDe(d, l) : null);
   const unicas = () => {
     const u = new Map();
     for (const l of p.lineas || []) if (!u.has(igual(l))) u.set(igual(l), l);
@@ -389,6 +397,8 @@ export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
         continue;
       const v = valorLinea(d, l);
       if (v == null || !(v <= l.line && v + 1 > l.line)) continue;
+      // V128 · Si el jugador ya no está en la cancha (expulsado o sustituido), no hay «falta 1».
+      if (l.jugador && fuera(l)) continue;
       nuevo.punto.push(l.id);
       // Las copias del mismo mercado (otros cupones) quedan avisadas con este.
       const gemelas = (p.lineas || []).filter((x) => x.id !== l.id && igual(x) === igual(l));
@@ -426,6 +436,41 @@ export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
         }
       }
     }
+  // V128 · Jugador expulsado o sustituido sin haber llegado a su «Más de» (remates, a puerta, goles, faltas…):
+  // ya no puede sumar → el mercado se pierde (y el cupón). «Incl. suplente» sigue con el que entra (solo si es
+  // cambio; con roja no entra nadie). Se espera 3 minutos desde la salida (o el final) para que ESPN cuente lo último.
+  if (jugando) {
+    const cur = minuto(d.detalle),
+      descanso = /^(HT|Half ?time|Descanso|Medio tiempo)/i.test(String(d.detalle || ""));
+    for (const l of p.lineas || []) {
+      if (!l.jugador || l.dir !== "over" || nuevo.lin[l.id]) continue;
+      const f = fuera(l);
+      if (!f) continue;
+      const { ev, roja } = f;
+      const m = minuto(ev.min);
+      if (!d.final && !descanso && !(m && cur && cur - m >= 3)) continue;
+      const v = valorLinea(d, l);
+      if (v == null || v > l.line) continue;
+      nuevo.lin[l.id] = "pasada";
+      const sep = l.texto.includes(":") ? " · " : ": ";
+      avisar(
+        "linea",
+        "❌ Línea perdida",
+        `${mercadoCorto(l)}${sep}${roja ? "expulsado" : "sustituido"}${ev.min ? " en el " + ev.min : ""} con ${unidad(l.cat, v)} · ${ab}`,
+        { mercado: l.id, resultado: "lost", valor: v },
+      );
+      for (const c of p.perd || []) {
+        if (!c.ids.includes(l.id) || nuevo.perd.includes(c.cid)) continue;
+        nuevo.perd.push(c.cid);
+        avisar(
+          "perdido",
+          `${cupon(c.nombre)} Perdido ❌`,
+          c.apuesta ? `📉 Pérdida neta -${lempiras(c.apuesta)}` : `📉 ${l.texto} · ${ab}`,
+          { clave: c.cid },
+        );
+      }
+    }
+  }
   // V126 · Mercados de resultado (1X2, doble oportunidad…): al final, con su tabla y el marcador. Sin aviso propio
   // (lo dice el aviso del final), pero si era de un cupón abierto y se perdió, llega «Cupón X Perdido ❌».
   if (d.final)

@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "127";
+const APP_VERSION = "128";
 const NOVEDADES = [
+  {
+    v: "128",
+    titulo: "🟥 Jugador expulsado o sustituido = mercado perdido",
+    items: [
+      "Si al jugador de tu mercado de remates (o a puerta, goles, faltas…) lo expulsan o lo sustituyen sin haber llegado a la línea, ese mercado se marca perdido y el cupón también: «❌ Línea perdida · expulsado en el 40' con 1 remate» y «Cupón X Perdido ❌».",
+      "Si ya había hecho los remates, no se toca. Con «Incl. suplente» un cambio no lo pierde (cuenta el que entra).",
+      "Se esperan 3 minutos tras la salida para que ESPN cuente lo último. Tampoco llega «🎯 Falta 1» de un jugador que ya salió.",
+    ],
+  },
   {
     v: "127",
     titulo: "🔎 Google para escudos, ligas y copas",

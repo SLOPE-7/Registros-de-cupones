@@ -741,7 +741,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "127");
+        localStorage.setItem("kal_version_vista", "128");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17101,6 +17101,94 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
+}
+
+section("109. V128 · Jugador expulsado o sustituido sin sus remates → mercado y cupón perdidos");
+{
+  const V = await import(path.join(ROOT, "servidor/vivo.mjs"));
+  const p = {
+    home: "Alavés",
+    away: "Elche",
+    lineas: [
+      {
+        id: "a",
+        texto: "Toni Martinez: Más de 1.5",
+        cat: "remates",
+        jugador: "Toni Martinez",
+        dir: "over",
+        line: 1.5,
+      },
+      { id: "b", texto: "Fer Nino: Más de 0.5", cat: "remates", jugador: "Fer Nino", dir: "over", line: 0.5 },
+      {
+        id: "c",
+        texto: "Remates (Lucas Boyé) - Incl. suplente: Más de 0.5",
+        cat: "remates",
+        jugador: "Lucas Boyé",
+        dir: "over",
+        line: 0.5,
+      },
+      {
+        id: "d",
+        texto: "Kike García: Más de 0.5",
+        cat: "remates",
+        jugador: "Kike García",
+        dir: "over",
+        line: 0.5,
+      },
+    ],
+    perd: [{ cid: "per|A", nombre: "XM56S", ids: ["a", "b", "c", "d"], apuesta: 50 }],
+  };
+  const d = (det, eventos) => ({
+    estado: "in",
+    final: false,
+    detalle: det,
+    local: { goles: 0 },
+    visitante: { goles: 0 },
+    banco: [],
+    jugadores: [
+      { nombre: "Toni Martinez", lado: "home", tiros: 1 },
+      { nombre: "Fer Nino", lado: "away", tiros: 0 },
+      { nombre: "Lucas Boyé", lado: "away", tiros: 0 },
+      { nombre: "Kike García", lado: "home", tiros: 1 },
+    ],
+    eventos,
+  });
+  const roja = { t: "roja", min: "40'", lado: "home", jugador: "Toni Martinez" };
+  let r = V.detectar({ alin: true }, d("41'", [roja]), p, {});
+  check(
+    "recién expulsado: espera unos minutos (ESPN puede ir atrás) y no da «falta 1»",
+    !r.eventos.some((e) => (e.tipo === "linea" && e.mercado === "a") || e.tipo === "punto"),
+    JSON.stringify(r.eventos),
+  );
+  r = V.detectar(r.nuevo, d("44'", [roja]), p, {});
+  const l1 = r.eventos.find((e) => e.tipo === "linea");
+  check(
+    "expulsado con 1 remate en «Más de 1.5» → «❌ Línea perdida · expulsado en el 40'» y la app lo marca perdido",
+    l1?.titulo === "❌ Línea perdida" &&
+      /Toni Martinez: Más de 1\.5 · expulsado en el 40' con 1 remate/.test(l1.texto) &&
+      l1.mercado === "a" &&
+      l1.resultado === "lost",
+    JSON.stringify(r.eventos),
+  );
+  check(
+    "…y el cupón queda perdido",
+    r.eventos.some((e) => e.tipo === "perdido" && e.titulo === "Cupón XM56S Perdido ❌"),
+    JSON.stringify(r.eventos),
+  );
+  const cambios = [
+    roja,
+    { t: "cambio", min: "60'", lado: "away", jugador: "X", sale: "Fer Nino" },
+    { t: "cambio", min: "60'", lado: "away", jugador: "Y", sale: "Lucas Boyé" },
+    { t: "cambio", min: "60'", lado: "home", jugador: "Z", sale: "Kike García" },
+  ];
+  r = V.detectar(r.nuevo, d("64'", cambios), p, {});
+  const lin = r.eventos.filter((e) => e.tipo === "linea");
+  check(
+    "sustituido sin remates → perdido; «incl. suplente» sigue (cuenta el que entra); con el remate ya hecho no se toca",
+    lin.length === 1 && /Fer Nino: Más de 0\.5 · sustituido en el 60' con 0 remates/.test(lin[0].texto),
+    JSON.stringify(r.eventos),
+  );
+  check("el cupón no se avisa perdido dos veces", !r.eventos.some((e) => e.tipo === "perdido"));
 }
 
 section("108. V127 · 🔎 Google también para escudos de clubes y logos de ligas y copas");
