@@ -1466,3 +1466,8 @@ VERSIÓN 132 — REDISEÑO (site/css/25-rediseno.css)
 VERSIÓN 133 — PANTALLAS SEGÚN EL DISEÑO (css/25-rediseno.css, js/82 y js/83)
 - Se revierte quitando esos dos scripts y el bloque V133 del CSS. No cambia datos ni reglas de liquidación.
 - «Más detalles» del Resumen recuerda si lo dejaste abierto (kal_rd_mas).
+
+VERSIÓN 134 — DISEÑO MEDIDA POR MEDIDA (css/25-rediseno.css reescrito, js/83, img/estadio*.webp y banner.webp)
+- Medidas tomadas de las imágenes del usuario (--u = 1 px de 852). No cambia datos ni reglas de liquidación.
+- Ficha: menú ⋮ con todas las pestañas, marcador resumido antes del partido (kal_rd_marcador), filas 1X2 y
+  Más/Menos (la cuota solo en lo apostado), sub-pestañas de Alineaciones, «Final» en la cabecera.

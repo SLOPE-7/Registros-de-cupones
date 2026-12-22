@@ -111,15 +111,15 @@ function rdTablero(f, k, d) {
   const mejores = bestMarkets(md, f.home, f.away).slice(0, 3);
   return (
     rdEquipos(f, k, d) +
-    '<section class="rd-card rd-ancha">' +
+    '<section class="rd-card rd-n11">' +
     rdCabeza("📊 Probabilidad 1X2") +
     '<div class="rd-tres">' +
     caja("1", "1", f.home) +
     caja("X", "X", "Empate") +
     caja("2", "2", f.away) +
     "</div></section>" +
-    '<section class="rd-card rd-angosta">' +
-    rdCabeza("🧠 Pronóstico") +
+    '<section class="rd-card rd-n9">' +
+    rdCabeza("🧠 Pronóstico del modelo") +
     '<div class="rd-pron"><b>' +
     esc(gana) +
     '</b><span class="rd-pill">' +

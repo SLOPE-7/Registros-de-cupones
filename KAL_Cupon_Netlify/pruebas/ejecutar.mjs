@@ -740,10 +740,11 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       if (!localStorage.getItem("kal_ajustes_abiertos")) localStorage.setItem("kal_ajustes_abiertos", "*");
       // V133: en Resumen, «Más detalles» abierto para que las pruebas lean todo.
       if (!localStorage.getItem("kal_rd_mas")) localStorage.setItem("kal_rd_mas", "1");
+      if (!localStorage.getItem("kal_rd_marcador")) localStorage.setItem("kal_rd_marcador", "1");
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "133");
+        localStorage.setItem("kal_version_vista", "134");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17102,6 +17103,65 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
   });
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("114. V134 · Diseño medida por medida");
+{
+  const { ctx, page } = await open({
+    coupons: [
+      {
+        id: "v134",
+        name: "V134",
+        stake: "10",
+        createdAt: new Date().toISOString(),
+        fixtures: [
+          {
+            home: "Uno FC",
+            away: "Dos FC",
+            date: "26/12",
+            time: "15:00",
+            markets: [{ market: "Total de goles", pick: "Más de 1.5", odd: "1.40", settlement: "pending" }],
+          },
+        ],
+      },
+    ],
+  });
+  const antes = await page.evaluate(() => JSON.stringify(db.coupons[0].fixtures[0].markets));
+  await page.evaluate(() => localStorage.setItem("kal_rd_marcador", "0"));
+  await page.evaluate(() => openMatchDetails({ couponId: "v134", fixtureIndex: 0 }));
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.querySelector('[data-match-tab="markets"]').click());
+  await page.waitForTimeout(400);
+  const m = await page.evaluate(() => ({
+    opciones: [...document.querySelectorAll("#matchModalContent .rd-op > span")].map((s) => s.textContent),
+    cerrado: document.querySelector("#matchModalContent .stats-list")?.offsetParent === null,
+    menu: document.querySelectorAll("#matchModalContent .rd-menu [data-rd-ir]").length,
+    pestanas: document.querySelectorAll("#matchModalContent .match-tab").length,
+  }));
+  check(
+    "V134 · «Más de / Menos de» con la cuota solo en lo apostado",
+    m.opciones.join("|") === "Más de 1.51.40|Menos de 1.5–",
+    JSON.stringify(m),
+  );
+  check(
+    "V134 · marcador resumido antes del partido y menú con todas las pestañas",
+    m.cerrado && m.menu === m.pestanas,
+    JSON.stringify(m),
+  );
+  await page.click("#matchModalContent .rd-mk-ver");
+  await page.waitForTimeout(200);
+  check(
+    "V134 · al tocar el marcador se puede anotar",
+    await page.evaluate(
+      () => !!document.querySelector("#matchModalContent .stats-list .sl-btn")?.offsetParent,
+    ),
+  );
+  check(
+    "V134 · el diseño no cambia los registros",
+    (await page.evaluate(() => JSON.stringify(db.coupons[0].fixtures[0].markets))) === antes,
+  );
+  check("sin errores", page.errors.length === 0, page.errors.join(" | "));
   await ctx.close();
 }
 

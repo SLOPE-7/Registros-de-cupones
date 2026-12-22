@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "133";
+const APP_VERSION = "134";
 const NOVEDADES = [
+  {
+    v: "134",
+    titulo: "🏟️ Ahora sí, como tus imágenes",
+    items: [
+      "Ficha rehecha medida por medida: cabecera de estadio, 4 pestañas y menú ⋮ con todas las demás.",
+      "Mercados con filas Más/Menos y 1·X·2, y marcador resumido (tócalo para anotar).",
+      "Alineaciones con sub-pestañas; partido terminado con marcador grande y «Final».",
+      "Agenda y «Cargar cupón» con el diseño de tus capturas.",
+    ],
+  },
   {
     v: "133",
     titulo: "🏟️ Pantallas nuevas según tu diseño",
