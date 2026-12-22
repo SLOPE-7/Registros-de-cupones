@@ -743,7 +743,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "132");
+        localStorage.setItem("kal_version_vista", "133");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17102,6 +17102,66 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
   });
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("113. V133 · Pantallas según el diseño del usuario");
+{
+  const { ctx, page } = await open({
+    coupons: [
+      {
+        id: "v133",
+        name: "V133",
+        stake: "10",
+        createdAt: new Date().toISOString(),
+        fixtures: [
+          {
+            home: "Uno FC",
+            away: "Dos FC",
+            date: "26/12",
+            time: "15:00",
+            markets: [{ market: "Total de goles", pick: "Más de 1.5", odd: "1.40", settlement: "pending" }],
+          },
+        ],
+      },
+    ],
+  });
+  const antes = await page.evaluate(() => JSON.stringify(db.coupons[0].fixtures[0].markets));
+  await page.evaluate(() => openMatchDetails({ couponId: "v133", fixtureIndex: 0 }));
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.querySelector('[data-match-tab="markets"]').click());
+  await page.waitForTimeout(300);
+  const barra = await page.evaluate(() => ({
+    acciones: document.querySelectorAll("#matchModalContent .rd-acciones button").length,
+    campana: document.querySelectorAll("#matchModalContent .rd-campana").length,
+  }));
+  check(
+    "V133 · la ficha tiene campana y la barra de dos acciones, una sola vez",
+    barra.acciones === 2 && barra.campana === 1,
+    JSON.stringify(barra),
+  );
+  await page.evaluate(() => document.querySelector("[data-rd-analisis]").click());
+  await page.waitForTimeout(300);
+  check(
+    "V133 · «Ver análisis» abre el Resumen",
+    (await page.evaluate(
+      () => document.querySelector("#matchModalContent .match-modal-markets").dataset.tab,
+    )) === "datos",
+  );
+  await page.evaluate(() => document.querySelector("[data-rd-agregar]").click());
+  await page.waitForTimeout(300);
+  const nuevo = await page.evaluate(() => ({
+    vista: document.querySelector("#view-new").classList.contains("active"),
+    pasos: document.querySelectorAll("#view-new .rd-paso").length,
+    mercados: JSON.stringify(db.coupons[0].fixtures[0].markets),
+  }));
+  check(
+    "V133 · «Agregar mercado» lleva a Cargar cupón con pasos numerados",
+    nuevo.vista && nuevo.pasos === 2,
+    JSON.stringify(nuevo),
+  );
+  check("V133 · nada de esto cambia los registros", nuevo.mercados === antes, nuevo.mercados);
+  check("sin errores", page.errors.length === 0, page.errors.join(" | "));
   await ctx.close();
 }
 

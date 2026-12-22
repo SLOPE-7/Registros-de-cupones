@@ -1462,3 +1462,7 @@ VERSIÓN 131 — MERCADOS COMBINADOS (site/js/30-partido-en-vivo.js, comboSpec)
 VERSIÓN 132 — REDISEÑO (site/css/25-rediseno.css)
 - Solo estilo (quitar el <link> y la línea de sw.js lo revierte). Además: modelProbForMarket ya no calcula los
   combinados salvo «Más de 1.5 o Sí»; el segundo modelo va plegado si el Modelo KAL calculó.
+
+VERSIÓN 133 — PANTALLAS SEGÚN EL DISEÑO (css/25-rediseno.css, js/82 y js/83)
+- Se revierte quitando esos dos scripts y el bloque V133 del CSS. No cambia datos ni reglas de liquidación.
+- «Más detalles» del Resumen recuerda si lo dejaste abierto (kal_rd_mas).

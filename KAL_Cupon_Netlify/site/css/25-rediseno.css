@@ -637,3 +637,422 @@
   display: block;
   flex: 1;
 }
+
+/* ===== V133 · Ficha: campana, Mercados, Apostado y barra de acciones. ===== */
+#matchModalContent .rd-campana {
+  position: absolute;
+  z-index: 3;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  right: 60px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(8, 16, 20, 0.6);
+  font-size: 17px;
+}
+#matchModalContent .match-tabs .match-tab.active {
+  background: linear-gradient(180deg, #2bf59a, #12cf74) !important;
+  color: #032012 !important;
+  border-color: #7dffc0 !important;
+  box-shadow: 0 0 18px rgba(34, 245, 140, 0.55);
+}
+#matchModalContent .match-modal-markets[data-tab="markets"] > .match-market-heading h2 {
+  font-size: 0;
+}
+#matchModalContent .match-modal-markets[data-tab="markets"] > .match-market-heading h2::after {
+  content: "Mercados principales";
+  font-size: 18px;
+  padding-left: 10px;
+  border-left: 5px solid #22f58c;
+}
+#matchModalContent .mkr {
+  border-radius: 16px;
+  padding-block: 12px;
+}
+#matchModalContent .mkr.is-pend {
+  border: 1px solid rgba(160, 220, 205, 0.22);
+  border-left: 5px solid #22f58c;
+  background: linear-gradient(180deg, #131d21, #0c1416);
+}
+#matchModalContent .mkr-ic {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  background: rgba(255, 255, 255, 0.07);
+}
+#matchModalContent .mkr-name b {
+  font-size: 16px;
+}
+#matchModalContent .mkr-odd {
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 12px;
+  background: #ffc62b !important;
+  color: #201600 !important;
+  font-size: 15px;
+  font-weight: 900;
+}
+#matchModalContent .ml-sec {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+#matchModalContent .live-board,
+#matchModalContent .stats-list.live-board {
+  border: 1px solid rgba(34, 245, 140, 0.4);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #0f1e1c, #0a1214);
+}
+#matchModalContent .rd-acciones {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 2px calc(env(safe-area-inset-bottom, 0px) + 6px);
+  background: linear-gradient(180deg, transparent, #0a1114 30%);
+}
+#matchModalContent .rd-acciones .btn {
+  min-height: 46px;
+  border-radius: 99px;
+  font-weight: 800;
+}
+#matchModalContent .rd-acciones [data-rd-agregar] {
+  border: 1.5px solid #22f58c;
+  background: #0a1716;
+}
+#matchModalContent .rd-acciones [data-rd-analisis] {
+  background: linear-gradient(180deg, #2bf59a, #12cf74);
+  color: #032012;
+  box-shadow: 0 0 18px rgba(34, 245, 140, 0.45);
+}
+
+/* ===== V133 · Alineaciones: las dos canchas lado a lado y los suplentes en dos columnas. ===== */
+#matchModalContent .xi-wrap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  align-content: start;
+}
+#matchModalContent .xi-wrap > * {
+  grid-column: 1 / -1;
+  order: 9;
+  min-width: 0;
+}
+#matchModalContent .xi-wrap > .xi-titulo,
+#matchModalContent .xi-wrap > .xi-aviso,
+#matchModalContent .xi-wrap > .xi-tus {
+  order: 0;
+}
+#matchModalContent .xi-wrap > .xi-cab {
+  grid-column: auto;
+  order: 1;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 7px 6px;
+  font-size: 12px;
+}
+#matchModalContent .xi-wrap > .xi-cancha {
+  display: contents;
+}
+#matchModalContent .xi-cancha > .xi-centro {
+  display: none;
+}
+#matchModalContent .xi-cancha > .xi-mitad {
+  order: 2;
+  min-width: 0;
+  justify-content: space-between;
+  min-height: 390px;
+  padding: 10px 1px;
+  border-radius: 14px;
+  background: repeating-linear-gradient(180deg, #1f7a3a 0 44px, #1b6e34 44px 88px);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+#matchModalContent .xi-cancha > .xi-arriba {
+  flex-direction: column-reverse;
+}
+#matchModalContent .xi-cancha .xi-foto {
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+}
+#matchModalContent .xi-cancha .xi-nom {
+  font-size: 8.5px;
+  overflow-wrap: anywhere;
+}
+#matchModalContent .xi-cancha [data-xi-foto] {
+  transform: scale(0.7);
+}
+#matchModalContent .xi-wrap > .xi-ayuda {
+  order: 3;
+}
+#matchModalContent .xi-wrap > .xi-pie:has(.xi-banco) {
+  grid-column: auto;
+  order: 4;
+  font-size: 12px;
+}
+#matchModalContent .xi-wrap > .xi-pie .xi-banco {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* ===== V133 · Agenda: título con estadio, botones de día, cuatro cuadros y tarjetas como el diseño. ===== */
+#view-calendar .ph h2 {
+  font-size: 22px;
+  text-transform: none;
+}
+#view-calendar .ph h2::before {
+  content: "📅 ";
+}
+#view-calendar .ph > div:first-child {
+  width: 100%;
+  padding: 14px 12px;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 88% 0, rgba(200, 255, 235, 0.45), transparent 45%),
+    linear-gradient(180deg, #0d1a20, #0b3a24);
+}
+#view-calendar .agenda-tools .chips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+#view-calendar .agenda-tools .chip {
+  min-height: 42px;
+  padding: 4px 2px;
+  border-radius: 12px;
+  font-weight: 800;
+}
+#view-calendar .agenda-tools .chip.active,
+#view-calendar .agenda-tools .chip[aria-pressed="true"] {
+  background: linear-gradient(180deg, #2bf59a, #12cf74);
+  color: #032012;
+  box-shadow: 0 0 16px rgba(34, 245, 140, 0.55);
+}
+#view-calendar .stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+}
+#view-calendar .stats .stat {
+  padding: 10px 2px;
+  text-align: center;
+  border-radius: 14px;
+  border: 1px solid var(--c);
+  background: color-mix(in srgb, var(--c) 14%, #0b1315);
+}
+#view-calendar .stats .stat:nth-child(1) { --c: #2f9bff; }
+#view-calendar .stats .stat:nth-child(2) { --c: #f5c518; }
+#view-calendar .stats .stat:nth-child(3) { --c: #22d37a; }
+#view-calendar .stats .stat:nth-child(4) { --c: #7b8a90; }
+#view-calendar .stats .stat::before {
+  display: block;
+  color: var(--c);
+  font-size: 18px;
+}
+#view-calendar .stats .stat:nth-child(1)::before { content: "▶"; }
+#view-calendar .stats .stat:nth-child(2)::before { content: "◷"; }
+#view-calendar .stats .stat:nth-child(3)::before { content: "✔"; }
+#view-calendar .stats .stat:nth-child(4)::before { content: "✖"; }
+#view-calendar .stats .stat strong {
+  display: block;
+  font-size: 24px;
+}
+#view-calendar .stats .stat span {
+  font-size: 10.5px;
+}
+#agendaList button.agenda-match {
+  display: grid !important;
+  grid-template-columns: 40px minmax(0, 1fr) 76px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px 6px;
+  padding: 10px 10px;
+  border-radius: 18px;
+  border: 1px solid #1f8a5a;
+  border-left: 5px solid #22f58c;
+  background: linear-gradient(180deg, #13221f, #0a1214);
+  box-shadow: 0 0 14px rgba(34, 245, 140, 0.16);
+}
+#agendaList button.agenda-match:not(.is-done) {
+  border-color: #2c6fb5;
+  border-left-color: #2f9bff;
+}
+#agendaList .agenda-match > .agenda-teams,
+#agendaList .agenda-match > .agenda-match-info,
+#agendaList .agenda-match > .agenda-final {
+  display: contents;
+}
+#agendaList .agenda-match > .agenda-chevron {
+  display: none;
+}
+/* Arriba: liga y estado. */
+#agendaList .agenda-match-info > img,
+#agendaList .agenda-match-info > .team-crest,
+#agendaList .agenda-match-info > .team-fallback {
+  grid-area: 1 / 1;
+  justify-self: center;
+  width: 26px !important;
+  height: 26px !important;
+}
+#agendaList .agenda-match-info > .agenda-comp {
+  grid-area: 1 / 2 / 2 / 4;
+  text-align: left;
+  font-size: 12.5px;
+}
+#agendaList .agenda-match-info > .done-tag,
+#agendaList .agenda-match-info > .live-dot,
+#agendaList .agenda-match-info > .agenda-count {
+  grid-area: 1 / 4 / 2 / 6;
+  justify-self: end;
+  position: static;
+  padding: 3px 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+#agendaList .agenda-match-info > .done-tag { color: #22f58c; }
+#agendaList .agenda-match-info > .done-tag::before { content: "✓ "; }
+#agendaList .agenda-match-info > .agenda-count { color: #6fc0ff; }
+/* En medio: escudos, nombres y marcador. */
+#agendaList .agenda-teams > :first-child {
+  grid-area: 2 / 1;
+}
+#agendaList .agenda-teams > :last-child {
+  grid-area: 2 / 5;
+}
+#agendaList .agenda-teams > :first-child,
+#agendaList .agenda-teams > :last-child {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+  background-color: #f4f7f6;
+  color: #0b1315;
+}
+#agendaList .agenda-teams > .team-side {
+  grid-row: 2;
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: normal;
+}
+#agendaList .agenda-teams > .team-side.home { grid-column: 2; text-align: left; }
+#agendaList .agenda-teams > .team-side.away { grid-column: 4; text-align: right; }
+#agendaList .agenda-teams > .agenda-vs,
+#agendaList .agenda-final > b {
+  grid-area: 2 / 3;
+  justify-self: stretch;
+  text-align: center;
+  padding: 7px 2px;
+  border: 1.5px solid #22f58c;
+  border-radius: 12px;
+  font-size: 19px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+#agendaList .agenda-match:has(.agenda-final) .agenda-vs {
+  display: none;
+}
+/* Abajo: hora, datos y fuente. */
+#agendaList .agenda-match-info > b {
+  grid-area: 3 / 1 / 4 / 3;
+  font-size: 13px;
+}
+#agendaList .agenda-final > small {
+  grid-area: 3 / 2 / 4 / 5;
+  justify-self: center;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#agendaList .agenda-final > em {
+  grid-area: 3 / 5;
+  justify-self: end;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: #10508a;
+  color: #fff;
+  font: 800 9.5px/1.4 system-ui;
+  white-space: nowrap;
+}
+#agendaList .agenda-match > .pg-chips {
+  grid-column: 1 / -1;
+}
+
+/* ===== V133 · Cargar cupón: título con estadio, pasos numerados y botón grande. ===== */
+#view-new .grid::before {
+  content: "📋  Cargar Cupón";
+  grid-column: 1 / -1;
+  padding: 22px 14px;
+  border-radius: 16px;
+  font-size: 24px;
+  font-weight: 900;
+  background:
+    radial-gradient(ellipse at 88% 0, rgba(200, 255, 235, 0.45), transparent 45%),
+    linear-gradient(180deg, #0d1a20, #0b3a24);
+  color: #fff;
+}
+#view-new .rd-paso {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 4px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #2bf59a, #12cf74);
+  color: #032012;
+  font-style: normal;
+  font-weight: 900;
+}
+#view-new #raw {
+  min-height: 130px;
+  border: 2px solid #22f58c;
+  border-radius: 16px;
+}
+#view-new #readBtn {
+  width: 100%;
+  min-height: 56px;
+  border-radius: 99px;
+  font-size: 17px;
+  font-weight: 900;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #2bf59a, #12cf74);
+  color: #032012;
+  box-shadow: 0 0 20px rgba(34, 245, 140, 0.45);
+}
+#view-new #preview + #riskBox ~ .notice {
+  border: 1px solid #b58a1b;
+  background: rgba(181, 138, 27, 0.14);
+  color: #ffe08a;
+}
+#matchModalContent .match-modal-markets[data-tab="markets"] > .match-market-heading h2 {
+  font-size: 0 !important;
+}
+#matchModalContent .xi-cancha::before,
+#matchModalContent .xi-cancha::after {
+  display: none;
+}
+#matchModalContent .xi-wrap > .xi-cab b {
+  flex: 1 1 60%;
+  white-space: normal;
+  overflow: visible;
+}
+#view-calendar .ph h2::before {
+  position: static;
+  width: auto;
+  height: auto;
+  background: none;
+  margin: 0 6px 0 0;
+  transform: none;
+}
+#agendaList .agenda-match-info > .agenda-comp {
+  max-width: none;
+  justify-self: start;
+  white-space: nowrap;
+}

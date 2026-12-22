@@ -252,8 +252,18 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "132";
+const APP_VERSION = "133";
 const NOVEDADES = [
+  {
+    v: "133",
+    titulo: "🏟️ Pantallas nuevas según tu diseño",
+    items: [
+      "Ficha: barra «KAL FÚTBOL PRO» con campana, escudos grandes y barra «Agregar mercado / Ver análisis».",
+      "Resumen como tablero; lo demás queda en «Más detalles».",
+      "Alineaciones con las dos canchas lado a lado.",
+      "Agenda con tarjetas nuevas y marcador al centro; «Cargar cupón» con pasos numerados.",
+    ],
+  },
   {
     v: "132",
     titulo: "🎨 Rediseño de la ficha y la Agenda",
