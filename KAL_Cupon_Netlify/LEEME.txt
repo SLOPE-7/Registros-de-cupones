@@ -1458,3 +1458,7 @@ VERSIÓN 130 — SUPL EXPLÍCITO (servidor/vivo.mjs, site/js/62-alertas.js)
 VERSIÓN 131 — MERCADOS COMBINADOS (site/js/30-partido-en-vivo.js, comboSpec)
 - «o»: basta una parte; «y»: todas. El servidor los recibe como tabla de resultado (sin cambios).
 - Combinado que no se entiende → sin regla (se marca a mano).
+
+VERSIÓN 132 — REDISEÑO (site/css/25-rediseno.css)
+- Solo estilo (quitar el <link> y la línea de sw.js lo revierte). Además: modelProbForMarket ya no calcula los
+  combinados salvo «Más de 1.5 o Sí»; el segundo modelo va plegado si el Modelo KAL calculó.

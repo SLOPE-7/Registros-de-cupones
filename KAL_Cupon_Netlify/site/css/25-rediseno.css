@@ -216,3 +216,121 @@
   gap: 4px;
   font-size: 11.5px;
 }
+
+/* El segundo modelo, plegado. */
+#matchModalContent .rs-otro > summary {
+  cursor: pointer;
+  padding: 11px 12px;
+  border: 1px solid rgba(160, 220, 205, 0.2);
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 13px;
+}
+#matchModalContent .rs-otro > .rs {
+  margin-top: 8px;
+}
+
+#matchModalContent .fs-row[data-k="paradas"] .fs-mid > span::before { content: "🧤"; }
+
+/* Tus jugadores: tabla con borde y las cuatro columnas iguales. */
+#matchModalContent .fs-players {
+  border: 1.5px solid rgba(34, 245, 140, 0.45);
+  border-radius: 14px;
+  box-shadow: 0 0 14px rgba(34, 245, 140, 0.12);
+}
+#matchModalContent .fs-prow:not(.fs-phead) {
+  border-top: 1px solid rgba(160, 255, 215, 0.12);
+}
+#matchModalContent .fs-prow:not(.fs-phead) .fs-v {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  min-height: 34px;
+  margin: 0;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 800;
+  opacity: 1;
+}
+
+/* Cupones de este partido. */
+#matchModalContent .match-related-coupons > h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 0 10px;
+  padding-left: 9px;
+  border-left: 4px solid #22f58c;
+  font-size: 15px;
+}
+#matchModalContent .match-related-coupons .match-coupon-link {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-areas: "ico nom ir" "ico det ir";
+  column-gap: 10px;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 11px 12px;
+  text-align: left;
+  border: 1px solid rgba(160, 220, 205, 0.18);
+  border-left: 3px solid #22f58c;
+  border-radius: 14px;
+}
+#matchModalContent .match-related-coupons .match-coupon-link::before {
+  content: "📋";
+  grid-area: ico;
+  font-size: 22px;
+  text-align: center;
+}
+#matchModalContent .match-related-coupons .match-coupon-link::after {
+  content: "›";
+  grid-area: ir;
+  font-size: 22px;
+}
+#matchModalContent .match-related-coupons .match-coupon-link b {
+  grid-area: nom;
+}
+#matchModalContent .match-related-coupons .match-coupon-link span {
+  grid-area: det;
+}
+
+/* Agenda: borde con luz (verde terminado, azul por jugar), línea bajo la liga y nada encimado. */
+.agenda-match.agenda-match-link {
+  border: 1px solid rgba(64, 170, 255, 0.45) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 0 14px rgba(64, 170, 255, 0.1);
+}
+.agenda-match.agenda-match-link.is-done,
+.agenda-match.agenda-match-link:has(.agenda-final) {
+  border-color: rgba(34, 245, 140, 0.55) !important;
+  box-shadow: 0 0 14px rgba(34, 245, 140, 0.14);
+}
+.agenda-match.agenda-match-link.is-live {
+  border-color: #ffc62b !important;
+}
+.agenda-match-link::after {
+  content: "";
+  grid-row: 1;
+  grid-column: 1 / -1;
+  align-self: end;
+  height: 1px;
+  margin-bottom: -4px;
+  background: rgba(160, 255, 215, 0.14);
+}
+.agenda-match.agenda-match-link:has(.agenda-final) .agenda-count {
+  grid-area: auto;
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.agenda-match-link:has(.agenda-final > em) .agenda-chevron {
+  display: none;
+}
+.agenda-match.agenda-match-link:has(.agenda-final > em) .agenda-final > em {
+  margin-right: 0;
+}
+.agenda-match.agenda-match-link .team-side {
+  white-space: normal;
+  line-height: 1.15;
+  font-size: 14px;
+}

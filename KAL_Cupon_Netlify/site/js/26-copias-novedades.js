@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "131";
+const APP_VERSION = "132";
 const NOVEDADES = [
+  {
+    v: "132",
+    titulo: "🎨 Rediseño de la ficha y la Agenda",
+    items: [
+      "Cabecera de estadio, pestañas con icono arriba, estadísticas en recuadros, minuto a minuto como línea de tiempo y tarjetas con borde de luz.",
+      "Resumen en dos columnas; el segundo modelo queda plegado en «Otro cálculo».",
+      "Arreglos: texto pegado al borde en Resumen, «N mercados» encimado en la Agenda y la probabilidad de los mercados combinados.",
+    ],
+  },
   {
     v: "131",
     titulo: "🔀 Mercados combinados",

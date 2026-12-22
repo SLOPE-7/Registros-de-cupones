@@ -366,6 +366,9 @@ function renderMatchDataPanel(tab, f, merged) {
         );
     return (
       '<div class="match-related-coupons">' +
+      (ids.size || ids.length
+        ? "<h3>Cupones de este partido<small>" + (ids.size ?? ids.length) + " cupón(es)</small></h3>"
+        : "") +
       ([...ids]
         .map((id) => {
           const c = db.coupons.find((x) => x.id === id);

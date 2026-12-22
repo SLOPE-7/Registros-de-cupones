@@ -741,7 +741,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "131");
+        localStorage.setItem("kal_version_vista", "132");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17099,6 +17099,45 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
     return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".result-card");
   });
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
+  check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("112. V132 · Rediseño de la ficha y probabilidad de los combinados");
+{
+  const { ctx, page } = await open({ coupons: [] });
+  const p = await page.evaluate(() => {
+    const md = {
+      p1: 0.45,
+      px: 0.27,
+      p2: 0.28,
+      over05: 0.9,
+      over15: 0.74,
+      over25: 0.49,
+      over35: 0.27,
+      btts: 0.52,
+    };
+    const f = { home: "Aston Villa", away: "Leeds" };
+    const de = (market, pick) => modelProbForMarket({ market, pick }, f, md, false);
+    return [
+      de("Ambos equipos marcan o Total 1.5", "Más de 1.5 o Sí"),
+      de("Leeds o ambos equipos marcan", "Sí"),
+      de("Ambos equipos marcan", "Sí"),
+    ];
+  });
+  check("«Más de 1.5 o Sí» usa la probabilidad de más de 1.5 goles", p[0] === 0.74, String(p[0]));
+  check("«Equipo o ambos marcan» no muestra la de «ambos marcan»", p[1] === null, String(p[1]));
+  check("«Ambos marcan» sigue igual", p[2] === 0.52, String(p[2]));
+  const b = await page.evaluate(() => {
+    const d = document.createElement("div");
+    d.innerHTML = matchTabButton("datos", "📊 Resumen");
+    return [d.querySelector("i")?.textContent, d.textContent];
+  });
+  check(
+    "la pestaña separa el icono sin cambiar el texto",
+    b[0] === "📊" && b[1] === "📊 Resumen",
+    b.join("|"),
+  );
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
   await ctx.close();
 }

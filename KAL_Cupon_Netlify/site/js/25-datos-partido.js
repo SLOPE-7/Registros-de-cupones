@@ -241,6 +241,11 @@ function renderFormPanel(f, merged) {
     crestV = crestHTML((sw ? f.homeCrest : f.awayCrest) || d.partido.visitante.escudo, V);
   let html = '<div class="rs">';
   if (md) {
+    // V132 · Si el Modelo KAL ya calculó el partido, este segundo cálculo queda plegado (antes salían los dos
+    // abiertos y a veces daban ganadores distintos).
+    const hayKm = typeof kmFicha !== "undefined" && !!kmFicha[fixtureKey(f)]?.pr;
+    if (hayKm)
+      html += '<details class="rs-otro"><summary>Otro cálculo (tabla y forma)</summary><div class="rs">';
     const top = [
       [md.p1, L + " gana"],
       [md.px, "Empate"],
@@ -346,6 +351,7 @@ function renderFormPanel(f, merged) {
         '<section class="rs-card"><h3>🎯 Tus mercados frente al modelo</h3><ul class="dp-markets">' +
         rows.join("") +
         '</ul><p class="small muted">Valor positivo = el modelo ve más probable tu pick de lo que paga la cuota. Es una estimación: úsala junto con tu lectura del partido.</p></section>';
+    if (hayKm) html += "</div></details>";
   } else
     html +=
       '<div class="notice">No hay datos suficientes para el modelo de goles (equipos sin tabla ni partidos recientes).</div>';
