@@ -16,7 +16,7 @@ import { alineaciones } from "../servidor/alineaciones.mjs";
 import reserva from "../servidor/reserva.mjs";
 import catalogo from "../servidor/catalogo.mjs";
 import imagenes from "../servidor/imagenes.mjs";
-import { manejar as analista, ejecutar as ejecutarAnalisis } from "../servidor/analista.mjs";
+import { mensajeDeError, manejar as analista, ejecutar as ejecutarAnalisis } from "../servidor/analista.mjs";
 import { avisosHandler, enviarAvisos, widgetHandler, reclamarEn } from "./avisos.mjs";
 import { syncHandler, syncLeer, syncSubir } from "./sincronizar.mjs";
 const VUELTAS_PAGO = 4;
@@ -129,7 +129,8 @@ export class Almacen extends DurableObject {
       if (t.estado === "en_curso") t.estado = "listo";
     } catch (e) {
       t.estado = e?.message === "cancelado" ? "cancelado" : "error";
-      if (t.estado === "error") t.error = e?.message || "No se pudo terminar el análisis.";
+      // El mismo aviso en español que sin segundo plano (nunca el JSON crudo de la API).
+      if (t.estado === "error") t.error = mensajeDeError(e);
     }
     t.fin = Date.now();
     delete t.peticion;
