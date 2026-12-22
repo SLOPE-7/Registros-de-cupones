@@ -76,6 +76,11 @@ async function loadMatchForm(f, force = false, matchId = "") {
 // Probabilidad del modelo para un mercado (desde el punto de vista del cupón: "1" = local del cupón).
 function modelProbForMarket(m, f, model, swapped) {
   if (!model || m.builder) return null;
+  // V132 · Combinados: «Más de 1.5 o Sí» es lo mismo que «Más de 1.5»; el resto no lo calcula este modelo
+  // (antes se mostraba la probabilidad de «ambos marcan»).
+  const combo = typeof outcomeSpec === "function" ? outcomeSpec(m, f) : null;
+  if (combo?.t === "combo")
+    return JSON.stringify([combo.op, combo.parts]) === '["o",[["over",1.5],["btts"]]]' ? model.over15 : null;
   const p1 = swapped ? model.p2 : model.p1,
     p2 = swapped ? model.p1 : model.p2,
     px = model.px;
@@ -242,7 +247,7 @@ function renderFormPanel(f, merged) {
       [md.p2, V + " gana"],
     ].sort((x, y) => y[0] - x[0])[0];
     html +=
-      '<section class="rs-card rs-pick"><div class="rs-pick-main"><div><small>Pronóstico del modelo</small><b>' +
+      '<section class="rs-card rs-pick rs-half"><div class="rs-pick-main"><div><small>Pronóstico del modelo</small><b>' +
       esc(top[1]) +
       "</b></div>" +
       rsPill(top[0]) +
@@ -256,7 +261,7 @@ function renderFormPanel(f, merged) {
         : "") +
       '<p class="small muted">Estimación de un modelo de goles con la forma y la tabla. No es una garantía.</p></section>';
     html +=
-      '<section class="rs-card"><h3>📊 Probabilidad 1X2</h3><div class="rs-1x2">' +
+      '<section class="rs-card rs-half"><h3>📊 Probabilidad 1X2</h3><div class="rs-1x2">' +
       [
         ["1 · " + L, md.p1],
         ["X · Empate", md.px],
@@ -300,7 +305,7 @@ function renderFormPanel(f, merged) {
       esc(md.base) +
       ".</p></section>";
     html +=
-      '<section class="rs-card"><h3>⚽ Total de goles</h3>' +
+      '<section class="rs-card rs-half"><h3>⚽ Total de goles</h3>' +
       rsLine("Más de 1.5 goles", md.over15) +
       rsLine("Más de 2.5 goles", md.over25) +
       rsLine("Más de 3.5 goles", md.over35) +
@@ -308,7 +313,7 @@ function renderFormPanel(f, merged) {
       "</section>";
     const best = bestMarkets(md, L, V);
     html +=
-      '<section class="rs-card"><h3>🔥 Mejores mercados <small class="muted">(65 % o más)</small></h3>' +
+      '<section class="rs-card rs-half"><h3>🔥 Mejores mercados <small class="muted">(65 % o más)</small></h3>' +
       (best.length
         ? best.map(([lab, p]) => rsLine(lab, p)).join("")
         : '<p class="small muted">Ningún mercado llega al 65 % según el modelo: partido parejo.</p>') +

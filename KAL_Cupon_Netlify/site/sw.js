@@ -31,6 +31,7 @@ const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon
   '/css/22-ia.css',
   '/css/23-estilo-casa.css',
   '/css/24-diseno-v65.css',
+  '/css/25-rediseno.css',
   '/js/tsdb.mjs',
   '/js/00-lz-string.js',
   '/js/01-nucleo.js',

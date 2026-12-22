@@ -61,7 +61,8 @@ function matchTabButton(id, label) {
     '" data-match-tab="' +
     id +
     '">' +
-    label +
+    // V132 · Icono arriba y nombre abajo (el texto del botón no cambia).
+    label.replace(/^(\S+)(\s+)/, "<i>$1</i>$2") +
     "</button>"
   );
 }

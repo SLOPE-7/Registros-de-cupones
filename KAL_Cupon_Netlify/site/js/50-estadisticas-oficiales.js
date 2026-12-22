@@ -654,7 +654,9 @@ function finalStatsHtml(f) {
             ? '<div class="fs-bar is-zero"><i></i><b></b></div>'
             : "";
     return (
-      '<div class="fs-row">' +
+      '<div class="fs-row" data-k="' +
+      key +
+      '">' +
       cell("home", key, h) +
       '<div class="fs-mid"><span>' +
       label +

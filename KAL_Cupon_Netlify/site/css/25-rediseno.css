@@ -1,0 +1,218 @@
+/* V132 · Rediseño de la ficha del partido según las imágenes del usuario. Va al final: gana a lo anterior. */
+
+/* Cabecera: estadio oscuro con reflectores y competición centrada. */
+#matchModalContent .match-stadium,
+#matchModalContent .match-stadium.themed {
+  background:
+    radial-gradient(42% 30% at 4% 16%, rgba(190, 255, 240, 0.34), transparent 70%),
+    radial-gradient(42% 30% at 96% 16%, rgba(190, 255, 240, 0.34), transparent 70%),
+    linear-gradient(180deg, transparent 62%, rgba(16, 150, 80, 0.3) 100%),
+    linear-gradient(180deg, #030b0f, #07181b 60%, #06140f) !important;
+  border-bottom: 1px solid rgba(34, 245, 140, 0.45);
+}
+#matchModalContent .match-stadium .hero-bg {
+  opacity: 0.18;
+}
+#matchModalContent .match-stadium .match-competition {
+  justify-content: center;
+  text-align: center;
+  align-items: center;
+  gap: 8px;
+  padding: 0 52px;
+  white-space: nowrap;
+}
+#matchModalContent .match-stadium .match-info-chips > span {
+  background: rgba(2, 10, 12, 0.66) !important;
+  border-color: rgba(160, 255, 215, 0.24) !important;
+}
+
+/* Pestañas: icono arriba y nombre abajo. */
+#matchModalContent .match-tabs .match-tab {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 84px;
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 1px solid rgba(150, 220, 200, 0.2);
+  border-radius: 12px;
+  font-size: 12px;
+  text-transform: none;
+}
+#matchModalContent .match-tab i {
+  font-style: normal;
+  font-size: 17px;
+  line-height: 1.1;
+}
+#matchModalContent .match-tab.active {
+  background: linear-gradient(180deg, rgba(34, 245, 140, 0.16), rgba(34, 245, 140, 0.34)) !important;
+  border-color: #22f58c !important;
+  color: #fff !important;
+  box-shadow: 0 0 14px rgba(34, 245, 140, 0.35);
+}
+
+/* Resumen: tablero de dos columnas. Corrige el texto pegado al borde (chocaba con las tarjetas de «Resumen»). */
+#matchModalContent .rs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+#matchModalContent .rs > * {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+#matchModalContent .rs-card {
+  padding: 11px 10px !important;
+  overflow: visible;
+  border: 1px solid rgba(34, 245, 140, 0.34);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #0d1a18, #09110f);
+  box-shadow: 0 0 14px rgba(34, 245, 140, 0.08);
+}
+#matchModalContent .rs .rs-pick {
+  border-color: rgba(240, 191, 69, 0.7);
+}
+#matchModalContent .rs > .rs-half {
+  grid-column: span 1;
+}
+#matchModalContent .rs h3 {
+  font-size: 13px;
+}
+#matchModalContent .rs-box.rs-top {
+  display: block;
+  background: rgba(34, 245, 140, 0.14);
+  border: 1px solid #22f58c;
+}
+#matchModalContent .rs .rs-half .rs-1x2 {
+  gap: 4px;
+}
+#matchModalContent .rs .rs-half .rs-box b {
+  font-size: 15px;
+}
+#matchModalContent .rs .rs-half .rs-pick-main {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#matchModalContent .rs .rs-half .rs-score {
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 6px;
+}
+#matchModalContent .rs .rs-half .small {
+  font-size: 10.5px;
+  margin: 6px 0 0;
+}
+
+/* Estadísticas: valores en recuadros (verde local, azul visitante). */
+#matchModalContent .fs-table {
+  border: 1.5px solid rgba(34, 245, 140, 0.55);
+  box-shadow: 0 0 18px rgba(34, 245, 140, 0.16);
+}
+#matchModalContent .fs-row {
+  border-bottom: 1px solid rgba(160, 255, 215, 0.12);
+}
+#matchModalContent .fs-row:last-child {
+  border-bottom: 0;
+}
+#matchModalContent .fs-row > :first-child,
+#matchModalContent .fs-row > :last-child {
+  min-width: 58px;
+  padding: 4px 6px;
+  border: 1px solid rgba(34, 245, 140, 0.55);
+  border-radius: 11px;
+  font-size: 18px;
+}
+#matchModalContent .fs-row > :last-child {
+  border-color: rgba(64, 170, 255, 0.65);
+}
+#matchModalContent .fs-row[data-k] .fs-mid > span::before {
+  margin-right: 5px;
+}
+#matchModalContent .fs-row[data-k="goles"] .fs-mid > span::before { content: "⚽"; }
+#matchModalContent .fs-row[data-k="posesion"] .fs-mid > span::before { content: "🕒"; }
+#matchModalContent .fs-row[data-k="tiros"] .fs-mid > span::before { content: "🎯"; }
+#matchModalContent .fs-row[data-k="aPuerta"] .fs-mid > span::before { content: "🥅"; }
+#matchModalContent .fs-row[data-k="corners"] .fs-mid > span::before { content: "🚩"; }
+#matchModalContent .fs-row[data-k="faltas"] .fs-mid > span::before { content: "📣"; }
+#matchModalContent .fs-row[data-k="fueras"] .fs-mid > span::before { content: "🏁"; }
+#matchModalContent .fs-row[data-k="amarillas"] .fs-mid > span::before { content: "🟨"; }
+#matchModalContent .fs-row[data-k="rojas"] .fs-mid > span::before { content: "🟥"; }
+#matchModalContent .fs-goals li {
+  padding: 8px 10px;
+  margin-bottom: 5px;
+  border: 1px solid rgba(34, 245, 140, 0.3);
+  border-radius: 11px;
+}
+
+/* Minuto a minuto: línea de tiempo con el minuto en una pastilla. */
+#matchModalContent .mv-eventos .mv-e {
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  margin: 0 0 6px;
+  padding: 8px 8px 8px 62px;
+  background: transparent !important;
+  border: 0 !important;
+}
+#matchModalContent .mv-eventos .mv-e::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 54px;
+  border: 1px solid rgba(160, 220, 205, 0.16);
+  border-left: 3px solid #22c55e;
+  border-radius: 12px;
+  background: #101b1c;
+}
+#matchModalContent .mv-eventos .mv-e.mv-away::before {
+  border-left-color: #3b9dff;
+}
+#matchModalContent .mv-eventos .mv-e.is-mio::before {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(34, 245, 140, 0.6);
+}
+#matchModalContent .mv-eventos .mv-e::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  left: 23px;
+  top: 0;
+  bottom: -6px;
+  width: 2px;
+  background: rgba(34, 245, 140, 0.45);
+}
+#matchModalContent .mv-eventos .mv-min {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48px;
+  padding: 4px 0;
+  text-align: center;
+  font-size: 12px;
+  border: 1px solid #22c55e;
+  border-radius: 99px;
+  background: #07140f;
+}
+
+/* Marcador en vivo, cupones y mercados: borde verde suave. */
+#matchModalContent .live-board {
+  border: 1px solid rgba(34, 245, 140, 0.34);
+  box-shadow: 0 0 14px rgba(34, 245, 140, 0.1);
+}
+
+/* Tablet: las dos canchas lado a lado no caben en el teléfono; aquí se aprovecha el ancho. */
+@media (min-width: 700px) {
+  #matchModalContent .xi-banco {
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  }
+}
+
+/* Media columna: texto un poco más pequeño para que no se parta. */
+#matchModalContent .rs > .rs-half .rs-line {
+  gap: 4px;
+  font-size: 11.5px;
+}
