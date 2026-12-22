@@ -738,6 +738,8 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       localStorage.setItem("kal_espacio_v46", "1");
       // V94: Ajustes plegable; las pruebas antiguas usan Ajustes con todo abierto (la sección 75 prueba el plegado).
       if (!localStorage.getItem("kal_ajustes_abiertos")) localStorage.setItem("kal_ajustes_abiertos", "*");
+      // V133: en Resumen, «Más detalles» abierto para que las pruebas lean todo.
+      if (!localStorage.getItem("kal_rd_mas")) localStorage.setItem("kal_rd_mas", "1");
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))

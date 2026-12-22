@@ -115,6 +115,7 @@ const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon
   '/js/79-widget.js',
   '/js/80-sincronizar.js',
   '/js/81-alineaciones.js',
+  '/js/82-rediseno-resumen.js',
   '/js/99-arranque.js'];
 
 self.addEventListener('install', event => {
