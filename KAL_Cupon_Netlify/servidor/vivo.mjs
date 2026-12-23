@@ -216,8 +216,10 @@ function conGolesAlDia(d) {
 //   «Completo ✅ · Pendiente 2 partidos»  ·  «Incompleto ❌ · 1 partido perdido»
 // Una línea de este partido: ganada, perdida o sin dato (ESPN no trae ese número → «Por confirmar ⏳»).
 function resultadoTabla(d, l) {
-  const gh = d?.local?.goles,
-    ga = d?.visitante?.goles;
+  // V135 · «mitad»: la misma tabla, con los goles del primer tiempo.
+  const campo = l?.cat === "mitad" ? "goles1t" : "goles",
+    gh = d?.local?.[campo],
+    ga = d?.visitante?.[campo];
   if (!l?.tabla || !Number.isInteger(gh) || !Number.isInteger(ga)) return null;
   const c = l.tabla[Math.min(gh, 9) * 10 + Math.min(ga, 9)];
   // Con 10 o más goles de un lado la tabla no alcanza: no se afirma nada.
@@ -226,7 +228,7 @@ function resultadoTabla(d, l) {
 }
 function estadoFinal(d, nuevo, l) {
   if (!l) return null;
-  if (l.cat === "resultado") {
+  if (l.cat === "resultado" || l.cat === "mitad") {
     const r = resultadoTabla(d, l);
     return r === "void" ? "won" : r;
   }
@@ -518,9 +520,10 @@ export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
   }
   // V126 · Mercados de resultado (1X2, doble oportunidad…): al final, con su tabla y el marcador. Sin aviso propio
   // (lo dice el aviso del final), pero si era de un cupón abierto y se perdió, llega «Cupón X Perdido ❌».
-  if (d.final)
+  // Los del primer tiempo se saben desde el descanso.
+  if (d.final || Number.isInteger(d.local?.goles1t))
     for (const l of p.lineas || []) {
-      if (l.cat !== "resultado" || nuevo.lin[l.id]) continue;
+      if (!(l.cat === "mitad" || (l.cat === "resultado" && d.final)) || nuevo.lin[l.id]) continue;
       const r = resultadoTabla(d, l);
       if (!r) continue;
       nuevo.lin[l.id] = r === "lost" ? "pasada" : "ok";
@@ -546,6 +549,7 @@ export function detectar(previo, d0, p, tipos = {}, { otroEstado } = {}) {
         const l = (p.lineas || []).find((x) => x.id === id);
         if (!l) return false;
         if (l.cat === "resultado") return d.final && estadoFinal(d, nuevo, l) === "won";
+        if (l.cat === "mitad") return estadoFinal(d, nuevo, l) === "won";
         if (l.dir === "over") return nuevo.lin[id] === "ok";
         if (!d.final || nuevo.lin[id]) return false;
         const v = valorLinea(d, l);
@@ -757,9 +761,11 @@ export function limpiarPartido(p) {
         jugador: l?.jugador ? texto(l.jugador, 60) : null,
         ...(typeof l?.supl === "boolean" && l?.jugador ? { supl: l.supl } : {}),
         // V126 · Mercado de resultado: tabla de 100 letras (marcador local 0-9 × visitante 0-9).
-        ...(l?.cat === "resultado" && /^[wlv]{100}$/.test(String(l?.tabla || "")) ? { tabla: l.tabla } : {}),
+        ...(["resultado", "mitad"].includes(l?.cat) && /^[wlv]{100}$/.test(String(l?.tabla || ""))
+          ? { tabla: l.tabla }
+          : {}),
       }))
-      .filter((l) => l.cat !== "resultado" || l.tabla)
+      .filter((l) => !["resultado", "mitad"].includes(l.cat) || l.tabla)
       .filter((l) => l.id && Number.isFinite(l.line)),
   };
   // V103 · Grupos por cupón (para «Mercados completados»): solo con ids que estén en las líneas.

@@ -263,7 +263,11 @@ function adjustProgress(key, delta, who = "main") {
 }
 
 // "Terminó el partido": los "Más de" que no llegaron se pierden y los "Menos de" que no se pasaron se ganan.
-function finishMatch(fixtureKeyValue, manualWon) {
+function finishMatch(fixtureKeyValue, manualWon, yaBuscado) {
+  // V135 · Los del primer tiempo se leen del descanso antes de preguntar.
+  if (!manualWon && !yaBuscado && navigator.onLine && mitadFalta(fixtureKeyValue))
+    return void mitadBuscar(fixtureKeyValue).then(() => finishMatch(fixtureKeyValue, manualWon, true));
+  mitadSettle(fixtureKeyValue);
   // Mercados de resultado (1X2, doble oportunidad, ambos marcan…): se pide confirmar el marcador final.
   const outcomes = pendingOutcomeMarkets(fixtureKeyValue),
     fx = fixtureByKey(fixtureKeyValue);

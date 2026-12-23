@@ -744,7 +744,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "134");
+        localStorage.setItem("kal_version_vista", "135");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17103,6 +17103,95 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
   });
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("115. V135 · Mercados del primer tiempo con el marcador del descanso");
+{
+  const { ctx, page } = await open({
+    coupons: [
+      {
+        id: "v135",
+        name: "V135",
+        stake: "10",
+        createdAt: new Date().toISOString(),
+        fixtures: [
+          {
+            home: "Galatasaray",
+            away: "Musspor",
+            date: "26/12",
+            time: "15:00",
+            markets: [
+              {
+                market: "1ª Mitad - doble oportunidad",
+                pick: "Galatasaray o empate",
+                odd: "1.10",
+                settlement: "pending",
+              },
+              { market: "Primer tiempo - 1x2", pick: "Musspor", odd: "9.00", settlement: "pending" },
+              { market: "Total de goles", pick: "Más de 1.5", odd: "1.10", settlement: "pending" },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const r = await page.evaluate(() => {
+    const f = db.coupons[0].fixtures[0],
+      fk = fixtureKey(f),
+      tipos = f.markets.map((m) => halfSpec(m, f)?.t || null),
+      otros = [
+        "Descanso/Final",
+        "2ª Mitad - doble oportunidad",
+        "1ª Mitad - total de córners",
+        "Doble oportunidad",
+      ].map((market) => halfSpec({ market, pick: "Galatasaray o empate" }, f));
+    const lineas = alArmar(agendaGroups().groups[0], openCouponIds()).lineas.map((l) => l.cat);
+    db.stats = { [fk]: { goals: 0, corners: 0, cards: 0, players: {}, auto: {}, mitad: [0, 0] } };
+    const n = mitadSettle(fk);
+    return { tipos, otros, lineas, n, estados: f.markets.map((m) => m.settlement) };
+  });
+  check(
+    "V135 · reconoce solo los de resultado del primer tiempo",
+    r.tipos.join("|") === "dc|1x2|" && r.otros.every((x) => x === null),
+    JSON.stringify(r),
+  );
+  check(
+    "V135 · empate al descanso: la doble oportunidad se gana, el 1x2 se pierde y el total sigue pendiente",
+    r.n === 2 && r.estados.join("|") === "won|lost|pending",
+    JSON.stringify(r),
+  );
+  check(
+    "V135 · el servidor recibe los del primer tiempo como «mitad»",
+    r.lineas.filter((c) => c === "mitad").length === 2,
+    JSON.stringify(r.lineas),
+  );
+  const cab = await page.evaluate(() => {
+    const f = db.coupons[0].fixtures[0];
+    f.competition = "Turquía";
+    f.country = "Turquía";
+    db.stats[fixtureKey(f)] = {
+      ...db.stats[fixtureKey(f)],
+      final: true,
+      goals: 7,
+      teams: { home: { goals: 7, corners: 0, cards: 0 }, away: { goals: 0, corners: 0, cards: 0 } },
+      espnVivo: { at: Date.now(), estado: "post", detalle: "FT" },
+    };
+    openMatchDetails({ couponId: "v135", fixtureIndex: 0 });
+    const s = document.querySelector("#matchModalContent .match-stadium"),
+      nombre = s.querySelector(".match-competition > span:last-child");
+    return {
+      marcas: s.querySelectorAll(".rd-final, .hero-min").length,
+      nombre: nombre.textContent + (nombre.dataset.pais || ""),
+      enLogo: !!s.querySelector(".match-competition .team-fallback[data-pais]"),
+    };
+  });
+  check(
+    "V135 · cabecera: un solo «Final» y el país sin repetir ni encimar el logo",
+    cab.marcas === 1 && cab.nombre === "Turquía" && !cab.enLogo,
+    JSON.stringify(cab),
+  );
+  check("sin errores", page.errors.length === 0, page.errors.join(" | "));
   await ctx.close();
 }
 

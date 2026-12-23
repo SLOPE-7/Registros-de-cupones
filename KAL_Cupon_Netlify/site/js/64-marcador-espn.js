@@ -343,7 +343,10 @@ async function mvSync(fk, { manual = false } = {}) {
     }
     db.stats = db.stats || {};
     const { st, cambios, menos, goles, subs } = mvMerge(db.stats[fk], o, statsPlayers(fk), f);
+    const mitad = mitadDe(o);
+    if (mitad) st.mitad = mitad;
     db.stats[fk] = st;
+    mitadSettle(fk);
     if (!mvFotosHechas.has(fk) && Array.isArray(o.jugadores) && typeof ofSavePhotos === "function") {
       mvFotosHechas.add(fk);
       ofSavePhotos(

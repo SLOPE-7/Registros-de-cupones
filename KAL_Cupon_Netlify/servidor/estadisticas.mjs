@@ -79,6 +79,11 @@ export function resumir(d) {
     compet = comp.competitors || [],
     ladoDe = {};
   compet.forEach((x) => (ladoDe[String(x.team?.id)] = x.homeAway));
+  // V135 · Goles del primer tiempo: solo cuando ya terminó (descanso, 2.º tiempo o final).
+  const hubo1t =
+    Number(comp.status?.period) >= 2 ||
+    !!comp.status?.type?.completed ||
+    /^(HT|Half ?time)/i.test(String(comp.status?.type?.shortDetail || ""));
   const equipo = (lado) => {
     const c = compet.find((x) => x.homeAway === lado) || {},
       box = (d.boxscore?.teams || []).find((t) => ladoDe[String(t.team?.id)] === lado) || {},
@@ -87,6 +92,9 @@ export function resumir(d) {
     return {
       nombre: c.team?.displayName || "",
       goles: dato(c.score),
+      ...(hubo1t && c.linescores?.[0]?.displayValue != null
+        ? { goles1t: dato(c.linescores[0].displayValue) }
+        : {}),
       corners: dato(s.wonCorners),
       amarillas: dato(s.yellowCards),
       rojas: dato(s.redCards),

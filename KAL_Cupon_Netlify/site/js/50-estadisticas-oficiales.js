@@ -158,6 +158,8 @@ function ofBuildStats(base, o, players) {
     if (obj.sub?.name) fill(obj.sub, obj.sub.name, p?.lado || st.sides[pk] || "");
   });
   st.final = true;
+  const mitad = mitadDe(o);
+  if (mitad) st.mitad = mitad;
   const eq = (t) => Object.fromEntries(FS_ROWS.map(([k]) => [k, ofNum(t?.[k])]));
   // Solo los que hicieron algo (tiros, gol, asistencia, tarjeta) y los tuyos: ahorra espacio en el teléfono.
   const mineOf = new Set(
@@ -328,6 +330,7 @@ function ofSettle(fk) {
         // Pendiente en un cupón vivo, o marcada sola (en vivo) y ahora se corrige con el dato oficial.
         const auto = now !== "pending" && (st.auto[key] === now || st.autoOf?.[key] === now);
         if (!(now === "pending" && open.has(c.id)) && !auto) return;
+        if (halfSpec(m, f)) return; // V135 · van aparte, con el marcador del descanso
         const spec = outcomeSpec(m, f);
         let res = null;
         if (spec) res = ofKnown(st, { type: "goals" }) ? outcomeResult(spec, gh, ga) : null;
@@ -353,7 +356,7 @@ function ofSettle(fk) {
       n += by[status].size;
       setMarketStatus([...by[status]].join("||"), status);
     }
-  return n;
+  return n + mitadSettle(fk);
 }
 
 // V62 · Partidos ya cerrados con la roja contada como 1: se recuentan (roja = 2) y se corrigen las líneas de

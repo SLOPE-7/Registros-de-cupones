@@ -196,12 +196,18 @@ document.addEventListener(
   renderMatchDetail = function () {
     const r = prev.apply(this, arguments);
     const caja = $("matchModalContent"),
-      liga = caja?.querySelector(".match-competition > span");
+      liga = caja?.querySelector(".match-competition > span:last-child");
     const pais = caja
       ?.querySelector(".match-info-chips > span:nth-child(3)")
       ?.textContent.replace(/^[^\p{L}]+/u, "")
       .trim();
-    if (liga && pais && !/^competici[oó]n$/i.test(pais)) liga.dataset.pais = " • " + pais;
+    // V135 · Si el torneo ya se llama como el país (o ya lo trae), no se repite.
+    if (liga) {
+      const partes = liga.textContent.split(" · ");
+      if (partes.length === 2 && partes[0] === partes[1]) liga.textContent = partes[0];
+    }
+    if (liga && pais && !/^competici[oó]n$/i.test(pais) && !liga.textContent.includes(pais))
+      liga.dataset.pais = " • " + pais;
     return r;
   };
 }

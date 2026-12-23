@@ -182,7 +182,7 @@ function rdPintar() {
   if (
     terminado &&
     estadio &&
-    !estadio.querySelector(".rd-final") &&
+    !estadio.querySelector(".rd-final, .hero-min") &&
     estadio.querySelector(".hero-score") &&
     statsOf(f)?.final
   )

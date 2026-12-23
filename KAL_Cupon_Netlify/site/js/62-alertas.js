@@ -69,17 +69,19 @@ function alArmar(g, open) {
           ...(li.player ? { supl: !!li.incl } : {}),
         });
     } else if (bet) lineas.push({ id, texto, cat: "jugador", dir: "over", line: 0, jugador: bet.name });
-    else if (!/mitad|tiempo|half/.test(t) && typeof outcomeSpec === "function") {
+    else if (typeof outcomeSpec === "function") {
       // V126 · 1X2, doble oportunidad, ambos marcan, sin empate, hándicap: van con una tabla del resultado para
       // cada marcador de 0-0 a 9-9 (w gana, l pierde, v nulo). El servidor la mira con el marcador final de ESPN.
-      const spec = outcomeSpec(x.m, x.f);
+      // V135 · Los del primer tiempo van igual, pero el servidor los mira con el marcador del descanso.
+      const mitad = halfSpec(x.m, x.f),
+        spec = mitad || (/mitad|tiempo|half|descanso/.test(t) ? null : outcomeSpec(x.m, x.f));
       if (spec) {
         let tabla = "";
         for (let gh = 0; gh < 10; gh++)
           for (let ga = 0; ga < 10; ga++)
             tabla += { won: "w", lost: "l", void: "v" }[outcomeResult(spec, gh, ga)] || "?";
         if (/^[wlv]{100}$/.test(tabla))
-          lineas.push({ id, texto, cat: "resultado", dir: "over", line: 0, tabla });
+          lineas.push({ id, texto, cat: mitad ? "mitad" : "resultado", dir: "over", line: 0, tabla });
       }
     }
     apoyo += rxRespaldo(x.m, x.f, "p1") - rxRespaldo(x.m, x.f, "p2");

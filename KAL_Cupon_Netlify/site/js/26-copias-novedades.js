@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "134";
+const APP_VERSION = "135";
 const NOVEDADES = [
+  {
+    v: "135",
+    titulo: "⏱️ El primer tiempo se marca solo",
+    items: [
+      "1ª mitad (doble oportunidad, 1x2, ambos marcan…): se marca con el marcador del descanso que da ESPN.",
+      "Al tocar «Final» ya no te pregunta por esos.",
+      "Arreglado: «Final» repetido y el nombre del torneo encimado en la cabecera.",
+    ],
+  },
   {
     v: "134",
     titulo: "🏟️ Ahora sí, como tus imágenes",

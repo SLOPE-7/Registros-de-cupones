@@ -92,6 +92,104 @@ function outcomeSpec(m, f) {
   }
   return null;
 }
+// V135 · Mercado de resultado SOLO del primer tiempo («1ª Mitad - doble oportunidad», «1x2 al descanso»). Se lee
+// con el marcador del descanso. Devuelve null si no es de ese tipo.
+function halfSpec(m, f) {
+  if (!m) return null;
+  const txt = String(m.market || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  if (txt.includes("/") || String(m.pick || "").includes("/")) return null;
+  const antes = txt.match(
+      /^(?:(?:1\s*(?:a|o|er|ra|st)?\.?|primer|primera)\s*(?:mitad|tiempo|parte|half)|al descanso|descanso|medio tiempo)(?![a-z])\s*[-–—:]?\s*(.*)$/,
+    ),
+    despues = txt.match(
+      /^(.*?)\s*[-–—(]?\s*(?:al descanso|(?:de la )?(?:1a|primera) (?:mitad|parte)|(?:del )?(?:1er|primer) tiempo)\)?$/,
+    );
+  let resto = antes ? antes[1] : despues ? despues[1] : null;
+  if (resto == null) return null;
+  if (!resto || /^(resultado|ganador)$/.test(resto)) resto = "1x2";
+  return outcomeSpec({ market: resto, pick: m.pick }, f);
+}
+// Marca los mercados del primer tiempo en cuanto se sabe el marcador del descanso. Devuelve cuántos.
+function mitadSettle(fk) {
+  const st = db.stats?.[fk];
+  if (!st?.mitad) return 0;
+  const open = openCouponIds(),
+    by = { won: new Set(), lost: new Set(), void: new Set() };
+  db.coupons.forEach((c) =>
+    c.fixtures.forEach((f) => {
+      if (fixtureKey(f) !== fk) return;
+      f.markets.forEach((m) => {
+        const spec = halfSpec(m, f);
+        if (!spec) return;
+        const key = marketKey(f, m),
+          now = m.settlement || "pending",
+          auto = now !== "pending" && st.autoOf?.[key] === now;
+        if (!(now === "pending" && open.has(c.id)) && !auto) return;
+        const res = outcomeResult(spec, st.mitad[0], st.mitad[1]);
+        if (res === now || !by[res]) return;
+        (st.autoOf = st.autoOf || {})[key] = res;
+        by[res].add(key);
+      });
+    }),
+  );
+  let n = 0;
+  for (const status of ["won", "lost", "void"])
+    if (by[status].size) {
+      n += by[status].size;
+      setMarketStatus([...by[status]].join("||"), status);
+    }
+  if (n)
+    toast(
+      "⏱️ Descanso " +
+        st.mitad[0] +
+        "–" +
+        st.mitad[1] +
+        " · " +
+        n +
+        " mercado(s) del primer tiempo marcados.",
+    );
+  return n;
+}
+const mitadDe = (o) =>
+  Number.isInteger(o?.local?.goles1t) && Number.isInteger(o?.visitante?.goles1t)
+    ? [o.local.goles1t, o.visitante.goles1t]
+    : null;
+// ¿Hay mercados del primer tiempo pendientes y todavía no se sabe cómo iba al descanso?
+const mitadFalta = (fk) =>
+  !db.stats?.[fk]?.mitad &&
+  db.coupons.some((c) =>
+    c.fixtures.some(
+      (f) =>
+        fixtureKey(f) === fk &&
+        f.markets.some((m) => (m.settlement || "pending") === "pending" && halfSpec(m, f)),
+    ),
+  );
+async function mitadBuscar(fk) {
+  const f = fixtureByKey(fk),
+    iso = f && scheduleISO(f);
+  if (!iso) return;
+  try {
+    const r = await fetch(
+      "/api/estadisticas?" + new URLSearchParams({ home: f.home, away: f.away, date: iso }),
+      {
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    const o = await r.json(),
+      mitad = r.ok && o.disponible && mitadDe(o);
+    if (!mitad) return;
+    db.stats = db.stats || {};
+    db.stats[fk] = db.stats[fk] || { goals: 0, corners: 0, cards: 0, players: {}, auto: {} };
+    db.stats[fk].mitad = mitad;
+    save();
+  } catch {}
+}
+
 // V131 · Mercados combinados de resultado. undefined = no es combinado; null = lo es pero no se entiende
 // (queda para marcar a mano: nunca se lee como si fuera solo una de sus partes).
 // parts: ["res",[1/X/2]] · ["over"|"under",línea] · ["btts"] · ["cero",lado] · ["rango",lado|null,min,max].

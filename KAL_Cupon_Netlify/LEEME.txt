@@ -1471,3 +1471,7 @@ VERSIÓN 134 — DISEÑO MEDIDA POR MEDIDA (css/25-rediseno.css reescrito, js/83
 - Medidas tomadas de las imágenes del usuario (--u = 1 px de 852). No cambia datos ni reglas de liquidación.
 - Ficha: menú ⋮ con todas las pestañas, marcador resumido antes del partido (kal_rd_marcador), filas 1X2 y
   Más/Menos (la cuota solo en lo apostado), sub-pestañas de Alineaciones, «Final» en la cabecera.
+
+VERSIÓN 135 — PRIMER TIEMPO (js/30 halfSpec/mitadSettle, servidor/estadisticas.mjs, servidor/vivo.mjs)
+- ESPN: goles del 1.er tiempo (linescores) desde el descanso. Los mercados de resultado de la 1ª mitad se marcan solos
+  en la app y en los avisos (línea «mitad»). Sin ese dato se siguen preguntando como antes.
