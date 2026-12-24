@@ -171,6 +171,13 @@ function rdPintar() {
     const badge = cuerpo.querySelector(".match-market-heading .badge");
     if (badge) badge.textContent = cuerpo.querySelectorAll(".match-coupon-link").length + " cupón(es)";
   }
+  // V136 · Nombres largos de una sola palabra («Eskisehirspor»): letra más chica para que no se corten.
+  estadio?.querySelectorAll(".hero-team strong").forEach((n) => {
+    n.classList.toggle(
+      "rd-largo",
+      n.textContent.split(/\s+/).some((p) => p.length > 10),
+    );
+  });
   rdMinutos(cuerpo);
   if (f)
     cuerpo.querySelectorAll(".lb-track [data-track-add]").forEach((b) => {

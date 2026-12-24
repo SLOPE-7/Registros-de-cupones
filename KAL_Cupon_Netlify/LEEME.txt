@@ -1475,3 +1475,7 @@ VERSIÓN 134 — DISEÑO MEDIDA POR MEDIDA (css/25-rediseno.css reescrito, js/83
 VERSIÓN 135 — PRIMER TIEMPO (js/30 halfSpec/mitadSettle, servidor/estadisticas.mjs, servidor/vivo.mjs)
 - ESPN: goles del 1.er tiempo (linescores) desde el descanso. Los mercados de resultado de la 1ª mitad se marcan solos
   en la app y en los avisos (línea «mitad»). Sin ese dato se siguen preguntando como antes.
+
+VERSIÓN 136 — MARCAR A MANO (js/56 mlManual)
+- Botones Ganado/Perdido/Nulo (con confirmación) en mercados pendientes de partidos terminados, o del 1.er tiempo
+  cuando ya pasó y no hay marcador del descanso (p. ej. partidos que solo tiene TheSportsDB).

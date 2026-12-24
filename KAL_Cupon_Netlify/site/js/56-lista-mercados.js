@@ -75,6 +75,46 @@ function mlProgress(x) {
     ? "<small>🏁 Se marca con el marcador final</small>"
     : "<small>🏁 Al terminar te pregunto si se cumplió</small>";
 }
+// V136 · Cuándo se ofrecen los botones para marcar a mano: el partido ya terminó y el mercado sigue pendiente (no
+// se pudo leer solo), o es del primer tiempo, ya pasó y no se sabe cómo iban al descanso.
+function mlManual(x) {
+  const st = statsOf(x.f),
+    ko = kickoffDate(x.f),
+    van = ko ? (Date.now() - ko.getTime()) / 60000 : -1;
+  if (st?.final || st?.oficial || st?.espnVivo?.estado === "post" || van > 150) return true;
+  return van > 50 && !st?.mitad && !!halfSpec(x.m, x.f);
+}
+const mlManualHtml = (key) =>
+  '<div class="mkr-manual">' +
+  [
+    ["won", "✓ Ganado"],
+    ["lost", "✕ Perdido"],
+    ["void", "＝ Nulo"],
+  ]
+    .map(
+      ([v, t]) =>
+        '<button type="button" class="is-' +
+        v +
+        '" data-mk-manual="' +
+        key +
+        '" data-value="' +
+        v +
+        '">' +
+        t +
+        "</button>",
+    )
+    .join("") +
+  "</div>";
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mk-manual]");
+  if (!b) return;
+  const card = b.closest(".mkr"),
+    nombre = [...(card?.querySelectorAll(".mkr-name b, .mkr-name em") || [])]
+      .map((n) => n.textContent)
+      .join(" · ");
+  if (!confirm("¿Marcar como " + b.textContent + "?\n\n" + nombre)) return;
+  setMarketStatus(b.dataset.mkManual, b.dataset.value);
+});
 function mlRow(x, done) {
   const odd = Number(
       String(x.m.odd || x.m.builderOdd || (x.f.markets.length === 1 ? x.f.totalOdds : "")).replace(",", "."),
@@ -110,6 +150,7 @@ function mlRow(x, done) {
     "</div>" +
     (!done && parseLine(x.m, x.f) && !statKind(x.m, x.f, parseLine(x.m, x.f)) ? progressBlock(x) : "") +
     (x.closed ? "" : closeOddHtml(x, odd)) +
+    (!done && !x.closed && mlManual(x) ? mlManualHtml(key) : "") +
     "</div>" +
     (done
       ? x.closed

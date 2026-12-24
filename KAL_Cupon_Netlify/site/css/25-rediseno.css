@@ -2498,3 +2498,38 @@
   color: #0b1315;
   font-size: calc(var(--u) * 18);
 }
+
+/* V136 · Marcar a mano y nombres largos. */
+#matchModal .mkr-manual {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--u) * 14);
+  margin-top: calc(var(--u) * 14);
+}
+#matchModal#matchModal .mkr-manual button {
+  height: calc(var(--u) * 68);
+  padding: 0;
+  border: 1.5px solid #6b7780;
+  border-radius: calc(var(--u) * 18);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  white-space: nowrap;
+  font:
+    800 calc(var(--u) * 25) / 1 system-ui,
+    sans-serif;
+}
+#matchModal#matchModal .mkr-manual .is-won {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.18);
+}
+#matchModal#matchModal .mkr-manual .is-lost {
+  border-color: #e23b3b;
+  background: rgba(226, 59, 59, 0.18);
+}
+#matchModal#matchModal .match-teams-hero {
+  padding: 0 calc(var(--u) * 8);
+}
+#matchModal#matchModal .match-teams-hero .hero-team strong.rd-largo {
+  font-size: calc(var(--u) * 26);
+  overflow-wrap: anywhere;
+}

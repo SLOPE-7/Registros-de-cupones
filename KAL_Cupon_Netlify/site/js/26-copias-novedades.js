@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "135";
+const APP_VERSION = "136";
 const NOVEDADES = [
+  {
+    v: "136",
+    titulo: "✋ Márcalos tú cuando no se leen solos",
+    items: [
+      "Si el partido terminó (o pasó el primer tiempo) y el mercado sigue pendiente, aparecen ✓ Ganado, ✕ Perdido y ＝ Nulo.",
+      "Pide confirmación y se puede deshacer en «Apostado».",
+      "Los nombres largos ya no se cortan en la cabecera.",
+    ],
+  },
   {
     v: "135",
     titulo: "⏱️ El primer tiempo se marca solo",

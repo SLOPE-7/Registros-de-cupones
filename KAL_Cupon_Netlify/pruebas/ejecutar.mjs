@@ -744,7 +744,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "135");
+        localStorage.setItem("kal_version_vista", "136");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17103,6 +17103,64 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
   });
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("116. V136 · Marcar a mano lo que no se lee solo");
+{
+  const { ctx, page } = await open({
+    coupons: [
+      {
+        id: "v136",
+        name: "V136",
+        stake: "10",
+        createdAt: new Date().toISOString(),
+        fixtures: [
+          {
+            home: "Besiktas",
+            away: "Eskisehirspor",
+            date: "26/12",
+            time: "15:00",
+            markets: [
+              {
+                market: "1ª Mitad - doble oportunidad",
+                pick: "Besiktas o empate",
+                odd: "1.27",
+                settlement: "pending",
+              },
+              { market: "Total de goles", pick: "Más de 1.5", odd: "1.10", settlement: "pending" },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const ver = async () => {
+    await page.evaluate(() => openMatchDetails({ couponId: "v136", fixtureIndex: 0 }));
+    await page.evaluate(() => document.querySelector('[data-match-tab="markets"]').click());
+    await page.waitForTimeout(400);
+    return page.evaluate(() => document.querySelectorAll("#matchModalContent .mkr-manual").length);
+  };
+  check("V136 · antes del partido no hay botones", (await ver()) === 0);
+  await page.evaluate(() => {
+    const f = db.coupons[0].fixtures[0];
+    db.stats = { [fixtureKey(f)]: { goals: 0, corners: 0, cards: 0, players: {}, auto: {}, final: true } };
+  });
+  const n = await ver();
+  await page.evaluate(() =>
+    [...document.querySelectorAll("#matchModalContent .mkr")]
+      .find((c) => /Mitad/.test(c.textContent))
+      .querySelector('[data-mk-manual][data-value="won"]')
+      .click(),
+  );
+  await page.waitForTimeout(300);
+  const estados = await page.evaluate(() => db.coupons[0].fixtures[0].markets.map((m) => m.settlement));
+  check(
+    "V136 · terminado: se marca a mano solo el que tocas",
+    n >= 1 && estados.join("|") === "won|pending",
+    JSON.stringify({ n, estados }),
+  );
+  check("sin errores", page.errors.length === 0, page.errors.join(" | "));
   await ctx.close();
 }
 
