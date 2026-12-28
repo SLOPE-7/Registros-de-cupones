@@ -744,7 +744,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "136");
+        localStorage.setItem("kal_version_vista", "137");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -13400,10 +13400,11 @@ section("81. V100 · Abre más rápido: JS y CSS de la copia guardada de la vers
 {
   const sw = fs.readFileSync(path.join(SITE, "sw.js"), "utf8");
   check(
-    "el service worker sirve JS/CSS desde la caché de la versión, precarga con cache:'reload' y la página tiene tope de 3 s",
+    "el service worker sirve JS/CSS desde la caché de la versión, precarga con cache:'reload' y la página sale de la copia (V137)",
     /JS y CSS: primero la copia de esta versión/.test(sw) &&
       /cache: 'reload'/.test(sw) &&
-      /setTimeout\(\(\) => guardada\(\)\.then\(dar\), 3000\)/.test(sw),
+      /cache\.match\('\/'\)\.then\(hit => hit \|\| fetch\(req\)/.test(sw) &&
+      /<style>[^<]*html\{background:#070b14/.test(fs.readFileSync(path.join(SITE, "index.html"), "utf8")),
   );
   const { ctx, page } = await open(baseDb());
   await page.evaluate(async () => (await navigator.serviceWorker.ready).active);
@@ -17119,7 +17120,12 @@ section("116. V136 · Marcar a mano lo que no se lee solo");
           {
             home: "Besiktas",
             away: "Eskisehirspor",
-            date: "26/12",
+            date: new Date(Date.now() + 5 * 86400000).toLocaleDateString("es-HN", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+              timeZone: "America/Tegucigalpa",
+            }),
             time: "15:00",
             markets: [
               {
@@ -17177,7 +17183,12 @@ section("115. V135 · Mercados del primer tiempo con el marcador del descanso");
           {
             home: "Galatasaray",
             away: "Musspor",
-            date: "26/12",
+            date: new Date(Date.now() + 5 * 86400000).toLocaleDateString("es-HN", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+              timeZone: "America/Tegucigalpa",
+            }),
             time: "15:00",
             markets: [
               {
@@ -17266,7 +17277,12 @@ section("114. V134 · Diseño medida por medida");
           {
             home: "Uno FC",
             away: "Dos FC",
-            date: "26/12",
+            date: new Date(Date.now() + 5 * 86400000).toLocaleDateString("es-HN", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+              timeZone: "America/Tegucigalpa",
+            }),
             time: "15:00",
             markets: [{ market: "Total de goles", pick: "Más de 1.5", odd: "1.40", settlement: "pending" }],
           },
@@ -17325,7 +17341,12 @@ section("113. V133 · Pantallas según el diseño del usuario");
           {
             home: "Uno FC",
             away: "Dos FC",
-            date: "26/12",
+            date: new Date(Date.now() + 5 * 86400000).toLocaleDateString("es-HN", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+              timeZone: "America/Tegucigalpa",
+            }),
             time: "15:00",
             markets: [{ market: "Total de goles", pick: "Más de 1.5", odd: "1.40", settlement: "pending" }],
           },

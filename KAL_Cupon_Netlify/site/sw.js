@@ -1,11 +1,10 @@
 // Service worker de KAL: permite abrir la app sin conexión.
-// - La página se pide primero a la red (para recibir siempre la última versión); si no hay conexión
-//   o tarda más de 3 s, se usa la copia guardada.
+// - V137 · La página sale de la copia guardada de esta versión; las novedades llegan al instalarse la siguiente.
 // - V100 · Estilos y lógica (JS/CSS) salen de la copia guardada de ESTA versión (abre mucho más rápido): cada
 //   versión nueva cambia CACHE, se instala con todo fresco y la app se recarga sola para usarla.
 // - Iconos y manifiesto se sirven desde la caché.
 // - Las funciones del servidor (/api/…) nunca se guardan: siempre van a la red.
-const CACHE = 'kal-v197';
+const CACHE = 'kal-v198';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png',
   '/css/01-base.css',
   '/css/02-tema-claro.css',
@@ -148,19 +147,15 @@ self.addEventListener('fetch', event => {
     );
     return;
   }
-  // Página: primero la red (así llegan las actualizaciones); sin conexión o si tarda más de 3 s, la copia guardada.
+  // V137 · Página: primero la copia de ESTA versión (abre al instante aunque la señal sea mala). Las versiones
+  // nuevas llegan por el propio service worker: se instala la nueva y la app se recarga sola.
   if (req.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
-    const red = fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(cache => cache.put('/index.html', copy)); }
-      return res;
-    });
-    const guardada = () => caches.match('/index.html').then(r => r || caches.match('/'));
-    event.respondWith(new Promise(resolve => {
-      let listo = false;
-      const dar = r => { if (!listo && r) { listo = true; resolve(r); } };
-      const t = setTimeout(() => guardada().then(dar), 3000);
-      red.then(r => { clearTimeout(t); dar(r); }).catch(() => { clearTimeout(t); guardada().then(r => dar(r || Response.error())); });
-    }));
+    event.respondWith(
+      caches.open(CACHE).then(cache => cache.match('/').then(hit => hit || fetch(req).then(res => {
+        if (res.ok) cache.put('/', res.clone());
+        return res;
+      })))
+    );
     return;
   }
   // Otros (manifiesto…): primero la red y, sin conexión, la copia guardada. Imágenes: primero la copia guardada.

@@ -1479,3 +1479,6 @@ VERSIÓN 135 — PRIMER TIEMPO (js/30 halfSpec/mitadSettle, servidor/estadistica
 VERSIÓN 136 — MARCAR A MANO (js/56 mlManual)
 - Botones Ganado/Perdido/Nulo (con confirmación) en mercados pendientes de partidos terminados, o del 1.er tiempo
   cuando ya pasó y no hay marcador del descanso (p. ej. partidos que solo tiene TheSportsDB).
+
+VERSIÓN 137 — ARRANQUE (site/index.html, site/sw.js)
+- La página se sirve de la copia de la versión instalada (antes: red primero, 3 s). Fondo oscuro en línea en el HTML.

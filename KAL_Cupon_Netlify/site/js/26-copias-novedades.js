@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "136";
+const APP_VERSION = "137";
 const NOVEDADES = [
+  {
+    v: "137",
+    titulo: "⚡ Abre sin pantalla blanca",
+    items: [
+      "La app abre con la copia guardada en el teléfono, sin esperar a internet.",
+      "Mientras carga se ve oscura con «Cargando», no en blanco.",
+    ],
+  },
   {
     v: "136",
     titulo: "✋ Márcalos tú cuando no se leen solos",
