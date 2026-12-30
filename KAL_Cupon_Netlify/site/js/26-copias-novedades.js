@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "137";
+const APP_VERSION = "138";
 const NOVEDADES = [
+  {
+    v: "138",
+    titulo: "⚡ Arranque mucho más corto",
+    items: [
+      "La app guarda todo en un solo archivo: antes eran más de 100 y el iPhone se quedaba en blanco.",
+      "Ya no recomprime tus datos justo al abrir.",
+    ],
+  },
   {
     v: "137",
     titulo: "⚡ Abre sin pantalla blanca",

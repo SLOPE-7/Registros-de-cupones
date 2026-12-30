@@ -4,7 +4,7 @@
 //   versión nueva cambia CACHE, se instala con todo fresco y la app se recarga sola para usarla.
 // - Iconos y manifiesto se sirven desde la caché.
 // - Las funciones del servidor (/api/…) nunca se guardan: siempre van a la red.
-const CACHE = 'kal-v198';
+const CACHE = 'kal-v199';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png',
   '/css/01-base.css',
   '/css/02-tema-claro.css',
@@ -121,9 +121,30 @@ const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon
   '/js/83-rediseno-pantallas.js',
   '/js/99-arranque.js'];
 
+// V138 · Al instalarse, junta la página, los estilos y la lógica en UN solo archivo. En el iPhone, pedir más de 100
+// archivos al abrir dejaba la pantalla en blanco mucho rato. Cada archivo sigue en su propia etiqueta (mismo orden y
+// mismo funcionamiento). Si algo falla, queda la página de siempre.
+async function empaquetar(cache) {
+  const texto = async ruta => {
+    const r = await cache.match('/' + ruta);
+    if (!r) throw new Error('falta ' + ruta);
+    return r.text();
+  };
+  let html = await (await cache.match('/')).text();
+  const hojas = /<link rel="stylesheet" href="(css\/[^"]+)">/g, logicas = /<script src="(js\/[^"]+)" defer><\/script>/g;
+  const css = await Promise.all([...html.matchAll(hojas)].map(m => texto(m[1])));
+  const js = await Promise.all([...html.matchAll(logicas)].map(m => texto(m[1])));
+  let i = 0;
+  // Las rutas «../img/…» eran relativas a css/: dentro de la página pasan a ser desde la raíz.
+  html = html.replace(hojas, () => '<style>' + css[i++].replace(/url\((["']?)\.\.\//g, 'url($1/') + '</style>');
+  const todo = js.map(t => '<script>' + t.replace(/<\/script/gi, '<\\/script') + '\n</script>').join('\n');
+  html = html.replace(logicas, '').replace('</body>', () => todo + '\n</body>');
+  await cache.put('/', new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+}
+
 self.addEventListener('install', event => {
   // cache: 'reload' → siempre la copia nueva del servidor (no una vieja de la caché del navegador).
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))).then(() => empaquetar(cache).catch(() => {}))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {

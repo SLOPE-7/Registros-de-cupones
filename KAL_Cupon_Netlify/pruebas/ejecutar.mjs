@@ -744,7 +744,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "137");
+        localStorage.setItem("kal_version_vista", "138");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17104,6 +17104,35 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
   });
   check("con la ficha del partido abierta, la tarjeta se ve encima", encima);
   check("sin errores en la página", !page.errors.length, page.errors.join(" | "));
+  await ctx.close();
+}
+
+section("117. V138 · La copia guardada es un solo archivo y funciona");
+{
+  const { ctx, page } = await open(baseDb());
+  await page.evaluate(async () => (await navigator.serviceWorker.ready).active);
+  await page.reload();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+  await page.reload();
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(async () => ({
+    sueltos: document.querySelectorAll('script[src^="js/"], link[rel="stylesheet"][href^="css/"]').length,
+    estilos: document.querySelectorAll("style").length,
+    cupones: document.getElementById("sCoupons").textContent,
+    version: typeof APP_VERSION === "string" && APP_VERSION,
+    color: getComputedStyle(document.querySelector("#mobileNav")).position,
+  }));
+  check(
+    "V138 · abre desde un solo archivo, con estilos y lógica completos",
+    r.sueltos === 0 && r.estilos > 20 && r.cupones === "3" && r.version === "138" && r.color === "fixed",
+    JSON.stringify(r),
+  );
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.waitForTimeout(1500);
+  const sin = await page.evaluate(() => document.getElementById("sCoupons").textContent);
+  check("V138 · sin conexión también abre", sin === "3", sin);
+  check("sin errores", page.errors.length === 0, page.errors.join(" | "));
   await ctx.close();
 }
 

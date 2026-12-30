@@ -25,7 +25,7 @@ const fmtSize = (b) =>
   b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
 
 // Devuelve cuántos bytes liberó. Con deep=true también vacía la caché de búsquedas.
-function compactData(deep = false) {
+function compactData(deep = false, ya = true) {
   if (kalDbPending) return 0;
   const before = storageUsage().bytes;
   const keep = new Set(db.coupons.slice(0, KEEP_RAW).map((c) => c.id));
@@ -77,7 +77,8 @@ function compactData(deep = false) {
     } catch {}
   }
   try {
-    writeDbLocal(true);
+    // V138 · Al abrir no se comprime al instante (congelaba la pantalla): se guarda un momento después.
+    writeDbLocal(ya);
   } catch {}
   return Math.max(0, before - storageUsage().bytes);
 }
@@ -229,7 +230,7 @@ document.addEventListener("click", async (e) => {
 
 // Limpieza automática al abrir cuando hay muchos cupones o el espacio pasa del 60 %.
 function autoCompact() {
-  if (db.coupons.length > KEEP_RAW + 10 || storageUsage().percent >= 60) compactData(false);
+  if (db.coupons.length > KEEP_RAW + 10 || storageUsage().percent >= 60) compactData(false, false);
   // Una vez (V46): imágenes a 112 px y listas de ESPN recortadas.
   try {
     if (localStorage.getItem("kal_espacio_v46")) return;
