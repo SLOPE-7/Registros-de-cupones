@@ -1486,3 +1486,7 @@ VERSIÓN 137 — ARRANQUE (site/index.html, site/sw.js)
 VERSIÓN 138 — ARRANQUE (site/sw.js empaquetar, js/21 compactData)
 - El service worker arma al instalarse una sola página con CSS y JS dentro; así se sirve. El repositorio no cambia.
 - La limpieza automática al abrir ya no comprime al instante.
+
+VERSIÓN 139 — RESCATE (site/sw.js RESCATE/fallos, js/99 «listo»)
+- Si dos aperturas seguidas no llegan a arrancar, el service worker sirve una página mínima que solo exporta el
+  respaldo (localStorage o copia en IndexedDB, la más nueva). Caché «kal-estado» guarda el contador.

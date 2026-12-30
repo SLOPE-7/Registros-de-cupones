@@ -744,7 +744,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "138");
+        localStorage.setItem("kal_version_vista", "139");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17107,6 +17107,47 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
   await ctx.close();
 }
 
+section("118. V139 · Pantalla de rescate si la app no llega a abrir");
+{
+  const { ctx, page } = await open(baseDb());
+  await page.evaluate(async () => (await navigator.serviceWorker.ready).active);
+  await page.reload();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+  await page.waitForTimeout(1500);
+  await page.evaluate(async () => {
+    save();
+    await mirrorNow();
+    await (await caches.open("kal-estado")).put("/fallos", new Response("2"));
+  });
+  // Como si la app se hubiera cerrado sola: la siguiente apertura llega sin que nadie diga «listo».
+  await page.evaluate(() => {
+    navigator.serviceWorker.controller.postMessage = () => {};
+    ServiceWorker.prototype.postMessage = () => {};
+  });
+  await page.reload();
+  await page.waitForSelector("#g:not([disabled])", { timeout: 15000 });
+  const info = await page.evaluate(() => document.getElementById("info").textContent);
+  const [descarga] = await Promise.all([
+    page.waitForEvent("download"),
+    page.evaluate(() => {
+      navigator.canShare = () => false;
+      document.getElementById("g").click();
+    }),
+  ]);
+  const archivo = JSON.parse(fs.readFileSync(await descarga.path(), "utf8"));
+  check(
+    "V139 · tras dos aperturas fallidas salen tus datos para guardarlos, sin abrir la app",
+    /3 cupones/.test(info) && archivo.db.coupons.length === 3 && !!archivo.logos,
+    info,
+  );
+  await page.click("a");
+  await page.waitForTimeout(1500);
+  const vuelve = await page.evaluate(() => document.getElementById("sCoupons")?.textContent);
+  check("V139 · «Intentar abrir KAL» abre la app con los datos intactos", vuelve === "3", String(vuelve));
+  check("sin errores", page.errors.length === 0, page.errors.join(" | "));
+  await ctx.close();
+}
+
 section("117. V138 · La copia guardada es un solo archivo y funciona");
 {
   const { ctx, page } = await open(baseDb());
@@ -17124,7 +17165,7 @@ section("117. V138 · La copia guardada es un solo archivo y funciona");
   }));
   check(
     "V138 · abre desde un solo archivo, con estilos y lógica completos",
-    r.sueltos === 0 && r.estilos > 20 && r.cupones === "3" && r.version === "138" && r.color === "fixed",
+    r.sueltos === 0 && r.estilos > 20 && r.cupones === "3" && r.version === "139" && r.color === "fixed",
     JSON.stringify(r),
   );
   await ctx.setOffline(true);

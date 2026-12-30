@@ -252,8 +252,16 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "138";
+const APP_VERSION = "139";
 const NOVEDADES = [
+  {
+    v: "139",
+    titulo: "🛟 Pantalla de rescate",
+    items: [
+      "Si KAL no logra abrir dos veces seguidas, sale una pantalla ligera para guardar tu respaldo.",
+      "No borra ni cambia nada.",
+    ],
+  },
   {
     v: "138",
     titulo: "⚡ Arranque mucho más corto",

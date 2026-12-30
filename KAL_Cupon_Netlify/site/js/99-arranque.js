@@ -41,3 +41,11 @@ if (cloudSession) {
     .catch((e) => cloudMsg("No se pudo sincronizar: " + e.message));
   setInterval(() => cloudPull().catch(() => {}), 60000);
 }
+
+// V139 · Avisa al service worker que KAL arrancó bien (si no llega este aviso dos veces, sale la pantalla de rescate).
+{
+  const listo = () => navigator.serviceWorker?.controller?.postMessage({ kal: "listo" });
+  setTimeout(listo, 8000);
+  addEventListener("pagehide", listo);
+  document.addEventListener("visibilitychange", () => document.hidden && listo());
+}
