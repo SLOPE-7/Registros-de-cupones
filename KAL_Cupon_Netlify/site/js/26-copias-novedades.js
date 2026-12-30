@@ -252,8 +252,17 @@ async function renderSnapshotBox() {
 }
 
 // ---------- Novedades ----------
-const APP_VERSION = "139";
+const APP_VERSION = "140";
 const NOVEDADES = [
+  {
+    v: "140",
+    titulo: "📷 Fotos de jugadores",
+    items: [
+      "La foto se guarda en el jugador que tocaste, aunque elijas a uno con otro nombre; ya no se juntan dos fichas.",
+      "«Quitar foto» deshace una ficha que había juntado a dos jugadores.",
+      "Puedes buscar en la lista por el nombre que salía en el cupón.",
+    ],
+  },
   {
     v: "139",
     titulo: "🛟 Pantalla de rescate",

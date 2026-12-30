@@ -329,8 +329,15 @@ function findSavedPlayer(name, club, dir) {
         samePlayerName(name, alias),
       ),
     );
+  // V140 · Sin equipo conocido («Equipo (BHA)») y varias fichas: vale la que tiene ese mismo nombre (con foto primero).
+  const exacta = () =>
+    /^equipo\b/i.test(club || "") &&
+    matches.find(([, item]) =>
+      [item.name, ...(item.aliases || [])].some((a) => crestNorm(a) === crestNorm(name)),
+    );
   return (
-    matches.find(([, item]) => samePlayerClub(club, item.club)) || (matches.length === 1 ? matches[0] : null)
+    matches.find(([, item]) => samePlayerClub(club, item.club)) ||
+    (matches.length === 1 ? matches[0] : exacta() || null)
   );
 }
 function playerIdentity(name, club) {
@@ -1200,7 +1207,7 @@ function renderLogos() {
       .filter(
         (item) =>
           !q ||
-          crestNorm(item.name).includes(q) ||
+          [item.name, ...(item.aliases || [])].some((n) => crestNorm(n).includes(q)) ||
           crestNorm(item.club).includes(q) ||
           crestNorm(item.country).includes(q),
       )

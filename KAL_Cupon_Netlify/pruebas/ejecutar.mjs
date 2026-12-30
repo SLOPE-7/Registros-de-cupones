@@ -744,7 +744,7 @@ async function open(db, { ctxOpts = {}, init } = {}) {
       // Las pruebas leen textos: con el estilo clásico (sin MAYÚSCULAS por CSS). El de casa se prueba aparte.
       if (!localStorage.getItem("kal_estilo_v1")) localStorage.setItem("kal_estilo_v1", "clasico");
       if (extra !== "news" && !localStorage.getItem("kal_version_vista"))
-        localStorage.setItem("kal_version_vista", "139");
+        localStorage.setItem("kal_version_vista", "140");
       // V120 · La tarjeta «Cupón X Ganado/Perdido» de lo que llega solo se queda hasta tocar «Aceptar»: en las
       // pruebas antiguas (cupones decididos por código) se quita sola; la sección 102 la prueba con __rcKeep.
       new MutationObserver(() => {
@@ -17107,6 +17107,75 @@ section("102. V120 · 🔔 Avisos rediseñados (siglas, onces juntos, cupón per
   await ctx.close();
 }
 
+section("119. V140 · La foto se guarda en el jugador que tocaste");
+{
+  const { ctx, page } = await open(baseDb());
+  const r = await page.evaluate(() => {
+    db.coupons = [
+      {
+        id: "v140",
+        name: "V140",
+        stake: 10,
+        createdAt: new Date().toISOString(),
+        fixtures: [
+          {
+            home: "Brighton",
+            away: "Chelsea",
+            date: "28/12/2027",
+            time: "13:00",
+            markets: ["Charalampos Kostoulas (XYZ)", "Joao Pedro (XYZ)"].map((n) => ({
+              market: "Remates (" + n + ")",
+              pick: "Más de 0.5",
+              odd: "1.3",
+              settlement: "pending",
+            })),
+          },
+        ],
+      },
+    ];
+    localStorage.removeItem(CREST_DIR);
+    const lista = () =>
+      collectPlayerBets()
+        .map((p) => p.name + (p.photo ? "*" : ""))
+        .sort()
+        .join("|");
+    const antes = lista(),
+      k = collectPlayerBets().find((p) => /Kostoulas/.test(p.name));
+    ppSavePhoto(
+      { id: "7", name: "Joao Pedro", team: "Chelsea", photo: "https://x/otro.png" },
+      { mode: "photo", name: k.name, club: "", aliases: k.aliases, query: "Joao" },
+    );
+    const otro = lista();
+    localStorage.setItem(
+      CREST_DIR,
+      JSON.stringify({
+        "player:1": { name: "Charalampos Kostoulas", club: "Olympiacos", savedAt: 1 },
+        "player:2": {
+          name: "Charalampos Kostoulas",
+          club: "Brighton",
+          photo: "https://x/k.png",
+          url: "https://x/k.png",
+          savedAt: 2,
+        },
+      }),
+    );
+    const repetido = lista();
+    return { antes, otro, repetido };
+  });
+  check(
+    "V140 · elegir a otro por error no junta ni hace desaparecer a ninguno",
+    r.antes === "Charalampos Kostoulas|Joao Pedro" && r.otro === "Charalampos Kostoulas*|Joao Pedro",
+    JSON.stringify(r),
+  );
+  check(
+    "V140 · con dos fichas guardadas y sin equipo conocido, sale la que tiene foto",
+    r.repetido === "Charalampos Kostoulas*|Joao Pedro",
+    JSON.stringify(r),
+  );
+  check("sin errores", page.errors.length === 0, page.errors.join(" | "));
+  await ctx.close();
+}
+
 section("118. V139 · Pantalla de rescate si la app no llega a abrir");
 {
   const { ctx, page } = await open(baseDb());
@@ -17165,7 +17234,7 @@ section("117. V138 · La copia guardada es un solo archivo y funciona");
   }));
   check(
     "V138 · abre desde un solo archivo, con estilos y lógica completos",
-    r.sueltos === 0 && r.estilos > 20 && r.cupones === "3" && r.version === "139" && r.color === "fixed",
+    r.sueltos === 0 && r.estilos > 20 && r.cupones === "3" && r.version === "140" && r.color === "fixed",
     JSON.stringify(r),
   );
   await ctx.setOffline(true);

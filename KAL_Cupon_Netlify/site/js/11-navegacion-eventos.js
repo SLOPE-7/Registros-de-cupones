@@ -397,6 +397,9 @@ document.body.addEventListener("click", (e) => {
       if (x.marketKey) delete matchPlayerPhotos[x.marketKey];
       x.photo = "";
       x.url = "";
+      // V140 · Si la ficha había juntado a dos jugadores distintos, se deshace y vuelven a salir por separado.
+      if ((x.aliases || []).some((n) => !samePlayerName(n, x.name)))
+        delete d[playerPhotoDelete.dataset.playerPhotoRemove];
       localStorage.setItem(CREST_DIR, JSON.stringify(d));
       if (cloudSession) queueCloudSync();
       renderLogos();

@@ -228,17 +228,27 @@ function closePlayerPicker() {
 
 // Guarda la foto del jugador ligada al equipo del partido (club o selección) y a sus otros nombres.
 function ppSavePhoto(chosen, st) {
+  // V140 · Desde la lista de fotos la foto es SIEMPRE del jugador que tocaste: se guarda con su nombre. Si el que
+  // elegiste se llama distinto, no se juntan los dos ni se toca la ficha del otro.
+  const propio = st.mode === "photo" && st.name ? st.name : "",
+    otro = !!propio && !samePlayerName(propio, chosen.name),
+    nombre = propio || chosen.name;
   const dir = readCrestDirectory(),
-    playerId = String(chosen.id || ""),
-    photoKey = playerId ? "player:" + playerId : "player:" + crestNorm(chosen.name),
-    link = st.club || chosen.team || "",
-    aliases = new Set([chosen.name, st.name, st.query, ...(st.aliases || [])].filter(Boolean));
+    playerId = otro ? "" : String(chosen.id || ""),
+    photoKey = playerId ? "player:" + playerId : "player:" + crestNorm(nombre),
+    link = st.club || (otro ? "" : chosen.team) || "",
+    aliases = new Set(
+      (otro
+        ? [st.name, ...(st.aliases || [])]
+        : [chosen.name, st.name, st.query, ...(st.aliases || [])]
+      ).filter((n) => n && (!otro || samePlayerName(n, propio))),
+    );
   Object.entries(dir).forEach(([oldKey, item]) => {
     if (!oldKey.startsWith("player:")) return;
     const oldId = String(item.playerId || oldKey.split(":")[1] || "");
     if (
       (playerId && oldId === playerId) ||
-      (samePlayerName(item.name, chosen.name) && samePlayerClub(item.club, link))
+      (samePlayerName(item.name, nombre) && samePlayerClub(item.club, link))
     ) {
       (item.aliases || []).forEach((n) => aliases.add(n));
       if (item.name) aliases.add(item.name);
@@ -248,7 +258,7 @@ function ppSavePhoto(chosen, st) {
   dir[photoKey] = {
     kind: "player",
     playerId,
-    name: chosen.name,
+    name: nombre,
     aliases: [...aliases],
     club: link,
     teamCode: st.code || "",
